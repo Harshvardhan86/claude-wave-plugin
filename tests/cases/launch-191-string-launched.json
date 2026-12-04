@@ -6,14 +6,14 @@
     "state": "state/full-all-done.json"
   },
   "stdin": {
-    "session_id": "1a2b0599-4617-4e73-a9c0-2bef462b2626",
+    "session_id": "11111111-2222-4333-8444-555555555555",
     "transcript_path": "/tmp/wave-plugin-tests/transcript.jsonl",
     "cwd": ".",
-    "prompt_id": "c1f033ea-e4ee-4474-88ec-3913700ae39d",
+    "prompt_id": "66666666-7777-4888-9999-000000000000",
     "permission_mode": "bypassPermissions",
     "hook_event_name": "PostToolUse",
     "tool_name": "Agent",
-    "tool_use_id": "toolu_01RXAwe6jcU5LBKHd9geD6sE",
+    "tool_use_id": "toolu_0123456789abcdefABCDEFgh",
     "duration_ms": 20,
     "tool_input": {
       "description": "[W:1 P:TDE-GREEN R:executor] implement AC-3..AC-7",
@@ -21,11 +21,11 @@
       "subagent_type": "general-purpose",
       "model": "sonnet"
     },
-    "tool_response": "{\"isAsync\":true,\"status\":\"async_launched\",\"agentId\":\"a6a129f2ae0850db1\",\"description\":\"probe echo\",\"resolvedModel\":\"claude-sonnet-4-5-20250929\",\"prompt\":\"implement AC-3..AC-7\",\"outputFile\":\"/tmp/claude-1001/output.txt\"}"
+    "tool_response": "{\"isAsync\":true,\"status\":\"async_launched\",\"agentId\":\"a0123456789abcdef\",\"description\":\"probe echo\",\"resolvedModel\":\"claude-sonnet-4-5-20250929\",\"prompt\":\"implement AC-3..AC-7\",\"outputFile\":\"/tmp/example/output.txt\"}"
   },
   "expect": {
     "exit": 0,
     "decision": "silent",
-    "state_assert": ".active[\"a6a129f2ae0850db1\"] == {\"phase\":\"TDE-GREEN\",\"role\":\"executor\",\"requested_model\":\"sonnet\",\"resolved_model\":\"claude-sonnet-4-5-20250929\",\"tool_use_id\":\"toolu_01RXAwe6jcU5LBKHd9geD6sE\",\"status\":\"launched\",\"downgraded\":false}"
+    "state_assert": ".active[\"a0123456789abcdef\"] == {\"phase\":\"TDE-GREEN\",\"role\":\"executor\",\"requested_model\":\"sonnet\",\"resolved_model\":\"claude-sonnet-4-5-20250929\",\"tool_use_id\":\"toolu_0123456789abcdefABCDEFgh\",\"status\":\"launched\",\"downgraded\":false}"
   }
 }

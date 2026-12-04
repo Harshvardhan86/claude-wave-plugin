@@ -76,9 +76,13 @@ These teams persist across ALL waves. Instantiated once at session start and rem
 - Executor saves checkpoint with schema below.
 - Reviewer verifies checkpoint can reconstruct execution state from scratch.
 
-**Triggers:** end of every wave, before any risky operation, immediately on auto-compact detection. In v2 the `PreCompact` hook forces a Checkpoint dispatch before any compaction proceeds — see [`11-hooks-and-automation.md`](11-hooks-and-automation.md).
+**Triggers:** end of every wave, before any risky operation, immediately on auto-compact detection. The `PreCompact` hook writes the checkpoint itself; it cannot block compaction. See [`11-hooks-and-automation.md`](11-hooks-and-automation.md).
 
 After auto-compact → STOP. Fresh terminal required. Load checkpoint. Resume precisely.
+
+**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
+
+**External services.** The checkpoint names every external service the tests need and the command that starts it.
 
 **Checkpoint schema:**
 
@@ -135,3 +139,5 @@ v2 adds `model_assignments` so a resumed session knows which models are mid-phas
 - Lead identifies all temp files, stale state, leaked processes.
 - Executor kills processes, removes temp files, resets test DBs, clears caches.
 - Reviewer verifies clean slate — next wave starts with zero contamination.
+
+**Cleanup report.** Dispatch `[CL]` after the version bump and the commit have stopped, and `[CCP]` after `[CL]`. The report names each process stopped, each test object removed from a shared service, and the free disk space before and after cleanup. Stop a process only by its recorded id or its exact working directory, never by a name pattern.

@@ -1,6 +1,6 @@
 ---
 name: red-tests
-description: Use after DR and before any production code is written. Writes failing tests that encode the AC and DR visual assertions, then proves they fail by running them. RED phase of TDD — strict, no exceptions.
+description: Use after DR and before any production code is written. Writes failing tests that encode the AC and DR visual assertions, then proves they fail by running them. RED phase of TDD, strict.
 ---
 
 # RED Tests
@@ -14,7 +14,7 @@ When implementation and tests are written together, the agent silently shapes th
 ## Inputs
 
 - `.wave/ac.md`
-- `.wave/dr.md` (especially the visual ACs section)
+- `.wave/dr.md` (especially the visual ACs section and the censuses)
 
 ## Procedure
 
@@ -45,22 +45,32 @@ Place tests where the project conventions dictate (`tests/`, `e2e/`, `__tests__/
 
 For non-UI ACs (API responses, persistence), use the project's existing test runner. Same rule: assertion must encode the AC, not the implementation.
 
-### 4. Prove they fail
+### 4. Census, clean-up and detached processes
 
-Run the test suite. The new tests **must fail**. Capture the failure output.
+**Superseded-test census.** Use the list in `.wave/dr.md`. RED rewrites those tests together with the new ones and keeps the property each one protects. Add any test found later to the list.
+
+**Rule-copy census.** Use the list in `.wave/dr.md`. RED tests all copies with one shared table of inputs, including every value the interface fills in.
+
+**Clean up what a test creates.** A test that creates a named object on a shared service removes it whether it passes, fails or times out. Where the service supports it, the object also expires by itself.
+
+**Detached processes.** A test that starts a process which can outlive it records the process id at once, gives it a time limit and stops it in its own clean-up. The code under test is never the only thing that stops it. After the RED run, confirm that none is left.
+
+### 5. Prove they fail
+
+Run the test suite. The new and rewritten tests **must fail** on their new assertions. Capture the failure output.
 
 If a new test passes accidentally:
 - The implementation already exists somewhere (great — strengthen the test until it fails meaningfully)
 - Or the test is asserting a tautology (rewrite — your test is broken)
 
-### 5. Document the RED state
+### 6. Document the RED state
 
 Write `.wave/red.md` with:
 - List of new test files
 - For each test: AC reference, assertion type, **terminal output of the failure** (paste it)
 - Test runner command for GREEN to use later
 
-### 6. Hand off
+### 7. Hand off
 
 Return to orchestrator with:
 - Path to `.wave/red.md`

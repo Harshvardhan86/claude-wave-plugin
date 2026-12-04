@@ -64,7 +64,7 @@ done_map() {
   # done_map <code>... -> a jq object of {code: {status,at,agent}}
   local out="{}" c
   for c in "$@"; do
-    out="$(printf '%s' "$out" | jq --arg c "$c" '. + {($c): {status: "done", at: "2026-09-09T12:10:00Z", agent: "a6a129f2ae0850db1"}}')"
+    out="$(printf '%s' "$out" | jq --arg c "$c" '. + {($c): {status: "done", at: "2026-09-09T12:10:00Z", agent: "a0123456789abcdef"}}')"
   done
   printf '%s' "$out"
 }
@@ -169,14 +169,14 @@ mk() {
 
   local stdin_json
   stdin_json="$(jq -n --arg tool "$tool" --arg event "$event" '{
-      session_id: "1a2b0599-4617-4e73-a9c0-2bef462b2626",
+      session_id: "11111111-2222-4333-8444-555555555555",
       transcript_path: "/tmp/wave-plugin-tests/transcript.jsonl",
       cwd: ".",
-      prompt_id: "c1f033ea-e4ee-4474-88ec-3913700ae39d",
+      prompt_id: "66666666-7777-4888-9999-000000000000",
       permission_mode: "bypassPermissions",
       hook_event_name: $event,
       tool_name: $tool,
-      tool_use_id: "toolu_01RXAwe6jcU5LBKHd9geD6sE"
+      tool_use_id: "toolu_0123456789abcdefABCDEFgh"
     }')"
   if [ -n "$agent" ]; then
     stdin_json="$(printf '%s' "$stdin_json" | jq --arg a "$agent" '. + {agent_id: $a, agent_type: "general-purpose"}')"
@@ -373,8 +373,8 @@ mk name=tag-056-desc-120-allow ac=AC-56 \
 
 mk name=nested-057-agent-id-deny ac=AC-57 \
   note='stdin carries the measured in-subagent shape (agent_id + agent_type): W-NESTED, naming the agent and telling it to return its result.' \
-  agent=a6a129f2ae0850db1 desc='[W:1 P:AC R:lead] write the ACs' model=opus \
-  expect='{"exit":0,"decision":"deny","rule":"W-NESTED","reason_template":"W-NESTED","reason_contains":["a6a129f2ae0850db1","single dispatcher"]}'
+  agent=a0123456789abcdef desc='[W:1 P:AC R:lead] write the ACs' model=opus \
+  expect='{"exit":0,"decision":"deny","rule":"W-NESTED","reason_template":"W-NESTED","reason_contains":["a0123456789abcdef","single dispatcher"]}'
 
 mk name=nested-058-main-session-allow ac=AC-58 \
   note='the nested-057 fixture with agent_id and agent_type removed: silent allow. Isolates the discriminator.' \
@@ -383,7 +383,7 @@ mk name=nested-058-main-session-allow ac=AC-58 \
 
 mk name=nested-059-valid-tag-still-deny ac=AC-59 \
   note='a nested dispatch whose tag and model are both valid: still W-NESTED, and the reason carries only that one W- token.' \
-  agent=a6a129f2ae0850db1 desc='[W:1 P:TDE-GREEN R:executor] implement the slice' model=sonnet \
+  agent=a0123456789abcdef desc='[W:1 P:TDE-GREEN R:executor] implement the slice' model=sonnet \
   expect='{"exit":0,"decision":"deny","rule":"W-NESTED","reason_template":"W-NESTED"}'
 
 mk name=fork-060-deny ac=AC-60 \
@@ -739,7 +739,7 @@ mk name=solo-dispatch-337-tagged-below-tier-allow ac=AC-337 \
 
 mk name=solo-dispatch-338a-nested-allow ac=AC-338 \
   note='solo mode, a nested dispatch (stdin carries agent_id): allowed - section 8.4 is full/demo only.' \
-  state=state/solo.json agent=a6a129f2ae0850db1 desc='refactor the parser' model=sonnet \
+  state=state/solo.json agent=a0123456789abcdef desc='refactor the parser' model=sonnet \
   expect='{"exit":0,"decision":"silent","stdout_absent":'"$NOFIRE"'}'
 
 mk name=solo-dispatch-338b-fork-allow ac=AC-338 \
@@ -1663,8 +1663,8 @@ mk name=order-commit-ben-not-done-legacy-allow ac=AC-v030-order \
 # ---------------------------------------------------------------------------
 
 DRMD_TWO_OPEN='DR-VERIFIED
-OPEN: which token carries the danger red in dark mode?
-OPEN: does the drawer overlay the E-STOP at 1280px?
+OPEN: which token marks danger in dark mode?
+OPEN: does the drawer cover the save button at 1280px?
 '
 
 mk name=gate-083a-sea-findings-absent-artifact-deny ac=AC-83 \
@@ -1694,7 +1694,7 @@ mk name=gate-147-dr-two-open-no-approval-deny ac=AC-147 \
   note='ui true, AC+ACB+DR done, .wave/dr.md carrying two OPEN: lines and no .wave/approvals/dr-open.md: TDE-RED is denied W-DR-OPEN naming the count 2, both files, and the unanswered lines verbatim. The count is derived by re-reading dr.md, never from state.' \
   state=state/p2-dr-ui.json desc='[W:1 P:TDE-RED R:executor] write the failing tests' model=sonnet \
   seed="$(jq -nc --arg c "$DRMD_TWO_OPEN" '{".wave/dr.md": $c}')" \
-  expect="$(exp_deny W-DR-OPEN '2 OPEN line(s) in .wave/dr.md against 0 RESOLVED line(s) in .wave/approvals/dr-open.md' 'OPEN: which token carries the danger red in dark mode?' 'OPEN: does the drawer overlay the E-STOP at 1280px?')"
+  expect="$(exp_deny W-DR-OPEN '2 OPEN line(s) in .wave/dr.md against 0 RESOLVED line(s) in .wave/approvals/dr-open.md' 'OPEN: which token marks danger in dark mode?' 'OPEN: does the drawer cover the save button at 1280px?')"
 
 mk name=gate-148-dr-one-resolved-deny ac=AC-148 \
   note='the same with dr-open.md holding one RESOLVED: line: still denied, naming 2 OPEN against 1 RESOLVED.' \
@@ -1705,7 +1705,7 @@ mk name=gate-148-dr-one-resolved-deny ac=AC-148 \
 mk name=gate-149-dr-two-resolved-allow ac=AC-149 \
   note='dr-open.md holding two RESOLVED: lines: allowed. The gate is the approval artifact, not the absence of text - the user answers DR items in conversation and nothing rewrites dr.md. Negative control for W-DR-OPEN.' \
   state=state/p2-dr-ui.json desc='[W:1 P:TDE-RED R:executor] write the failing tests' model=sonnet \
-  seed="$(jq -nc --arg c "$DRMD_TWO_OPEN" '{".wave/dr.md": $c, ".wave/approvals/dr-open.md": "RESOLVED: use --red-700 for danger in both themes.\nRESOLVED: the E-STOP gets its own stacking context.\n"}')" \
+  seed="$(jq -nc --arg c "$DRMD_TWO_OPEN" '{".wave/dr.md": $c, ".wave/approvals/dr-open.md": "RESOLVED: use --red-700 for danger in both themes.\nRESOLVED: the save button gets its own stacking context.\n"}')" \
   expect="$(exp_allow W-DR-OPEN)"
 
 mk name=gate-150-dr-open-inside-fence-allow ac=AC-150 \

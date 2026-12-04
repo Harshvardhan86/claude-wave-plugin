@@ -12,7 +12,7 @@ Three failure classes survive the 0.2.x pipeline with every gate green.
 
 0.3.0 adds five phase rows, one scope flag, one condition keyword and a close-time delivery verdict for these. It also repairs two defects in how a wave closes (section 9), because the verdict depends on them.
 
-Out of scope, planned for 0.3.1: a production walk and a first-time-user walk after deploy, and an end-to-end run against a baseline with no new-vocabulary records. They need a `deploys` flag and cannot be verified locally the way this change can.
+Out of scope, planned for 0.4.0: a production walk and a first-time-user walk after deploy, and an end-to-end run against a baseline with no new-vocabulary records. They need a `deploys` flag and cannot be verified locally the way this change can.
 
 ## 2. Summary of the table change
 

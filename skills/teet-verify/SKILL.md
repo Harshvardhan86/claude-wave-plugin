@@ -1,6 +1,6 @@
 ---
 name: teet-verify
-description: Use only after the user has approved the GREEN screenshot. Performs True End-to-End Testing across backend, frontend, DB, and external services with computed-style and boundingBox assertions, producing the final wave evidence pack.
+description: Use only after the user approves the GREEN screenshot. Runs True End-to-End Testing across backend, frontend, DB and external services with computed-style and boundingBox assertions.
 ---
 
 # TEET — True End-to-End Testing
@@ -72,7 +72,17 @@ Read `.wave/ac.md`. For each AC, mark in `.wave/teet.md`:
 - ⚠️ partial, with what's missing
 - ❌ failed, with screenshot of the failure
 
-### 7. Output
+### 7. Run discipline
+
+**Long test runs are scarce.** Before a run longer than about ten minutes, run the quick checks first and confirm that the machine is idle, the disk has room and every download the run needs still works. If the long run fails, let it finish and report every failure together, so that they are fixed in one round. If the code under test changes while it runs, stop it and count what it did not reach as unproven.
+
+**When an existing test fails.** Report whether it is a regression, an outdated test or an unstable environment, with the evidence. Do not fix it in this phase: the user decides, and in a full wave the bug-fix phase makes the change.
+
+**Real inputs.** Take at least half of the end-to-end inputs from real data, with personal details removed. If there is no real data yet, say so in `.wave/teet.md`.
+
+**Look at the evidence.** Open every screenshot, and every video the run recorded, before you report a result.
+
+### 8. Output
 
 Write `.wave/teet.md`:
 

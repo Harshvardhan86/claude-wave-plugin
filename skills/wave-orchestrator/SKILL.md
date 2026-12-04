@@ -1,6 +1,6 @@
 ---
 name: wave-orchestrator
-description: Use when shipping a feature end-to-end. Routes between the canonical v2 framework (31 phase rows, 18 always and 13 conditional) and the trimmed 5-phase demo subset. Invoked by /wave-orchestrator:wave-start.
+description: Use when shipping a feature end-to-end. Routes between the full v2 framework (31 phase rows, 18 always and 13 conditional) and the trimmed 5-phase demo subset. Run by /wave-orchestrator:wave-start.
 ---
 
 # Wave Orchestrator
@@ -62,7 +62,7 @@ These come from `framework/references/07-invariant-rules.md` and override anythi
 6. **Planning docs never committed** to the code repo. Use `.wave/` (gitignored) or external paths.
 7. **Auto-compact = STOP.** Tell the user, fresh terminal, resume from `.wave/checkpoints/<latest>.md`.
 8. **No team self-declares success** — internal reviewer signs off first.
-9. **No deadlock.** If a dispatch hangs, surface to user, do not retry blindly.
+9. **No deadlock.** If a dispatch hangs, first find out from disk what it finished: files, commits and running processes. Then resume it, or dispatch again with a brief that starts by inspecting that work. After the second failed attempt, tell the user; never retry blindly.
 10. **You are the single throat to choke.** All decisions and user interactions flow through you. Never let a sub-agent talk directly to the user.
 
 Plus the rules baked into the demo on-ramps:
@@ -72,6 +72,38 @@ Plus the rules baked into the demo on-ramps:
 13. **Verify before scan.** Never run BC/SEA/BSEA scanners on un-verified GREEN. Live stack + screenshot first.
 14. **Permissions once, upfront.** Request all needed permissions at session start. Never again.
 15. **No AI traces.** Files, commit messages and PR descriptions stay generic: no vendor, model, assistant, private-project, machine, person or private-path names in prose, and no attribution trailer (a Co-Authored-By line naming an AI tool, a Generated-with line, or a session-URL line). The commit guard and the installed commit-msg hook enforce the trailer forms; the rest is review discipline. Functional mentions (the host CLI command, the plugin's own name, the model-tier routing vocabulary) are not traces.
+
+## Guidance for every wave
+
+**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
+
+**Long test runs are scarce.** Before a run longer than about ten minutes, dispatch the quick checks first and confirm that the machine is idle, the disk has room and every download the run needs still works. If the long run fails, let it finish, collect every failure and fix them in one round. Then start it again once; a second failure goes to the user. Start no fix while it runs, and if the code under test changes anyway, stop it and count what it did not reach as unproven.
+
+**Overriding a criterion.** A decision that overrides a written criterion quotes the criterion's reason and says why it no longer holds. Read the evidence itself, not a summary of it.
+
+**Commit only what passed.** The commit agent compares the tree with the one that last passed the tests, types and build. If anything except the version number changed since, it runs them again and commits only when they pass.
+
+**Reproduce before you answer.** When a user reports a visible defect, dispatch a subagent to find the code, reproduce the defect and return the file and line. In a full wave, tag that dispatch `P:AD R:executor`. In a demo wave, tag it `P:AC R:scanner`. Neither changes the wave's phases. Tell the user the cause only after it returns.
+
+**Prepare the worktree.** An agent working in a new worktree installs the dependencies from the lockfile before anything else and writes only inside that tree. It cannot write the main project's `.wave/` files, which is where the hooks look for them: it returns that text, and the phase's closing agent, dispatched without isolation, writes the file. If it reports that its checks could not run, its work is a draft: fix the environment and dispatch again.
+
+**Tests that depend on the machine.** A test that reads processes, permissions, mounts or signals can give a false result in a restricted sandbox. Have a subagent run it on the real machine, and read its output before you accept a pass.
+
+**Long briefs.** Write a long brief to a file under `.wave/` and pass its path. In a shell, quote the heredoc delimiter so that nothing in the text is expanded.
+
+**A check's remedy is safe.** A check can be wrong in both directions, so its message never tells the reader to delete or revert work. Prove a new check against one correct example and one deliberately broken one.
+
+## Long-running work
+
+**Shared locks.** Give every run that waits for a shared lock a time limit. When the run holding the lock takes much longer than usual, have a subagent stop that exact process and report why; the lock then frees itself. Never delete `.wave/lock`. After an agent dies, check what its background jobs still hold.
+
+**Working or stopped?** An agent that ends without a report has stopped, even if something it started is still running. Compare its output files twice, about a minute apart, to see whether that work continues. Before you replace an agent, confirm that it has stopped, so that two agents never change the same file.
+
+**A report is a claim until its agent has stopped.** Before you dispatch into a worktree, confirm that no earlier agent is still working there and that its report is no longer changing.
+
+**Running is not progress.** Start a background command with its input taken from `/dev/null`, and check within a minute that its output is growing. A process in the list, or a notification, does not prove that work is being done.
+
+**Watch a long job to its end.** Watch it from the main session with a filter that matches every way it can end: success, failure, stopped or timed out. When the watch itself times out, start it again at once.
 
 ## Phase hand-off contracts (demo mode)
 

@@ -37,7 +37,7 @@ conversation (never guess an answer). They must be answered BEFORE
 `wave-init.sh` runs, and are passed to it as flags:
 
 - **vocabulary** — Does this wave introduce a new kind of record, or a new value of an existing classification (a status, a category, a role), that a user will see?
-- **behaviour-change** — does this wave change existing system behaviour?
+- **behaviour-change** — Does this wave change existing system behaviour, or answer a list of reported defects? (A list of defects is always yes: its Benefit AC says in the reporters' words what works again.)
 
 Then start the wave's on-disk state so every hook enforced during this wave
 can find it:

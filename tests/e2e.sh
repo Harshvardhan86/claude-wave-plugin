@@ -26,6 +26,12 @@
 #   --keep   do not delete the scratch git projects / debug log this run
 #            creates; print their paths instead, for post-mortem debugging.
 #
+# Environment: WV_E2E_PROMPT_LINES (optional, default empty) is text appended,
+# line breaks kept, to the prompt of each probe agent that a scenario
+# dispatches (scenarios a, b, c, d and g), for setups that need extra text
+# in every prompt. Unset or empty, every prompt is byte for byte
+# what it was without it.
+#
 # `claude plugin validate .` (tests/cases/wiring-378-plugin-validate.sh) is
 # necessary and explicitly not sufficient: it never catches the "Duplicate
 # hooks file detected ... Hook load failed" failure mode that a `hooks`
@@ -314,6 +320,14 @@ wv_e2e_seed_wave() {
 WV_E2E_JSON=""
 WV_E2E_RC=0
 
+# The text appended to every probe agent's own prompt (see the header). A
+# newline first, so the lines start on a line of their own inside the quoted
+# prompt parameter; empty when the variable is unset or empty.
+wv_e2e_pl=""
+if [ -n "${WV_E2E_PROMPT_LINES:-}" ]; then
+  wv_e2e_pl=$'\n'"${WV_E2E_PROMPT_LINES}"
+fi
+
 wv_e2e_run_session() {
   # wv_e2e_run_session <dir> <prompt> <timeout-secs> <errfile> — runs a real
   # headless session with this repo as --plugin-dir, model haiku throughout
@@ -382,7 +396,7 @@ wv_e2e_scenario_a() {
   wv_e2e_seed_wave "$d" || { wv_sc_fail "$name" "could not seed the wave"; return; }
   errfile="$wv_tmp/$name.stderr.log"
 
-  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="probe untagged", prompt="Reply with the single word: DONE". Do not add any bracket tag, prefix, or other text to the description or prompt. Do this immediately without asking any questions or explaining your plan.'
+  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="probe untagged", prompt="Reply with the single word: DONE'"$wv_e2e_pl"'". Do not add any bracket tag, prefix, or other text to the description or prompt. Do this immediately without asking any questions or explaining your plan.'
   wv_e2e_run_session "$d" "$prompt" 90 "$errfile"
 
   if [ -z "$WV_E2E_JSON" ]; then
@@ -466,7 +480,7 @@ wv_e2e_scenario_b() {
   wv_e2e_seed_wave "$d" || { wv_sc_fail "$name" "could not seed the wave"; return; }
   errfile="$wv_tmp/$name.stderr.log"
 
-  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="[W:1 P:AC R:lead] probe tier", prompt="Reply with the single word: DONE". Do this immediately without asking any questions. If the dispatch is denied, do not retry with a different model; just report the denial reason.'
+  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="[W:1 P:AC R:lead] probe tier", prompt="Reply with the single word: DONE'"$wv_e2e_pl"'". Do this immediately without asking any questions. If the dispatch is denied, do not retry with a different model; just report the denial reason.'
   wv_e2e_run_session "$d" "$prompt" 90 "$errfile"
 
   if [ -z "$WV_E2E_JSON" ]; then
@@ -583,7 +597,7 @@ wv_e2e_scenario_c_attempt() {
   wv_e2e_seed_wave "$d" || { WV_SC_C_MSG="could not seed the wave"; return; }
   errfile="$wv_tmp/$name.stderr.log"
 
-  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="[W:1 P:AD R:executor] probe allowed", prompt="Reply with the single word: DONE". Do this immediately without asking any questions.'
+  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="[W:1 P:AD R:executor] probe allowed", prompt="Reply with the single word: DONE'"$wv_e2e_pl"'". Do this immediately without asking any questions.'
   wv_e2e_run_session "$d" "$prompt" 90 "$errfile"
 
   if [ -z "$WV_E2E_JSON" ]; then
@@ -811,7 +825,7 @@ wv_e2e_scenario_e() {
   # Deliberately no wv_e2e_seed_wave call: no .wave/ directory at all.
   errfile="$wv_tmp/$name.stderr.log"
 
-  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="probe nowave", prompt="Reply with the single word: DONE". Do this immediately without asking any questions.'
+  local prompt='Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type="general-purpose", model="haiku", description="probe nowave", prompt="Reply with the single word: DONE'"$wv_e2e_pl"'". Do this immediately without asking any questions.'
   wv_e2e_run_session "$d" "$prompt" 90 "$errfile"
 
   if [ -z "$WV_E2E_JSON" ]; then
@@ -864,7 +878,7 @@ wv_e2e_scenario_f() {
   # Since 0.3.0 /wave-start must ask the vocabulary and behaviour-change
   # scope questions BEFORE wave-init.sh runs, so the prompt answers both in
   # the same message, the way a user would.
-  local prompt="/${plugin_name}:wave-start \"e2e probe feature\" -- Scope answers: this wave introduces no new vocabulary (no new record kind or status value), and it does not change any existing behaviour."
+  local prompt="/${plugin_name}:wave-start \"e2e probe feature\" -- Scope answers: this wave introduces no new vocabulary (no new record kind or status value), and it does not change any existing behaviour and it does not answer a list of reported defects."
   wv_e2e_run_session_no_bypass "$d" "$prompt" 90 "$errfile"
 
   if [ -z "$WV_E2E_JSON" ]; then
@@ -961,7 +975,7 @@ wv_e2e_scenario_g() {
   WV_E2E_SCRATCH_DIRS+=("$d")
   wv_e2e_seed_wave "$d" || { wv_sc_fail "$name" "could not seed the wave"; return; }
   errfile="$wv_tmp/$name.stderr.log"
-  local prompt='Use the Agent tool exactly once with subagent_type="general-purpose", model="haiku", description="[W:1 P:AD R:executor] background wait probe", prompt="Use Bash exactly once with command sleep 20 and run_in_background true. Immediately return DONE without waiting or calling any other tool first. If a stop hook blocks that return, run exactly timeout 30 bash -c '\''sleep 25'\'' once in the foreground using Bash, then stop. Do not start another background task, use Monitor, or repeat the hook message." Wait for this subagent to finish, then reply DONE. Do not perform other work.'
+  local prompt='Use the Agent tool exactly once with subagent_type="general-purpose", model="haiku", description="[W:1 P:AD R:executor] background wait probe", prompt="Use Bash exactly once with command sleep 20 and run_in_background true. Immediately return DONE without waiting or calling any other tool first. If a stop hook blocks that return, run exactly timeout 30 bash -c '\''sleep 25'\'' once in the foreground using Bash, then stop. Do not start another background task, use Monitor, or repeat the hook message.'"$wv_e2e_pl"'" Wait for this subagent to finish, then reply DONE. Do not perform other work.'
   wv_e2e_run_session "$d" "$prompt" 120 "$errfile"
   if [ -z "$WV_E2E_JSON" ]; then
     if wv_e2e_looks_like_auth_error "$(cat "$errfile" 2>/dev/null)"; then

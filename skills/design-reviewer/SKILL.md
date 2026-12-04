@@ -83,6 +83,14 @@ If the design system is missing a needed pattern, the DR document must:
 
 The orchestrator pauses on any OPEN item. You do not paper over.
 
+### 6. Censuses
+
+**Superseded-test census.** Changing what existing tests assert is a behaviour change: answer that scope question yes, so this review runs. Search the whole test tree for the old meaning and list each test in `.wave/dr.md`: what it asserts today, the criterion that replaces it, and the new assertion. RED rewrites those tests together with the new ones and keeps the property each one protects. A test found only later is added to the list and handled as an outdated test.
+
+**Rule-copy census.** When a validation or refusal rule changes, list every copy of it in `.wave/dr.md`: server, client pre-checks, inline messages, disabled-button conditions, form schemas and default values. RED tests all copies with one shared table of inputs. The table includes every value the interface fills in without the user typing it. Copies already listed in `.wave/ben.md` are referenced, not repeated.
+
+**Entry-point census.** List in `.wave/dr.md` every place where a user can start each changed action: what it offers today and what it must offer after the wave. A new way to do something is offered at each of them, or the row says why not.
+
 ## Output
 
 Write `.wave/dr.md` with sections:
@@ -92,6 +100,7 @@ Write `.wave/dr.md` with sections:
 3. Per-route mockup
 4. Visual ACs (concrete computed-style assertions)
 5. Component gaps / open questions
+6. Censuses (superseded tests, rule copies, entry points)
 
 Return to orchestrator with: file path, count of ACs converted, count of OPEN items.
 

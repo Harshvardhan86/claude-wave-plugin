@@ -24,6 +24,6 @@ These rules are **NON-NEGOTIABLE** regardless of wave, team, or context.
    - *v2 enforcement:* The fresh-eyes SDT-seq pattern requires a separate Reviewer dispatch whose context contains only the executor's output — the Reviewer literally cannot "see" the executor's self-justification.
 
 9. **No hanging the system.** Use as many teams and subagents as needed, but ensure none hang, deadlock, or wait indefinitely.
-   - *v2 enforcement:* Long-running dispatches use `run_in_background: true` + `Monitor`; the orchestrator never sleeps in a polling loop.
+   - *v2 enforcement:* Long-running dispatches use `run_in_background: true` + `Monitor`; the orchestrator never sleeps in a polling loop. After the second failed attempt, tell the user; never retry blindly.
 
 10. **The orchestrator is the single throat to choke.** All decisions, all escalations, all user interactions flow through it.

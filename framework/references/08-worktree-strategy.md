@@ -16,7 +16,9 @@ Activate wave-level worktree mode when ANY of these apply:
 - Bug fixes have uncertain outcomes requiring safe experimentation.
 - Multiple teams need code isolation for parallel read/write operations.
 
-Dispatch-level isolation is used **always** for any writing dispatch, regardless of project size.
+Dispatch-level isolation is used **always** for any dispatch that writes code, regardless of project size. The agent that writes a phase's `.wave/` file runs without it.
+
+**Prepare the worktree.** An agent working in a new worktree installs the dependencies from the lockfile before anything else and writes only inside that tree. It cannot write the main project's `.wave/` files, which is where the hooks look for them: it returns that text, and the phase's closing agent, dispatched without isolation, writes the file. If it reports that its checks could not run, its work is a draft: fix the environment and dispatch again.
 
 ## 8.2 Worktree-Wave Mapping
 

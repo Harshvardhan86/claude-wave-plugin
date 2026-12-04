@@ -5,19 +5,19 @@
   "seed": {
     "state": "state/p2-dr-ui.json",
     "files": {
-      ".wave/dr.md": "DR-VERIFIED\nOPEN: which token carries the danger red in dark mode?\nOPEN: does the drawer overlay the E-STOP at 1280px?\n",
-      ".wave/approvals/dr-open.md": "RESOLVED: use --red-700 for danger in both themes.\nRESOLVED: the E-STOP gets its own stacking context.\n"
+      ".wave/dr.md": "DR-VERIFIED\nOPEN: which token marks danger in dark mode?\nOPEN: does the drawer cover the save button at 1280px?\n",
+      ".wave/approvals/dr-open.md": "RESOLVED: use --red-700 for danger in both themes.\nRESOLVED: the save button gets its own stacking context.\n"
     }
   },
   "stdin": {
-    "session_id": "1a2b0599-4617-4e73-a9c0-2bef462b2626",
+    "session_id": "11111111-2222-4333-8444-555555555555",
     "transcript_path": "/tmp/wave-plugin-tests/transcript.jsonl",
     "cwd": ".",
-    "prompt_id": "c1f033ea-e4ee-4474-88ec-3913700ae39d",
+    "prompt_id": "66666666-7777-4888-9999-000000000000",
     "permission_mode": "bypassPermissions",
     "hook_event_name": "PreToolUse",
     "tool_name": "Agent",
-    "tool_use_id": "toolu_01RXAwe6jcU5LBKHd9geD6sE",
+    "tool_use_id": "toolu_0123456789abcdefABCDEFgh",
     "tool_input": {
       "description": "[W:1 P:TDE-RED R:executor] write the failing tests",
       "prompt": "Do the thing.",

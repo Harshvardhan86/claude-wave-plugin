@@ -55,7 +55,7 @@ active_rec() {
   jq -nc --arg p "$1" --arg r "$2" --arg m "$3" \
     '{phase: $p, role: $r, requested_model: $m,
       resolved_model: ("claude-" + $m + "-5"),
-      tool_use_id: "toolu_01RXAwe6jcU5LBKHd9geD6sE", status: "launched"}'
+      tool_use_id: "toolu_0123456789abcdefABCDEFgh", status: "launched"}'
 }
 
 done_rec() {
@@ -89,7 +89,7 @@ mkstate solo-tagged       ".active = {a1: $(active_rec AC lead haiku)} | .mode =
 
 # ---------------------------------------------------------------------------
 # 2. The one stdin shape. Copied field for field from the SubagentStop payload
-#    in ~/WAVE_PLUGIN_ANALYSIS/probe-hooks.log, including `background_tasks`
+#    in a recorded host payload, including `background_tasks`
 #    reporting the stopping agent as `running` — the platform really does send
 #    that at the agent's own stop, and no rule may read it as completion.
 # ---------------------------------------------------------------------------
@@ -132,10 +132,10 @@ mk() {
              | if ($seed | length) == 0 then . else . + {files: $seed} end
              | if ($transcripts | length) == 0 then . else . + {transcripts: $transcripts} end),
       stdin: ({
-        session_id: "1a2b0599-4617-4e73-a9c0-2bef462b2626",
+        session_id: "11111111-2222-4333-8444-555555555555",
         transcript_path: "/tmp/wave-plugin-tests/transcript.jsonl",
         cwd: ".",
-        prompt_id: "c1f033ea-e4ee-4474-88ec-3913700ae39d",
+        prompt_id: "66666666-7777-4888-9999-000000000000",
         permission_mode: "bypassPermissions",
         agent_id: $agent,
         agent_type: "general-purpose",
@@ -205,13 +205,13 @@ jq -n '{
   script: "subagent-stop.sh",
   seed: {state: "state/stop-ac-reviewer.json"},
   stdin: {
-    session_id: "1a2b0599-4617-4e73-a9c0-2bef462b2626",
+    session_id: "11111111-2222-4333-8444-555555555555",
     transcript_path: "/tmp/wave-plugin-tests/transcript.jsonl",
     cwd: ".",
     permission_mode: "bypassPermissions",
     hook_event_name: "PreToolUse",
     tool_name: "Agent",
-    tool_use_id: "toolu_01RXAwe6jcU5LBKHd9geD6sE",
+    tool_use_id: "toolu_0123456789abcdefABCDEFgh",
     agent_id: "a1",
     tool_input: {description: "[W:1 P:AC R:reviewer] review the criteria",
                  prompt: "Do the thing.", subagent_type: "general-purpose", model: "opus"}
@@ -513,13 +513,13 @@ jq -n '{
   script: "pre-agent.sh",
   seed: {state: "state/stop-ac-tainted.json"},
   stdin: {
-    session_id: "1a2b0599-4617-4e73-a9c0-2bef462b2626",
+    session_id: "11111111-2222-4333-8444-555555555555",
     transcript_path: "/tmp/wave-plugin-tests/transcript.jsonl",
     cwd: ".",
     permission_mode: "bypassPermissions",
     hook_event_name: "PreToolUse",
     tool_name: "Agent",
-    tool_use_id: "toolu_01RXAwe6jcU5LBKHd9geD6sE",
+    tool_use_id: "toolu_0123456789abcdefABCDEFgh",
     tool_input: {
       description: "[W:1 P:ACB R:lead] harden the acceptance criteria",
       prompt: "Do the thing.",

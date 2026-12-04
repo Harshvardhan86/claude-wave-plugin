@@ -75,6 +75,11 @@ WAVE N START
 │      * partial: only records that existed before the wave, none of the new kind.
 │                 This is what every installation looks like on the day of the deploy.
 │      * full:    records in every value the wave introduces
+│  - **Two situational data states.** When one of these applies, add its outcome to the same
+│    `**Data states:**` line; the three pinned states stay required. *Untouched default:*
+│    the user submits a value the interface filled in; state whether it is accepted and, if
+│    not, which message appears. *Person unavailable:* a step waits for one named person who
+│    is away; state who else can act, or record the user's decision that nobody can.
 │
 ├─ Phase 1.2:  [ACB]       Brutal AC Review ────────────────────────── (E)
 │  Team: AC Hardening Team (SEPARATE from AC Team — fresh eyes)
@@ -87,6 +92,14 @@ WAVE N START
 │    - Reviewer confirms AC set is now "brutal" — no happy-path-only criteria survive
 │    REJECT: a criterion conditional on data being present ("when a hold exists, …") is
 │    rejected unless the same criterion also states the absent-data outcome.
+│  - **Refusals name a way forward.** Every refusal message a criterion specifies tells the
+│    user what to do next. If the user can fix it on that screen, the control is enabled in
+│    the state where the message appears. If not, the message says who can.
+│  - **Lists reach their last item.** A list or picker that loads a limited number of items
+│    either loads them all or says that more exist. A test selects an item beyond the limit.
+│  - **Failures keep their cause.** A failure shown to the user carries its own code, which
+│    every system between the server and the user passes on unchanged. It advises a retry
+│    only when a retry can work. The server records every refused action.
 │
 ├─ Phase 1.5:  [DR]        Design Review (UI or behaviour-changing waves) ─ (E)
 │  CONDITIONAL GATE: runs when the wave ships UI (web, mobile, Storybook, CLI-TUI)
@@ -111,6 +124,20 @@ WAVE N START
 │        * every visual AC uses computed-style or boundingBox (no toBeVisible-only)
 │        * no token / color invented that the app doesn't already render
 │        * every OPEN item carries a user-facing decision request
+│  - **Superseded-test census.** Changing what existing tests assert is a behaviour change:
+│    answer that scope question yes, so this review runs. Search the whole test tree for the
+│    old meaning and list each test in `.wave/dr.md`: what it asserts today, the criterion
+│    that replaces it, and the new assertion. RED rewrites those tests together with the new
+│    ones and keeps the property each one protects. A test found only later is added to the
+│    list and handled as an outdated test.
+│  - **Rule-copy census.** When a validation or refusal rule changes, list every copy of it
+│    in `.wave/dr.md`: server, client pre-checks, inline messages, disabled-button
+│    conditions, form schemas and default values. RED tests all copies with one shared table
+│    of inputs. The table includes every value the interface fills in without the user
+│    typing it. Copies already listed in `.wave/ben.md` are referenced, not repeated.
+│  - **Entry-point census.** List in `.wave/dr.md` every place where a user can start each
+│    changed action: what it offers today and what it must offer after the wave. A new way
+│    to do something is offered at each of them, or the row says why not.
 │    GATE: [TDE-RED] does NOT begin while any DR OPEN item is unresolved by the user.
 │    Output: `.wave/dr.md` (component API audit, mockup, visual ACs, OPEN items)
 │
@@ -118,8 +145,18 @@ WAVE N START
 │  Team: TDD-RED Team — Lead (Sonnet) + Test Writer (Sonnet) + Verifier (Sonnet)
 │  Pattern: SDT-seq. Cross-language waves escalate Reviewer to Opus — see 05-language-binding-rules.md
 │    - Test Writer writes ALL tests derived from AC (unit, integration, contract)
-│    - Verifier runs every test, confirms ALL fail (RED state)
+│    - Verifier runs every new and rewritten test and confirms each fails on its new assertion (RED state)
 │    - Lead reports RED state with test count and coverage map
+│  - **Superseded-test census.** Use the list in `.wave/dr.md`. RED rewrites those tests
+│    together with the new ones and keeps the property each one protects. Add any test found
+│    later to the list.
+│  - **Clean up what a test creates.** A test that creates a named object on a shared
+│    service removes it whether it passes, fails or times out. Where the service supports
+│    it, the object also expires by itself.
+│  - **Detached processes.** A test that starts a process which can outlive it records the
+│    process id at once, gives it a time limit and stops it in its own clean-up. The code
+│    under test is never the only thing that stops it. After the RED run, confirm that none
+│    is left.
 │    WARNING: AC is the guiding principle — every AC maps to at least 1 test
 │
 ├─ Phase 3:    [TDE-GREEN] Implement, Verify PASS ──────────────────── (SA)
@@ -128,6 +165,20 @@ WAVE N START
 │    - Implementer writes minimum code to make tests pass
 │    - Verifier runs ALL tests, confirms ALL pass (GREEN state)
 │    - Reviewer (Opus) signs off that the implementation is minimal and complete
+│  - **Long test runs are scarce.** Before a run longer than about ten minutes, run the
+│    quick checks first and confirm that the machine is idle, the disk has room and every
+│    download the run needs still works. If the long run fails, let it finish, collect every
+│    failure and fix them in one round. Then start it again once; a second failure goes to
+│    the user. Start no fix while it runs, and if the code under test changes anyway, stop
+│    it and count what it did not reach as unproven.
+│  - **When an existing test fails.** Decide from the criteria and `.wave/dr.md` whether it
+│    is a regression, an outdated test or an unstable environment, and write the reason in
+│    `.wave/green.md`. Fix a regression in the code. Rewrite an outdated test to the new
+│    behaviour without weakening it, and look for the same old expectation elsewhere. Never
+│    delete or skip a test to make a run pass.
+│  - **Repeat the shared journeys.** After an interface change in code that several pages
+│    use, walk each main user journey that uses it from a new session with browser storage
+│    cleared. List the journeys in `.wave/green.md`.
 │    WARNING: Strict sequential: build → app startup → tests (NO shortcuts)
 │
 ├─ Phase 3.5:  [CR]        Code Review Gate — OPTIONAL ─────────────── (QG)
@@ -171,6 +222,8 @@ WAVE N START
 │  │    - Scanner checks: swallowed exceptions, empty catches, unchecked return values,
 │  │      fire-and-forget promises, ignored error callbacks
 │  │    - Reviewer validates each finding is a real risk
+│  │  - **Timeouts keep their name.** Report every handler that shows a timeout as "service
+│  │    unavailable" or as any other cause.
 │  │
 ├─ Phase 5.1:  [BF-SEA]   Bug Fix for SEA findings ────────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
@@ -180,6 +233,18 @@ WAVE N START
 │  │    - Auditor checks: versions, CVEs, license compatibility, lockfile integrity,
 │  │      dependabot standards
 │  │    - Reviewer confirms no vulnerable/outdated deps ship
+│  │  - **Limits census.** For each request path the wave touches, list every time limit
+│  │    from the outermost to the innermost; each inner limit is shorter than the one around
+│  │    it. A limit on a transfer grows with the size of the data, measured on the largest
+│  │    real example. A step that writes more than one gigabyte states its peak disk use and
+│  │    runs alone on that disk.
+│  │  - **Room in automated jobs.** Where the project has automated test jobs, compare each
+│  │    job's usual duration with its time limit. Above 75 % is a finding; offer splitting
+│  │    the job or caching before a longer limit.
+│  │  - **External-service census.** List every database, queue, stand-in service or
+│  │    connection the tests need. The repository starts each one, or the tests stop at once
+│  │    and print the command that does. A service that someone has to remember to start is
+│  │    a finding.
 │  │
 ├─ Phase 6.1:  [BF-DS]    Bug Fix for DS findings ─────────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
@@ -224,6 +289,19 @@ WAVE N START
 │  │    - Frontend Tester: UI flows with Playwright screenshots if UI involved
 │  │    - Integration Tester: Cross-service flows, message queues, event chains
 │  │    - Lead reports E2E pass/fail with evidence
+│  │  - **Long test runs are scarce.** Before a run longer than about ten minutes, run
+│  │    the quick checks first and confirm that the machine is idle, the disk has room and
+│  │    every download the run needs still works. If the long run fails, let it finish and
+│  │    report every failure together, so that they are fixed in one round. If the code
+│  │    under test changes while it runs, stop it and count what it did not reach as
+│  │    unproven.
+│  │  - **When an existing test fails.** Report whether it is a regression, an outdated test
+│  │    or an unstable environment, with the evidence. Do not fix it in this phase: the user
+│  │    decides, and in a full wave the bug-fix phase makes the change.
+│  │  - **Real inputs.** Take at least half of the end-to-end inputs from real data, with
+│  │    personal details removed. If there is no real data yet, say so in `.wave/teet.md`.
+│  │  - **Look at the evidence.** Open every screenshot, and every video the run recorded,
+│  │    before you report a result.
 │  │
 ├─ Phase 10.1: [BF-TEET]   Bug Fix for TEET findings ──────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
@@ -279,13 +357,29 @@ WAVE N START
 ├─ Phase 13:   Version Bump ─────────────────── (Standalone, model: Haiku) │
 ├─ Phase 14:   Git Commit (specific files only, model: Sonnet) ────────── │
 │                 PreToolUse hook blocks any planning-docs path in the commit
+│                 - **Commit only what passed.** The commit agent compares the tree with the
+│                   one that last passed the tests, types and build. If anything except the
+│                   version number changed since, it runs them again and commits only when
+│                   they pass.
 │  └────────────────────────────────────────────────────────────────────┘
 │
 ├─ Phase 15:   [CL]        Cleanup ─────────────────────────────────── (P)
 │  Team: Cleanup Team (standing team — see 02-standing-teams.md §2.6), model: Sonnet
+│  - **Cleanup report.** Dispatch `[CL]` after the version bump and the commit have stopped,
+│    and `[CCP]` after `[CL]`. The report names each process stopped, each test object
+│    removed from a shared service, and the free disk space before and after cleanup. Stop a
+│    process only by its recorded id or its exact working directory, never by a name
+│    pattern.
 │
 ├─ Phase 16:   [CCP]       Save Checkpoint ─────────────────────────── (P)
 │  Team: Checkpoint Team (standing team — see 02-standing-teams.md §2.4), model: Sonnet
+│  - **Deferral check.** The wave closes by itself when its last phase stops, so dispatch
+│    `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or
+│    left for later. Each item needs a backlog entry named for what a user would notice, or
+│    a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is
+│    never deferred this way: the user rules on it in its bug-fix phase.
+│  - **External services.** The checkpoint names every external service the tests need and
+│    the command that starts it.
 │
 ├─ Phase 17:   [AD]        Dashboard Update ────────────────────────── (P)
 │  Team: Dashboard Team (standing team — see 02-standing-teams.md §2.3), model: Haiku, run_in_background

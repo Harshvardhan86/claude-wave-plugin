@@ -31,9 +31,19 @@ Every criterion that asserts on a user-visible surface must hold in three pinned
 
 Write the three outcomes on one `**Data states:**` line per such criterion. A criterion that only says what happens when the new records exist is not finished: the state it does not name is the state every user will be in first.
 
+**Two situational data states.** When one of these applies, add its outcome to the same `**Data states:**` line; the three pinned states stay required. *Untouched default:* the user submits a value the interface filled in; state whether it is accepted and, if not, which message appears. *Person unavailable:* a step waits for one named person who is away; state who else can act, or record the user's decision that nobody can.
+
 Never write a criterion whose condition is the presence of data — "when a hold exists, the badge reads Bug Fixing" — without also stating the absent-data outcome in the same criterion. The brutal review at `[ACB]` rejects those, and hunts for the surfaces where you forgot to ask.
 
 If the wave ran `[UIA]`, read `.wave/uia.md` first: every `UIA-n` must be covered by at least one of your criteria, and each `UIA-n` already names the data state it is about. If the wave ran `[BEN]`, read `.wave/ben.md`: the Benefit AC is the outcome your criteria have to make observable, and it is not itself one of them.
+
+## What the brutal review rejects
+
+The review at `[ACB]` rejects a criterion that breaks one of these rules, so write each one to pass them.
+
+- **Refusals name a way forward.** Every refusal message a criterion specifies tells the user what to do next. If the user can fix it on that screen, the control is enabled in the state where the message appears. If not, the message says who can.
+- **Lists reach their last item.** A list or picker that loads a limited number of items either loads them all or says that more exist. A test selects an item beyond the limit.
+- **Failures keep their cause.** A failure shown to the user carries its own code, which every system between the server and the user passes on unchanged. It advises a retry only when a retry can work. The server records every refused action.
 
 ## Required ACs for any UI wave
 
@@ -83,4 +93,5 @@ The `**Data states:**` line is required on every criterion that asserts on a use
 - Could a junior dev write a Playwright test from each AC without further questions? If no, rewrite.
 - Does any AC pass on a feature that's visually broken? If yes, rewrite — that's the DOM-presence trap.
 - Does every AC that asserts on a user-visible surface carry a `**Data states:**` line naming all three states, and does any of them read "when X exists, …" without saying what happens when X does not? If so, rewrite — the partial state is the deploy-day default.
+- Does any criterion break a rule under "What the brutal review rejects" above? If so, rewrite.
 - Did you invent any color/token? If yes, flag for user approval before returning.

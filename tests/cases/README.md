@@ -194,6 +194,18 @@ failure. Every `run_hook` call it makes writes the same positive run marker
 as the JSON path, so the harness's "case log carries its run marker" check
 covers `.sh` cases too.
 
+## The wording table (`docs-031-*`)
+
+`docs-031-contracts.sh` checks the 0.3.1 wording contracts from one table in
+`tests/lib/contracts031.py`: one row per contract and target file, naming the
+section it must sit in, the sentences it must carry and any replaced sentence
+that must be gone. The reader folds line breaks, the pipeline tree's margin and
+bold markers before it compares, and it proves itself on an in-memory tree
+before it reads the real one. The table and the reader need `python3` (any 3.x)
+on the test host; without it the case fails loudly. To add a contract, add a
+row to the table; `docs-031-refused-commands.sh` then also drives every command
+found in that text through `pre-bash.sh`.
+
 ## The rule-id coverage self-check
 
 The id universe is the union of every id in `hooks/reasons.tsv` when that
