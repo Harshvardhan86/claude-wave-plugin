@@ -3,8 +3,8 @@
 # SOURCE OF TRUTH: this list is transcribed field-for-field from two probe
 # logs captured against a live host-CLI session (2.1.266, 2026-09-09) and
 # kept outside this repo:
-#   ~/WAVE_PLUGIN_ANALYSIS/probe-hooks.log
-#   ~/WAVE_PLUGIN_ANALYSIS/probe2-worktree-stopblock.log
+#   a recorded host payload
+#   a second recorded host payload
 #
 # Every top-level key and every `tool_input.<key>` that appears in any
 # `tests/cases/**` fixture's `stdin` object MUST be present in this file.
@@ -25,8 +25,8 @@
 # A 2026-09-10 probe of `Read`, `Edit`, `Write` and `NotebookEdit` from
 # the main session (none of the two logs above ever fired PreToolUse on a
 # file-editing tool) and kept the raw output outside this repo:
-#   ~/WAVE_PLUGIN_ANALYSIS/probe3-edit-write-read.log
-#   ~/WAVE_PLUGIN_ANALYSIS/probe4-notebookedit.log
+#   a third recorded host payload
+#   a fourth recorded host payload
 # The measured field is `tool_input.file_path` for Read/Edit/Write, always
 # sent as an absolute path by this client — but `tool_input.notebook_path`
 # for NotebookEdit, NOT `file_path`: the plan brief's assumption of one
@@ -75,6 +75,6 @@ tool_response
 tool_use_id
 transcript_path
 # Monitor fields measured 2026-09-11, client 2.1.268:
-# ~/WAVE_PLUGIN_ANALYSIS/probe3-v021.log (summary fact 6).
+# a later recorded host payload.
 tool_input.persistent
 tool_input.timeout_ms

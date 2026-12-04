@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] — 2026-12-04
+
+### Added
+
+- **Checks written into the phase where each is cheapest.** Each one sits in its
+  phase entry of `03-wave-pipeline.md` and, for the five demo phases, in the matching
+  skill:
+  - Superseded-test census and Rule-copy census (design review), with RED rewriting
+    the tests the census lists, plus an entry-point census.
+  - Deferral check before the checkpoint, and a cleanup report that names what was
+    stopped and removed.
+  - Limits census, timeouts that keep their name, room in automated jobs and an
+    external-service census (the dependency and silent-error scans).
+  - Long test runs are scarce: quick checks first, one round of fixes, one re-run.
+  - What to do when an existing test fails, in GREEN and in TEET.
+  - Two situational data states for acceptance criteria, and a short list of what
+    the brutal review rejects (refusals with no way forward, lists that stop early,
+    failures that lose their cause).
+  - Test hygiene in RED (clean up what a test creates, detached processes) and
+    evidence rules in TEET (real inputs, open every screenshot and video) and in
+    GREEN (repeat the shared journeys).
+- **Orchestrator guidance** in `wave-orchestrator`: reproduce a reported defect
+  before answering, prepare a new worktree, tell a working agent from a stopped one,
+  commit only what passed, and a `Long-running work` section for locks, background
+  commands and long jobs.
+- **`WV_E2E_PROMPT_LINES`** for `tests/e2e.sh`: optional text appended to the prompt
+  of each probe agent, for setups that need extra text in every prompt.
+
+### Changed
+
+- The `behaviour-change` question also covers a list of reported defects, in
+  `/wave-orchestrator:wave-start` and in the scope table of reference 04.
+- The README install block shows the one-step command and the two-step form for
+  older versions. The unproven manual-clone path is removed.
+- Contribution wording asks for the general problem a change prevents, not for the
+  story behind it.
+- The `W-STATE` message no longer promises that `wave-init.sh` rewrites a damaged
+  state file; it says to repair it by hand or move it aside.
+- Four skill descriptions are within the 200 characters `CONTRIBUTING.md` allows.
+- The compaction text in reference 04 and the checkpoint command no longer claim a
+  block or a `--resume` flag that do not exist.
+- The two checks that happen after a deploy are planned for 0.4.0, not 0.3.1, in the
+  0.3.0 notes and the design document.
+
 ## [0.3.0] — 2026-10-27
 
 ### Added

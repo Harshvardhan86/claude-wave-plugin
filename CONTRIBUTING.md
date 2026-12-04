@@ -20,7 +20,7 @@ Open a GitHub issue with:
 
 1. Fork the repo
 2. Create a topic branch: `feat/<short-name>` or `fix/<short-name>`
-3. For framework changes (`framework/SKILL.md` or any reference): include a short rationale in the PR description naming which incident or pattern motivated the change. Framework rules are non-negotiable; new ones earn their place by surviving real production work.
+3. For framework changes (`framework/SKILL.md` or any reference): include a short rationale in the PR description: the general problem the change prevents, without naming a company, product, person or event. Framework rules are non-negotiable; new ones earn their place by surviving real production work.
 4. For demo on-ramp skill changes: include a before/after example showing the new guidance in action
 5. Sign off your commit (`git commit -s`)
 6. One PR per logical change

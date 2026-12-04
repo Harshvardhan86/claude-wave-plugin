@@ -7,7 +7,10 @@
 # invocations, step 0 asks four scope questions (vocabulary and
 # behaviour-change before wave-init.sh, as flags; ui and cr through
 # wave-set.sh), and it states a one-line refusal when .wave/state.json is
-# absent.
+# absent. Since 0.3.1 it also pins the behaviour-change question, which the
+# command and framework/references/04-meta-orchestration.md (section 4.3) must
+# word identically: a wave that answers a list of reported defects is a
+# behaviour-changing wave.
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -81,6 +84,47 @@ elif [ -z "$init_line" ]; then
 elif [ "$vocab_line" -ge "$init_line" ]; then
   fail "vocabulary question is on line $vocab_line, which is not before wave-init.sh on line $init_line"
 fi
+
+# 0.3.1: the behaviour-change question also covers a list of reported defects,
+# in the command AND in the scope table of 04-meta-orchestration.md, and the two
+# wordings are equal (one assertion compares them).
+beh_q='Does this wave change existing system behaviour, or answer a list of reported defects?'
+beh_note='(A list of defects is always yes: its Benefit AC says in the reporters'"'"' words what works again.)'
+case "$content" in
+  *"$beh_q"*) : ;;
+  *) fail "wave-start.md is missing the behaviour-change question wording: $beh_q" ;;
+esac
+case "$content" in
+  *"$beh_note"*) : ;;
+  *) fail "wave-start.md is missing the defect-list note: $beh_note" ;;
+esac
+r04="$WV_REPO_ROOT/framework/references/04-meta-orchestration.md"
+if [ ! -f "$r04" ]; then
+  fail "$r04 does not exist"
+else
+  r04_cell="$(command grep -m1 -F '| `behaviour-change` |' "$r04" | awk -F'|' '{print $3}' | sed -E 's/^ +//; s/ +$//')"
+  cmd_line="$(command grep -m1 -E '^- \*\*behaviour-change\*\*' "$md" | sed -E 's/^- \*\*behaviour-change\*\* *[—-] *//; s/ +$//')"
+  [ -n "$r04_cell" ] || fail "04-meta-orchestration.md has no behaviour-change row in its scope table"
+  [ -n "$cmd_line" ] || fail "wave-start.md has no '- **behaviour-change** — <question>' bullet"
+  # The command bullet is written in lower case at its start; compare ignoring
+  # the case of the first letter.
+  a="$(printf '%s' "$r04_cell" | sed -E 's/^(.)/\L\1/')"
+  b="$(printf '%s' "$cmd_line" | sed -E 's/^(.)/\L\1/')"
+  if [ "$a" != "$b" ]; then
+    fail "the behaviour-change question differs between the table and the command: table='$r04_cell' command='$cmd_line'"
+  fi
+  case "$r04_cell" in
+    *"$beh_q"*) : ;;
+    *) fail "04-meta-orchestration.md behaviour-change row does not carry the new wording" ;;
+  esac
+  case "$r04_cell" in
+    *"$beh_note"*) : ;;
+    *) fail "04-meta-orchestration.md behaviour-change row does not carry the defect-list note" ;;
+  esac
+fi
+case "$content" in
+  *'does this wave change existing system behaviour?'*) fail "wave-start.md still carries the old behaviour-change wording" ;;
+esac
 
 case "$content" in
   *'state.json'*'not present'*|*'not present'*'state.json'*|*'.wave/state.json'*absent*|*absent*'.wave/state.json'*) : ;;

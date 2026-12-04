@@ -1,6 +1,6 @@
 # wave-orchestrator
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/LICENSE) [![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CHANGELOG.md) [![Plugin](https://img.shields.io/badge/plugin-ready-7C3AED.svg)](https://docs.claude.com/en/docs/claude-code/plugins) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/LICENSE) [![Version](https://img.shields.io/badge/version-0.3.1-blue.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CHANGELOG.md) [![Plugin](https://img.shields.io/badge/plugin-ready-7C3AED.svg)](https://docs.claude.com/en/docs/claude-code/plugins) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md)
 
 > Run your coding agent like an engineering org. Wave-based execution with dedicated sub-agents per phase, computed-style visual verification, no "tsc passes" lies.
 
@@ -67,12 +67,17 @@ This plugin packages that workflow.
 
 ## Install
 
-```bash
-# Add this repo as a plugin source
-/plugins marketplace add https://github.com/Harshvardhan86/claude-wave-plugin
+Inside the host CLI (2.1.275 or later), install from the marketplace in one step:
 
-# Then install the plugin
-/plugins install wave-orchestrator
+```text
+/plugin install wave-orchestrator --marketplace Harshvardhan86/claude-wave-plugin
+```
+
+On an older version, add the marketplace first and then install:
+
+```text
+/plugin marketplace add Harshvardhan86/claude-wave-plugin
+/plugin install wave-orchestrator@wave-orchestrator
 ```
 
 After installation you should see two new slash commands available:
@@ -87,17 +92,6 @@ After installation you should see two new slash commands available:
 Claude Code lists plugin commands under the plugin's name, so type `/wave-orchestrator:wave-start` and `/wave-orchestrator:wave-checkpoint`.
 Typing the bare `/wave-start` does not run the command.
 If you already installed the plugin, you don't need to do anything else: use the prefixed form in your existing setup.
-
-### Manual install (no marketplace)
-
-If you'd rather install directly:
-
-```bash
-git clone https://github.com/Harshvardhan86/claude-wave-plugin.git \
-  ~/.claude/plugins/local/wave-orchestrator
-```
-
-Restart the host CLI. The plugin should be picked up automatically.
 
 ## Quickstart — your first wave
 
@@ -121,7 +115,7 @@ If the agent says "done" without showing you a screenshot, refuse the hand-off �
 Once you've shipped two or three waves with `--demo` successfully, drop the flag:
 
 ```bash
-/wave-orchestrator:wave-start "implement the new payment flow"
+/wave-orchestrator:wave-start "let users save a search"
 ```
 
 This invokes the canonical pipeline: 31 phase rows, 18 of which run in every full wave and 13 of which depend on what the wave is — `[UIA]` and `[ES]` on a wave that introduces new vocabulary, `[BEN]` and `[BEN-CLOSE]` on a wave that changes existing behaviour, `[DR]` on a wave that does either, `[CR]` when the code-review gate is opted in, and each `[BF-*]` row when the scan before it found something. Benefit contract, user-intent criteria, Brutal AC, Empty-State Scan, Silent Error Analysis, Brutal SEA, Dependency Audit, Output Alignment, Brutalised E2E, benefit verdict, version bump, commit, cleanup, checkpoint, dashboard — all dispatched as separate Agents with proper model-tier routing.
@@ -333,7 +327,7 @@ These complement the invariants for UI work specifically:
 4. **Never implement without wiring.** Trace config → runner → handler end-to-end. A "catalog without dispatch" is a lie.
 5. **Permissions once, upfront.** Ask for all permissions in a single consolidated request at session start. Never again.
 
-Each rule was learned from a specific incident, not from a blog post.
+Each rule prevents a failure seen in real work.
 
 ## Repository structure
 
@@ -438,9 +432,9 @@ This plugin is in early public release. If you're using this plugin in a real en
 
 ## Status
 
-**v0.3.0** — a benefit contract and its close-time verdict, user-intent criteria,
-an empty-state scan, and a wave that closes when its work is finished rather than
-when its dashboard runs. See the contract and declared bounds above.
+**v0.3.1** — guidance and upkeep: new checks written into the phases where they are
+cheapest, and a corrected install block. v0.3.0 added
+the benefit contract and the wave-complete close. See the contract and declared bounds above.
 Issues and PRs are welcome.
 
 ## Contributing
@@ -448,7 +442,7 @@ Issues and PRs are welcome.
 See [CONTRIBUTING.md](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md). Short version:
 
 - Bug reports and rule clarifications: open an issue with the `.wave/<phase>.md` excerpt that surfaced the problem
-- New rules to the framework: come with a real incident behind them
+- New rules to the framework: state the general problem they prevent
 - Skill changes: include a before/after showing the new guidance in action
 
 ## Author

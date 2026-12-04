@@ -38,7 +38,7 @@ A wave answers four scope questions, and never guesses one. Each answer is `true
 | Question | Asked as | Gates |
 |---|---|---|
 | `vocabulary` | Does this wave introduce a new kind of record, or a new value of an existing classification (a status, a category, a role), that a user will see? | `[UIA]` at 0.5, `[ES]` at 4.2 |
-| `behaviour-change` | Does this wave change existing system behaviour? | `[BEN]` at 0.8, `[BEN-CLOSE]` at 12.5, and `[DR]` together with `ui` |
+| `behaviour-change` | Does this wave change existing system behaviour, or answer a list of reported defects? (A list of defects is always yes: its Benefit AC says in the reporters' words what works again.) | `[BEN]` at 0.8, `[BEN-CLOSE]` at 12.5, and `[DR]` together with `ui` |
 | `ui` | Does this wave touch anything the user looks at? | `[DR]` at 1.5, the GREEN visual approval gate |
 | `cr` | Should this wave run the Code Review gate? | `[CR]` at 3.5 |
 
@@ -78,9 +78,9 @@ v2 replaces the v1 `tasks/todo.md` with native `TaskCreate` / `TaskList` / `Task
 v1 invariant: "Auto-compact = STOP, fresh terminal." v2 adds hook enforcement:
 
 1. `PreCompact` hook fires (see [`11-hooks-and-automation.md`](11-hooks-and-automation.md)).
-2. Hook invokes Checkpoint Team (Sonnet dispatch) to save state; returns `{decision: "block"}` if save fails.
+2. The hook writes the checkpoint from state and the ledger itself; compaction cannot be blocked.
 3. Orchestrator logs the pre-compact checkpoint ID to Dashboard.
-4. User is notified in the terminal: "Compaction imminent — after compact, start a fresh terminal and run `/wave-start --resume <checkpoint>`."
+4. User is notified in the terminal: "Compaction imminent — after compact, start a fresh terminal and read the newest file in `.wave/checkpoints/`."
 
 ## 4.6 Escalation Protocol
 

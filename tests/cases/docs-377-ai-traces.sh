@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/cases/docs-377-ai-traces.sh — AC-377 (see WAVE_PLUGIN_ANALYSIS/ac-final.md).
+# tests/cases/docs-377-ai-traces.sh — AC-377.
 #
 # GIVEN every file this change adds or modifies / WHEN swept for authorship
 # trailer patterns / THEN zero hits, with a planted positive control proving

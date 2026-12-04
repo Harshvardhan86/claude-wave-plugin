@@ -18,7 +18,7 @@ v2 is a realization of v1's methodology against host CLI / agent SDK primitives 
 
 | Primitive | Used for | v1 fallback if unavailable |
 |-----------|----------|----------------------------|
-| `PreCompact` hook | Force Checkpoint Team save before any compaction — enforces Invariant 7. | Orchestrator watches context budget; explicitly invokes Checkpoint before risky ops. |
+| `PreCompact` hook | The `PreCompact` hook writes the checkpoint itself; it cannot block compaction. This supports Invariant 7. | Orchestrator watches context budget; explicitly invokes Checkpoint before risky ops. |
 | Conditional hooks with `if` clause | Run Dashboard refresh only on writing tools; run commit-guard only on `git commit`. | Unconditional hooks; larger blast radius. |
 | `PreToolUse` hook with `updatedInput` | Rewrite commits to drop planning-doc paths. | Hook refuses the commit; user re-runs manually. |
 | `PostToolUse` hook | Dashboard refresh after Edit/Write/Bash(git)/TaskUpdate. | Manual Dashboard invocation after each phase. |

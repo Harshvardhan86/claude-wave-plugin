@@ -13,7 +13,7 @@
 #   stop_case  <outfile> <jq filter over the base SubagentStop case>
 #
 # The base case's `stdin` is copied field for field from the SubagentStop
-# payload in ~/WAVE_PLUGIN_ANALYSIS/probe-hooks.log — the same object
+# payload in a recorded host payload — the same object
 # tests/tools/gen-stop-cases.sh writes, so a `.sh` case and a `.json` case
 # exercise the identical payload shape.
 #
@@ -57,7 +57,7 @@ stop_active() {
   jq -nc --arg p "$1" --arg r "$2" --arg m "$3" \
     '{phase: $p, role: $r, requested_model: $m,
       resolved_model: ("claude-" + $m + "-5"),
-      tool_use_id: "toolu_01RXAwe6jcU5LBKHd9geD6sE", status: "launched"}'
+      tool_use_id: "toolu_0123456789abcdefABCDEFgh", status: "launched"}'
 }
 
 stop_case() {
@@ -73,10 +73,10 @@ stop_case() {
   "script": "subagent-stop.sh",
   "seed": {},
   "stdin": {
-    "session_id": "1a2b0599-4617-4e73-a9c0-2bef462b2626",
+    "session_id": "11111111-2222-4333-8444-555555555555",
     "transcript_path": "/tmp/wave-plugin-tests/transcript.jsonl",
     "cwd": ".",
-    "prompt_id": "c1f033ea-e4ee-4474-88ec-3913700ae39d",
+    "prompt_id": "66666666-7777-4888-9999-000000000000",
     "permission_mode": "bypassPermissions",
     "agent_id": "a1",
     "agent_type": "general-purpose",

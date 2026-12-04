@@ -1,6 +1,6 @@
 ---
 name: green-impl
-description: Use after RED is verified failing. Writes the minimum code to make RED tests pass, then verifies on a live stack with Playwright screenshots before any hand-off. Implements the verify-before-scan rule.
+description: Use after RED is verified failing. Writes the minimum code to make RED tests pass, then verifies on a live stack with Playwright screenshots before any hand-off (verify-before-scan).
 ---
 
 # GREEN Implementation
@@ -27,7 +27,11 @@ GREEN hand-off is **never** acceptable on `tsc passes` or `build clean` alone. T
 
 ### 2. Make tests pass
 
-Run the test suite. Iterate until RED tests pass and *no existing tests break*. If existing tests break, treat each as a P0 bug — fix the root cause, do not delete or skip the test.
+Run the test suite. Iterate until RED tests pass and *no existing tests break*.
+
+**Long test runs are scarce.** Before a run longer than about ten minutes, run the quick checks first and confirm that the machine is idle, the disk has room and every download the run needs still works. If the long run fails, let it finish, collect every failure and fix them in one round. Then start it again once; a second failure goes to the user. Start no fix while it runs, and if the code under test changes anyway, stop it and count what it did not reach as unproven.
+
+**When an existing test fails.** Decide from the criteria and `.wave/dr.md` whether it is a regression, an outdated test or an unstable environment, and write the reason in `.wave/green.md`. Fix a regression in the code. Rewrite an outdated test to the new behaviour without weakening it, and look for the same old expectation elsewhere. Never delete or skip a test to make a run pass.
 
 ### 3. Verify on a live stack — REQUIRED, NOT OPTIONAL
 
@@ -40,6 +44,8 @@ b. **Run the full phase test suite against the live stack.** Not just the new te
 c. **Take a Playwright screenshot at every route the wave touches.** Save to `.wave/screenshots/green-<route>.png`. Open the screenshot yourself and inspect it — does the visual match the DR mockup?
 
 d. **If a screenshot shows a visual bug,** you fix it directly, in this same skill, in one edit pass. Do not dispatch another agent for a failure mode you already observed. Re-run the suite, re-screenshot.
+
+e. **Repeat the shared journeys.** After an interface change in code that several pages use, walk each main user journey that uses it from a new session with browser storage cleared. List the journeys in `.wave/green.md`.
 
 ### 4. Document the GREEN state
 

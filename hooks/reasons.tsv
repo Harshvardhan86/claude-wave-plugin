@@ -1,6 +1,6 @@
 # Wave hook enforcement rule reasons. Precedence (high→low): W-STATE, W-NESTED, W-FORK, W-TAG, W-MODE, W-ROLE, W-MODEL-MISSING, W-TIER, W-SCOPE, W-COND, W-ORDER, W-ARTIFACT, W-MARKER, W-DR-OPEN, W-VISUAL, W-BF-APPROVAL, W-ROUND, W-PASTE, W-BUDGET, W-EDIT, W-READ, W-BASH, W-POLL, W-COMMIT-DOC, W-COMMIT-TRAILER, W-LONG-RETURN, W-BGWAIT, W-MODEL-UNKNOWN, W-DESC, W-PROMPT, W-TAINT, W-DOWNGRADE, W-RESOLVE-UNKNOWN, W-SESSION, W-REMINDER, W-LEFTOVER, W-SCORECARD, W-UNDELIVERED
 rule_id	precedence	printf_template
-W-STATE	1	[W-STATE] %s; remedy: nothing was denied and nothing was recorded — fix what is named above and re-run; `scripts/wave-init.sh` rewrites a damaged .wave/state.json.
+W-STATE	1	[W-STATE] %s; remedy: nothing was denied or recorded — fix the cause and re-run; repair a damaged .wave/state.json by hand, or move it aside and run `scripts/wave-init.sh`.
 W-NESTED	2	[W-NESTED] nested dispatch from agent %s; remedy: the orchestrator is the single dispatcher; return your result and let it dispatch the reviewer.
 W-FORK	3	[W-FORK] fork dispatch inherits orchestrator context and cannot be model-routed; remedy: dispatch a typed subagent with an explicit model instead.
 W-TAG	4	[W-TAG] dispatch tag rejected: %s; remedy: prefix the description (or the prompt's first line) with [W:%s P:<PHASE> R:<lead|executor|reviewer|scanner|writer>].

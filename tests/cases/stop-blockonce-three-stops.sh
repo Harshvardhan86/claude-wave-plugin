@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tests/cases/stop-blockonce-three-stops.sh — block-once is the active[].blocked record.
 #
-# THE MEASURED SEQUENCE. ~/WAVE_PLUGIN_ANALYSIS/probe2-worktree-stopblock.log
-# records three SubagentStop events for ONE agent (abe831e9837f3dcee):
+# THE MEASURED SEQUENCE. A recorded host payload log
+# records three SubagentStop events for ONE agent (a123456789abcdef0):
 #
 #   line 16   stop_hook_active=false     <- blocked here
 #   line 20   stop_hook_active=true      <- the agent obeyed and stopped again
@@ -29,7 +29,7 @@ rc=0
 fail() { printf 'ASSERT FAIL: %s\n' "$*" >&2; rc=1; }
 printf 'RAN subagent-stop.sh %s decision=multi\n' "$name" >> "$log"
 
-AGENT=abe831e9837f3dcee
+AGENT=a123456789abcdef0
 blocks=0
 
 WV_PROJECT="$(mkproj)"
