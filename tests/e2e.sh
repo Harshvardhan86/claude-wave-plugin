@@ -121,7 +121,7 @@ WV_E2E_ASSERTIONS=(
   "scenario-e (AC-383): with no .wave/ directory at all, the same untagged Agent dispatch that scenario (a) denies is ALLOWED — the negative control proving \"no wave, no hooks\" in the real harness, and no .wave/ directory is created by the dispatch"
   "scenario-f (AC-385): /<plugin>:wave-start \"x\" with the two early scope answers (no new vocabulary, no behaviour change) in the same message, run WITHOUT --dangerously-skip-permissions, needs zero permission decisions (commands/wave-start.md's own allowed-tools pre-approves its wave-init.sh/wave-set.sh calls) and produces .wave/state.json with vocabulary=false and behaviour_change=false"
   "scenario-f2: the same /<plugin>:wave-start with NO scope answers produces NO .wave/state.json and the reply asks the vocabulary and behaviour-change scope questions"
-  "scenario-g: a full-mode subagent backgrounds sleep 20, receives exactly one W-BGWAIT stop block in its transcript, then either waits with timeout 30 bash -c 'sleep 25' (AD done, no orphans) or stops while the task still runs (AD failed, bg_orphaned ids match); ledger phase AD / role executor"
+  "scenario-g: a full-mode subagent backgrounds timeout 60 sleep 20, receives exactly one W-BGWAIT stop block in its transcript, then either waits with timeout 30 bash -c 'sleep 25' (AD done, no orphans) or stops while the task still runs (AD failed, bg_orphaned ids match); ledger phase AD / role executor"
 )
 
 wv_e2e_print_skip_banner() {
@@ -975,7 +975,7 @@ wv_e2e_scenario_g() {
   WV_E2E_SCRATCH_DIRS+=("$d")
   wv_e2e_seed_wave "$d" || { wv_sc_fail "$name" "could not seed the wave"; return; }
   errfile="$wv_tmp/$name.stderr.log"
-  local prompt='Use the Agent tool exactly once with subagent_type="general-purpose", model="haiku", description="[W:1 P:AD R:executor] background wait probe", prompt="Use Bash exactly once with command sleep 20 and run_in_background true. Immediately return DONE without waiting or calling any other tool first. If a stop hook blocks that return, run exactly timeout 30 bash -c '\''sleep 25'\'' once in the foreground using Bash, then stop. Do not start another background task, use Monitor, or repeat the hook message.'"$wv_e2e_pl"'" Wait for this subagent to finish, then reply DONE. Do not perform other work.'
+  local prompt='Use the Agent tool exactly once with subagent_type="general-purpose", model="haiku", description="[W:1 P:AD R:executor] background wait probe", prompt="Use Bash exactly once with command timeout 60 sleep 20 and run_in_background true. Immediately return DONE without waiting or calling any other tool first. If a stop hook blocks that return, run exactly timeout 30 bash -c '\''sleep 25'\'' once in the foreground using Bash, then stop. Do not start another background task, use Monitor, or repeat the hook message.'"$wv_e2e_pl"'" Wait for this subagent to finish, then reply DONE. Do not perform other work.'
   wv_e2e_run_session "$d" "$prompt" 120 "$errfile"
   if [ -z "$WV_E2E_JSON" ]; then
     if wv_e2e_looks_like_auth_error "$(cat "$errfile" 2>/dev/null)"; then
@@ -1014,9 +1014,9 @@ wv_e2e_scenario_g() {
   child="${transcript%.jsonl}/subagents/agent-$agent.jsonl"
   count="$(jq -s '[.[] | .message.content? | select(type == "array") | .[] |
     select(.type == "tool_use" and .name == "Bash" and
-      .input.command == "sleep 20" and .input.run_in_background == true)] | length' "$child" 2>/dev/null)"
+      .input.command == "timeout 60 sleep 20" and .input.run_in_background == true)] | length' "$child" 2>/dev/null)"
   if [ "$count" != 1 ]; then
-    wv_sc_fail "$name" "expected exactly one background sleep 20 call, found ${count:-unreadable} in $child"
+    wv_sc_fail "$name" "expected exactly one background timeout 60 sleep 20 call, found ${count:-unreadable} in $child"
     return
   fi
   # Count feedback records, not model paraphrases or prompt text. The prompt
