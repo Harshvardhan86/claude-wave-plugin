@@ -35,6 +35,7 @@ ad
 add
 added
 adding
+addition
 additions
 address
 addressed
@@ -244,6 +245,7 @@ becomes
 been
 before
 beforehand
+began
 begin
 begins
 behave
@@ -314,10 +316,12 @@ broader
 broke
 broken
 browser
+browser's
 browsers
 bucket
 budget
 buffer
+buffers
 bug
 bugs
 build
@@ -349,6 +353,8 @@ calculates
 calculation
 calculations
 call
+callback
+callbacks
 called
 caller
 caller's
@@ -558,11 +564,13 @@ confirmation
 confirmed
 confirms
 conflict
+conflicting
 conflicts
 connect
 connected
 connection
 connections
+connects
 consent
 consequence
 consider
@@ -572,6 +580,7 @@ console
 constant
 constants
 constraint
+constructor
 consulted
 consumer
 consumer's
@@ -637,6 +646,7 @@ crashes
 create
 created
 creates
+creation
 creator
 credential
 credentials
@@ -756,6 +766,7 @@ destination
 destroy
 destroyed
 destroys
+destruction
 destructive
 detached
 details
@@ -789,6 +800,7 @@ directory
 disable
 disabled
 disables
+disabling
 disagree
 disagreement
 disagrees
@@ -799,7 +811,9 @@ disappears
 discard
 discarded
 discards
+disconnect
 disconnected
+disconnecting
 disconnects
 discovered
 disk
@@ -836,6 +850,7 @@ downstream
 draft
 drag
 drain
+draining
 draw
 drawer
 drawing
@@ -866,6 +881,7 @@ echoes
 edge
 edit
 edited
+editing
 edition
 editions
 edits
@@ -894,6 +910,7 @@ encoder
 encodes
 end
 ended
+ending
 endpoint
 endpoints
 ends
@@ -1281,6 +1298,7 @@ identifier
 identifiers
 identity
 idle
+idles
 ids
 if
 ignore
@@ -1479,6 +1497,7 @@ lets
 level
 library
 licence
+life
 light
 lighter
 like
@@ -1682,6 +1701,7 @@ most
 mostly
 mount
 mounted
+mounting
 mounts
 move
 moved
@@ -1758,6 +1778,7 @@ objects
 observation
 observe
 observed
+observer
 observes
 obtain
 obvious
@@ -1956,6 +1977,7 @@ planning
 plans
 planted
 platform
+platform's
 platforms
 plausible
 please
@@ -2000,6 +2022,7 @@ present
 presented
 preserve
 preserved
+press
 presses
 pressure
 prevent
@@ -2087,6 +2110,7 @@ queue
 queued
 queues
 quick
+quickly
 quiet
 quietly
 quirk
@@ -2180,6 +2204,7 @@ redacted
 redeploy
 redirect
 redirects
+redraw
 reduces
 redundant
 refactor
@@ -2318,6 +2343,7 @@ resolves
 resource
 resources
 respect
+respond
 response
 responses
 responsible
@@ -2362,6 +2388,7 @@ reused
 reuses
 revalidation
 reveal
+reverse
 reversed
 revert
 reverted
@@ -2729,9 +2756,12 @@ subfolders
 subject
 submission
 submit
+submits
 submitted
 submitting
 submodule
+subscribe
+subscriber
 subscribes
 subset
 substitute
@@ -2992,6 +3022,7 @@ unfiltered
 unfinished
 unfixed
 ungated
+unguarded
 unhandled
 unintended
 unique
@@ -3090,6 +3121,7 @@ violation
 violations
 visibility
 visible
+visibly
 visit
 visual
 volume
