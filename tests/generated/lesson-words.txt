@@ -75,6 +75,8 @@ aim
 aimed
 alert
 alerts
+alignment
+alike
 alive
 all
 allocate
@@ -118,10 +120,12 @@ anyone
 anything
 anyway
 apart
+app
 appear
 appeared
 appears
 application
+application's
 applied
 applies
 apply
@@ -143,6 +147,7 @@ arguments
 arise
 arms
 around
+arrangement
 arrival
 arrive
 arrived
@@ -218,7 +223,9 @@ backstop
 backup
 backups
 bad
+badge
 badly
+banner
 banners
 bare
 barrier
@@ -281,6 +288,7 @@ border
 borrows
 bot
 both
+bottom
 bound
 boundary
 bounded
@@ -294,6 +302,7 @@ breadth
 break
 breaker
 breaking
+breakpoint
 breaks
 brief
 briefed
@@ -321,6 +330,7 @@ bulk
 bundle
 bundled
 bundles
+buried
 business
 busy
 but
@@ -376,6 +386,7 @@ caveat
 ceiling
 cell
 cells
+centre
 certainly
 certified
 certifies
@@ -446,6 +457,7 @@ client
 client's
 clients
 clipped
+clipping
 clock
 clocks
 clone
@@ -676,6 +688,7 @@ declares
 decoder
 decodes
 decoding
+decorative
 dedicated
 default
 defaults
@@ -687,6 +700,7 @@ defer
 deferral
 deferrals
 deferred
+define
 defined
 defines
 definition
@@ -823,6 +837,7 @@ draft
 drag
 drain
 draw
+drawer
 drawing
 drawn
 draws
@@ -848,6 +863,7 @@ early
 easily
 easy
 echoes
+edge
 edit
 edited
 edition
@@ -911,6 +927,7 @@ error
 errors
 escape
 escapes
+essential
 estimate
 estimating
 evaluate
@@ -988,6 +1005,7 @@ extra
 extract
 extracting
 extracts
+extreme
 eye
 facing
 fact
@@ -1022,6 +1040,7 @@ fetch
 few
 fewer
 field
+field's
 fields
 figure
 figures
@@ -1065,6 +1084,7 @@ flagged
 flags
 flaky
 flattens
+floating
 flood
 floods
 flow
@@ -1077,6 +1097,7 @@ follow
 followed
 following
 follows
+font
 fonts
 foot
 footers
@@ -1092,6 +1113,7 @@ foreign
 forever
 forgotten
 fork
+forked
 forks
 form
 format
@@ -1156,6 +1178,7 @@ graceful
 grant
 graph
 green
+grid
 ground
 group
 grouping
@@ -1249,6 +1272,7 @@ how
 however
 hunk
 hurried
+icons
 id
 idea
 ideal
@@ -1614,6 +1638,7 @@ migrates
 migration
 migrations
 minimal
+minor
 minority
 minute
 minutes
@@ -1625,6 +1650,7 @@ misleads
 mismatch
 mismatches
 misnamed
+misplaces
 misreads
 miss
 missed
@@ -1638,6 +1664,7 @@ misunderstanding
 mix
 mixed
 mixes
+mobile
 mock
 mocked
 mocks
@@ -1745,6 +1772,7 @@ offering
 offers
 offs
 offset
+offsets
 often
 old
 older
@@ -1808,6 +1836,7 @@ outside
 over
 overall
 overflow
+overflows
 overlap
 overlapping
 overlaps
@@ -1838,7 +1867,9 @@ pages
 pair
 paired
 pairs
+palette
 panel
+panels
 paper
 paragraph
 parallel
@@ -1854,6 +1885,7 @@ parser
 parses
 part
 partial
+particular
 partitioned
 partly
 parts
@@ -1936,6 +1968,7 @@ polling
 polls
 pool
 pooled
+popular
 port
 ported
 porting
@@ -2026,6 +2059,7 @@ proven
 proves
 provide
 provider
+provides
 proxy
 prune
 public
@@ -2101,6 +2135,7 @@ realistic
 really
 reapply
 rearrange
+rearranged
 reason
 reason's
 reasoning
@@ -2301,6 +2336,7 @@ restriction
 restricts
 restructured
 rests
+restyled
 result
 resulting
 results
@@ -2402,6 +2438,7 @@ say
 saying
 says
 scale
+scaling
 scan
 scanned
 scanner
@@ -2555,6 +2592,7 @@ sites
 sits
 size
 sizes
+sizing
 skimmed
 skip
 skipped
@@ -2593,6 +2631,7 @@ sounds
 source
 sources
 space
+spacing
 spare
 spared
 spares
@@ -2857,10 +2896,13 @@ too
 took
 tool
 tool's
+toolbar
 toolchain
 tooling
 tools
+tooltip
 top
+topmost
 torn
 total
 totals
@@ -2900,6 +2942,7 @@ trivial
 true
 truncated
 truncates
+truncation
 trunk
 trust
 trusts
@@ -2999,6 +3042,7 @@ update
 updated
 updates
 upgrade
+upgrades
 upload
 upstream
 urgent
@@ -3041,6 +3085,7 @@ versioned
 versions
 very
 view
+viewport
 violation
 violations
 visibility
@@ -3083,6 +3128,7 @@ ways
 weak
 weakened
 weaker
+weakest
 weakness
 web
 well
@@ -3110,6 +3156,7 @@ widens
 wider
 widest
 width
+widths
 wildcard
 will
 win
@@ -3149,6 +3196,7 @@ wrap
 wrapper
 wrapper's
 wrappers
+wrapping
 wraps
 write
 writer
