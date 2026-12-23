@@ -1,6 +1,7 @@
 AC
 API
 Benefit
+CI
 N
 OPEN
 RED
@@ -27,6 +28,7 @@ access
 accessibility
 accessible
 accessor
+accidental
 account
 account's
 accounts
@@ -149,6 +151,8 @@ app
 appear
 appeared
 appears
+append
+applicable
 application
 application's
 applied
@@ -266,6 +270,7 @@ backwards
 bad
 badge
 badly
+ban
 bandwidth
 banner
 banners
@@ -304,6 +309,7 @@ belong
 belongs
 below
 bend
+bends
 benefit
 bent
 beside
@@ -318,6 +324,7 @@ binds
 bit
 blame
 blamed
+blaming
 blank
 blanket
 blanks
@@ -478,6 +485,7 @@ characters
 charts
 chased
 chat
+cheapest
 check
 checkbox
 checked
@@ -496,6 +504,7 @@ children
 choice
 choices
 choose
+chooses
 choosing
 chose
 chosen
@@ -572,6 +581,7 @@ combinations
 combine
 combined
 combines
+combining
 come
 comes
 comfortable
@@ -837,6 +847,7 @@ deliberately
 delimiter
 delimiters
 deliver
+deliverable
 deliverables
 delivered
 delivers
@@ -921,6 +932,7 @@ disagree
 disagreement
 disagreements
 disagrees
+disallowed
 disappear
 disappeared
 disappearing
@@ -934,6 +946,7 @@ disconnected
 disconnecting
 disconnects
 discovered
+discovery
 disguises
 disk
 disks
@@ -941,6 +954,7 @@ dismissal
 dismissed
 dispatch
 dispatched
+dispatches
 dispatching
 display
 displayed
@@ -1087,6 +1101,7 @@ erases
 error
 errors
 escape
+escaped
 escapes
 essential
 estimate
@@ -1132,6 +1147,7 @@ executes
 executing
 execution
 exempt
+exemptions
 exempts
 exercise
 exercised
@@ -1273,6 +1289,7 @@ flagged
 flags
 flaky
 flattens
+flaw
 floating
 flood
 floods
@@ -1289,6 +1306,7 @@ follows
 font
 fonts
 foot
+footer
 footers
 footnote
 for
@@ -1373,6 +1391,7 @@ global
 go
 goal
 goes
+going
 golden
 gone
 good
@@ -1397,6 +1416,7 @@ guard's
 guarded
 guardrail
 guards
+guess
 guessed
 guesses
 guesswork
@@ -1455,6 +1475,7 @@ helper
 helpers
 helps
 here
+heredoc
 hid
 hidden
 hide
@@ -1521,7 +1542,9 @@ imitates
 imitation
 immediate
 immediately
+impact
 impersonation
+implement
 implementation
 implemented
 implementer
@@ -1556,8 +1579,10 @@ indexes
 indicator
 indirect
 inert
+infer
 inference
 inferred
+informal
 informed
 infrastructure
 inherit
@@ -1612,6 +1637,7 @@ intermediate
 intermittent
 internal
 internals
+interpreter
 interrupt
 interruption
 interval
@@ -1622,10 +1648,12 @@ introduces
 introducing
 invalid
 invariant
+invariants
 invent
 invented
 invents
 inverse
+inverted
 investigate
 investment
 invisible
@@ -1735,6 +1763,8 @@ length
 lengths
 lens
 less
+lesson
+lessons
 let
 lets
 letter
@@ -1746,9 +1776,11 @@ licence
 licences
 lies
 life
+lifecycle
 lifetime
 light
 lighter
+lightest
 lightly
 like
 likeliest
@@ -1891,6 +1923,7 @@ measure
 measured
 measurement
 measures
+mechanical
 mechanism
 meet
 meets
@@ -1901,6 +1934,7 @@ memberships
 memory
 mention
 mentioned
+mentioning
 mentions
 menu
 mere
@@ -2100,6 +2134,7 @@ one
 ones
 only
 onto
+onward
 op
 open
 opened
@@ -2299,6 +2334,7 @@ place
 place's
 placed
 placeholder
+placeholders
 places
 plain
 plan
@@ -2396,6 +2432,7 @@ profile
 program
 programs
 progress
+prohibitions
 project
 project's
 projects
@@ -2404,6 +2441,7 @@ promises
 promoted
 promotes
 prompt
+prompts
 proof
 property
 proposal
@@ -2438,6 +2476,7 @@ published
 publisher
 publishes
 publishing
+pull
 pulls
 pure
 purge
@@ -2449,6 +2488,7 @@ pushing
 put
 puts
 qualified
+quality
 queries
 query
 question
@@ -2517,6 +2557,7 @@ reasoning
 reasons
 reassign
 reassurance
+rebase
 rebuild
 rebuildable
 rebuilds
@@ -2608,6 +2649,7 @@ rehearsal
 rehearse
 reject
 rejected
+rejecting
 rejection
 rejections
 rejects
@@ -2739,6 +2781,7 @@ restarting
 restarts
 restated
 restatement
+restates
 restore
 restored
 restores
@@ -2839,6 +2882,7 @@ run
 run's
 runaway
 runbook
+runnable
 runner
 runners
 running
@@ -3037,6 +3081,7 @@ sits
 size
 sizes
 sizing
+skeleton
 skimmed
 skims
 skip
@@ -3067,6 +3112,7 @@ soften
 software
 solution
 solved
+solves
 some
 somebody
 someone
@@ -3081,6 +3127,7 @@ sound
 sounds
 source
 source's
+sourced
 sources
 space
 spacing
@@ -3146,6 +3193,7 @@ status
 stay
 stayed
 stays
+steady
 steal
 steers
 step
@@ -3297,6 +3345,7 @@ target
 target's
 targets
 task
+task's
 tasks
 taught
 teach
@@ -3367,6 +3416,7 @@ tidy
 tidying
 tie
 tied
+tier
 tighten
 tightened
 tightening
@@ -3444,6 +3494,7 @@ trick
 tried
 tries
 trigger
+triggered
 triggers
 trim
 trip
@@ -3484,6 +3535,7 @@ unavoidable
 unblock
 unblocked
 unblocks
+unbounded
 uncertain
 unchanged
 unchecked
@@ -3597,6 +3649,7 @@ vaguely
 vain
 valid
 validate
+validates
 validating
 validation
 validator
@@ -3627,6 +3680,7 @@ versions
 very
 video
 view
+viewpoint
 viewport
 violation
 violations
@@ -3641,6 +3695,7 @@ votes
 vulnerabilities
 vulnerability
 wait
+waited
 waiter
 waiting
 waits
@@ -3675,6 +3730,7 @@ way
 ways
 weak
 weakened
+weakens
 weaker
 weakest
 weakness
@@ -3696,6 +3752,7 @@ while
 who
 whoever
 whole
+wholesale
 whose
 why
 wide
