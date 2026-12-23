@@ -2,6 +2,9 @@ AC
 API
 Benefit
 CI
+F
+K
+M
 N
 OPEN
 RED
@@ -32,6 +35,7 @@ accidental
 account
 account's
 accounts
+accurate
 achieved
 acknowledged
 acquisition
@@ -284,6 +288,7 @@ basic
 basis
 batch
 batched
+batches
 be
 beat
 beating
@@ -397,6 +402,7 @@ bundled
 bundler
 bundles
 buried
+busiest
 business
 busy
 but
@@ -510,6 +516,7 @@ choosing
 chose
 chosen
 circle
+citation
 cite
 cited
 cites
@@ -569,6 +576,7 @@ codes
 coding
 cold
 collaborator
+colleague
 collect
 collected
 collection
@@ -636,6 +644,7 @@ computers
 computes
 concerned
 concerns
+conclude
 concluded
 conclusion
 conclusions
@@ -991,6 +1000,7 @@ double
 doubled
 doubt
 down
+downgraded
 download
 downloaded
 downstream
@@ -1111,6 +1121,7 @@ escapes
 essential
 estimate
 estimated
+estimates
 estimating
 evaluate
 evaluated
@@ -1172,6 +1183,7 @@ expanded
 expands
 expect
 expectation
+expectations
 expected
 expects
 experiment
@@ -1188,6 +1200,7 @@ explicitly
 exploit
 exploratory
 export
+exports
 expose
 exposed
 exposes
@@ -1404,6 +1417,7 @@ good
 got
 graceful
 grant
+granted
 grants
 graph
 green
@@ -1471,6 +1485,7 @@ header
 headers
 heading
 headings
+headline
 headroom
 heads
 health
@@ -1566,6 +1581,7 @@ imports
 impossible
 impression
 in
+inaccurate
 inaction
 inactive
 inbound
@@ -1739,6 +1755,7 @@ lasting
 lasts
 latch
 late
+latent
 later
 latest
 launch
@@ -1785,6 +1802,7 @@ levels
 library
 licence
 licences
+lie
 lies
 life
 lifecycle
@@ -1806,6 +1824,7 @@ link
 linked
 links
 lint
+linter
 list
 listed
 listener
@@ -2116,6 +2135,7 @@ observe
 observed
 observer
 observes
+obstacles
 obtain
 obvious
 occasional
@@ -2159,6 +2179,7 @@ operate
 operating
 operation
 operations
+opinion
 opinions
 opposite
 opt
@@ -2208,6 +2229,7 @@ overall
 overcommitted
 overflow
 overflows
+overhead
 overlap
 overlapping
 overlaps
@@ -2289,6 +2311,7 @@ password
 passwords
 past
 paste
+pasted
 patch
 patched
 path
@@ -2336,6 +2359,7 @@ picks
 picture
 pictures
 piece
+pieced
 pieces
 pile
 piles
@@ -2378,6 +2402,7 @@ polls
 pool
 pooled
 popular
+population
 port
 portable
 ported
@@ -2458,6 +2483,7 @@ promise
 promises
 promoted
 promotes
+promotion
 prompt
 prompts
 proof
@@ -2558,6 +2584,7 @@ readable
 reader
 reader's
 readers
+readily
 readiness
 reading
 readings
@@ -2649,6 +2676,7 @@ refuse
 refused
 refuses
 refusing
+refutation
 refute
 refuted
 refutes
@@ -2675,6 +2703,7 @@ rejects
 related
 relations
 relative
+releasable
 release
 released
 releases
@@ -2689,6 +2718,7 @@ rely
 remain
 remaining
 remains
+remark
 remedy
 remembered
 remembering
@@ -3118,6 +3148,7 @@ sleeps
 slices
 slide
 slightly
+slip
 slot
 slow
 slowdown
@@ -3182,6 +3213,7 @@ spreading
 spreads
 spreadsheet
 squash
+squashes
 squeezed
 stable
 stack
@@ -3223,6 +3255,7 @@ stayed
 stays
 steady
 steal
+steer
 steers
 step
 step's
@@ -3349,6 +3382,7 @@ symbols
 symptom
 sync
 synchronisation
+synchronised
 syncs
 syntax
 synthetic
@@ -3440,6 +3474,7 @@ throw
 throwaway
 thrown
 throws
+tick
 tickets
 tidier
 tidies
@@ -3701,6 +3736,7 @@ varying
 vendored
 verb
 verdict
+verdicts
 verification
 verifications
 verified
@@ -3712,6 +3748,7 @@ versioned
 versions
 very
 video
+videos
 view
 viewpoint
 viewport
@@ -3722,6 +3759,8 @@ visible
 visibly
 visit
 visual
+void
+voids
 volume
 volumes
 votes
@@ -3770,6 +3809,7 @@ weakness
 web
 weekly
 weeks
+weight
 well
 went
 were
