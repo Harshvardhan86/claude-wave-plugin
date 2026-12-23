@@ -8,9 +8,11 @@ UI
 UNDELIVERED
 UTC
 a
+abandoned
 abort
 about
 above
+abrupt
 absence
 absent
 absolute
@@ -28,6 +30,7 @@ account's
 accounts
 achieved
 acknowledged
+acquisition
 across
 act
 acted
@@ -132,6 +135,7 @@ announces
 another
 answer
 answered
+answering
 answers
 any
 anyone
@@ -307,6 +311,7 @@ between
 beyond
 bind
 binding
+binds
 bit
 blame
 blamed
@@ -466,6 +471,7 @@ changing
 channel
 characters
 charts
+chased
 chat
 check
 checkbox
@@ -927,6 +933,7 @@ distance
 distinct
 distinctive
 disturb
+disturbs
 diverged
 do
 docs
@@ -1112,6 +1119,7 @@ existence
 existing
 exists
 exit
+exited
 exits
 expand
 expanded
@@ -1411,6 +1419,7 @@ helper
 helpers
 helps
 here
+hid
 hidden
 hide
 hides
@@ -1426,6 +1435,9 @@ hit
 hits
 hoc
 hold
+holder
+holder's
+holders
 holding
 holds
 holes
@@ -1439,6 +1451,7 @@ host
 hosted
 hostile
 hosting
+hosts
 hotfix
 hour
 hours
@@ -1590,12 +1603,14 @@ issue
 issued
 issuer
 issues
+issuing
 it
 item
 items
 its
 itself
 job
+job's
 jobs
 join
 joining
@@ -1610,6 +1625,7 @@ just
 justified
 justify
 keep
+keeper
 keeps
 kept
 key
@@ -1618,6 +1634,7 @@ keys
 keystroke
 kill
 killed
+killing
 kills
 kind
 kinds
@@ -1648,8 +1665,10 @@ late
 later
 latest
 launch
+launched
 launcher
 launches
+launching
 layer
 layers
 layout
@@ -2063,6 +2082,7 @@ organisation
 origin
 original
 originals
+orphan
 orphaned
 other
 other's
@@ -2139,6 +2159,8 @@ parameter
 parameters
 paraphrase
 parent
+parent's
+parents
 parity
 park
 parse
@@ -2289,6 +2311,7 @@ prevent
 prevents
 preview
 previous
+primitive
 print
 printed
 prints
@@ -2466,6 +2489,7 @@ recomputes
 reconcile
 reconnect
 reconnected
+reconnecting
 reconnects
 reconstructed
 record
@@ -2911,6 +2935,7 @@ shows
 shrank
 shuffle
 shuffled
+shut
 shutdown
 sibling
 siblings
@@ -2970,6 +2995,7 @@ snapshot
 snapshots
 snippet
 so
+socket
 soften
 software
 solution
@@ -3123,6 +3149,7 @@ suffix
 suggestion
 suggests
 suite
+suite's
 suites
 suits
 sum
@@ -3215,6 +3242,7 @@ ten
 tend
 tends
 terminal
+terminate
 terms
 test
 test's
@@ -3496,6 +3524,7 @@ validators
 value
 values
 vanish
+vanishes
 variable
 variables
 variant
@@ -3539,6 +3568,7 @@ waiver
 waivers
 wake
 wakes
+waking
 walk
 walked
 walks
@@ -3552,6 +3582,7 @@ was
 wastes
 watch
 watchdog
+watcher
 watches
 watching
 wave
@@ -3621,6 +3652,7 @@ worker's
 workers
 workflow
 working
+workload
 works
 workspace
 workspace's
