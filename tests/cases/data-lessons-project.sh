@@ -462,6 +462,15 @@ if edit 'L[2:2] = E("SAMPLE").split("\n")'; then passes 1; fi
 begin 'SC2-05 control, an id named in a sentence of the header'
 if edit 'L.insert(2, "The first entry of this project was P-0001, and it must stay.")'; then passes 1; fi
 
+# An ordinary heading of the header that only starts like an id (ruling U7): an
+# id has the dash after its letter, or at least three digits. A line that starts
+# with "### " is an entry, not a header line, so none is planted here.
+for HEADER_LINE in '## P1 priorities' '## P2 and P3 items' '#### P12 notes' '## Phase P-style notes'; do
+  export HEADER_LINE
+  begin "U7 control, a header heading: $HEADER_LINE"
+  if edit 'L.insert(2, E("HEADER_LINE"))'; then passes 1; fi
+done
+
 # ---- a byte order mark is named (CHK-08) ------------------------------------------
 begin 'CHK-08 a byte order mark before the first line'
 if edit 'L[0] = "\ufeff" + L[0]'; then verdict prj-first-line 1 'byte order mark'; fi

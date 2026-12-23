@@ -18,9 +18,10 @@ Rules that hold across the modes:
   fault (hyg-field-long, wrd-field-long) and no pattern of those modes is
   applied to it; `near` leaves it out.
 - In the header of a project file two things are prj-heading: a line that looks
-  like an entry heading and does not start with "### ", and a line that starts
-  with "- Check: " before the first entry, unless it is the first one below a
-  heading already named so (it shows an entry whose heading was not recognised).
+  like an entry heading (its id has a dash after the P or at least three digits)
+  and does not start with "### ", and a line that starts with "- Check: " before
+  the first entry, unless it is the first one below a heading already named so
+  (it shows an entry whose heading was not recognised).
 """
 import os
 import re
@@ -68,7 +69,8 @@ LESSON_ID = re.compile(r"(?<![\w-])L-[0-9]{4}(?![\w-])")
 BACKTICKED = re.compile(r"`([^`]*)`")
 # A project heading that the readers' search for "### " does not find: any blank
 # or none after the "#" signs, the weight first, or the id written another way.
-LOST_HEADING = re.compile(r" {0,3}#+\s*(?:(?:must|should)\s+)?`?[Pp]-?[0-9]")
+# An id there has the dash or three digits, so "## P1 priorities" is not one.
+LOST_HEADING = re.compile(r" {0,3}#+\s*(?:(?:must|should)\s+)?`?[Pp](?:-[0-9]|[0-9]{3})")
 
 
 # ---- output ------------------------------------------------------------------
