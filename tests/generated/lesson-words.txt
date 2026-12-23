@@ -11,6 +11,7 @@ about
 above
 absence
 absent
+absolute
 accept
 acceptance
 accepted
@@ -34,6 +35,7 @@ ad
 add
 added
 adding
+additions
 address
 addressed
 addresses
@@ -195,6 +197,7 @@ authoritative
 authors
 automated
 automatic
+automatically
 automation
 available
 avoid
@@ -216,6 +219,7 @@ backup
 backups
 bad
 badly
+banners
 bare
 barrier
 base
@@ -503,6 +507,7 @@ complains
 complaint
 complete
 completed
+completeness
 completes
 completion
 completions
@@ -599,6 +604,7 @@ core
 correct
 corrected
 correction
+corrections
 correctly
 corrupt
 cost
@@ -661,6 +667,7 @@ deciding
 decision
 decisions
 decisive
+deck
 declaration
 declarations
 declare
@@ -769,6 +776,7 @@ disable
 disabled
 disables
 disagree
+disagreement
 disagrees
 disappear
 disappeared
@@ -945,6 +953,7 @@ exercised
 exhaustive
 exist
 existed
+existence
 existing
 exists
 exit
@@ -973,10 +982,12 @@ exposes
 exposure
 expressions
 extend
+extends
 external
 extra
 extract
 extracting
+extracts
 eye
 facing
 fact
@@ -1093,6 +1104,7 @@ forwards
 found
 fraction
 fragile
+fragment
 framework
 frameworks
 framing
@@ -1106,6 +1118,7 @@ from
 front
 frozen
 full
+fully
 function
 functional
 functions
@@ -1122,6 +1135,7 @@ generate
 generated
 generates
 generator
+generator's
 generic
 gesture
 get
@@ -1248,6 +1262,7 @@ if
 ignore
 ignored
 ignores
+illustrative
 image
 images
 imitates
@@ -1276,6 +1291,7 @@ includes
 including
 incomplete
 indefinite
+indentation
 independent
 independently
 index
@@ -1545,6 +1561,7 @@ mask
 masked
 masking
 mass
+master
 match
 matches
 matching
@@ -1726,6 +1743,7 @@ offer
 offered
 offering
 offers
+offs
 offset
 often
 old
@@ -1822,6 +1840,7 @@ paired
 pairs
 panel
 paper
+paragraph
 parallel
 parameter
 parameters
@@ -2084,6 +2103,7 @@ reapply
 rearrange
 reason
 reason's
+reasoning
 reasons
 reassurance
 rebuild
@@ -2279,6 +2299,7 @@ restoring
 restricted
 restriction
 restricts
+restructured
 rests
 result
 resulting
@@ -2540,6 +2561,7 @@ skipped
 skipping
 skips
 sleeps
+slide
 slightly
 slot
 slow
@@ -2554,7 +2576,9 @@ snapshot
 snapshots
 snippet
 so
+soften
 solution
+solved
 some
 somebody
 someone
@@ -2602,6 +2626,7 @@ stalled
 stalling
 stalls
 stand
+standalone
 standard
 standing
 stands
@@ -2615,6 +2640,7 @@ stash
 state
 stated
 statement
+statements
 states
 static
 status
@@ -2695,9 +2721,11 @@ suppresses
 surely
 surface
 surfaces
+surplus
 surrounds
 survey
 survive
+survived
 survives
 surviving
 survivor
@@ -2710,6 +2738,7 @@ swap
 swapped
 swapping
 sweep
+swept
 switch
 switched
 switches
@@ -2841,6 +2870,7 @@ touches
 touching
 trace
 traced
+traces
 track
 tracked
 tracking
@@ -2973,6 +3003,7 @@ upload
 upstream
 urgent
 us
+usable
 usage
 use
 used
@@ -3064,6 +3095,7 @@ where
 wherever
 whether
 which
+whichever
 while
 who
 whoever
@@ -3091,6 +3123,7 @@ wired
 wiring
 with
 withdraw
+withdrawn
 withholds
 without
 word
