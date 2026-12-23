@@ -317,7 +317,10 @@ leg_renew() {
     printf '# Project lessons\n' > "$p/docs/wave-lessons.md"
     printf 'an edit made in the copy\n' >> "$p/.wave/lesson-catalogue/topics/gamma.md"
     printf 'a changed line\n' >> "$t/framework/lessons/topics/alpha.md"
+    # A topic that the plugin no longer has leaves the map too: a row without a
+    # file would make the installed catalogue incomplete.
     rm "$t/framework/lessons/topics/beta.md"
+    sed -i '/^beta\t/d' "$t/framework/lessons/topics.tsv"
     sample_topic "$t/framework/lessons/topics/delta.md" delta L-0004 new
     printf 'delta\tsubject\tIs a new list sorted?\n' >> "$t/framework/lessons/topics.tsv"
     before="$(snap "$p" bytes .wave/lesson-catalogue .wave/lessons-brief.md .wave/state.json .wave/archive .wave/approvals .wave/lock)"
@@ -791,6 +794,234 @@ leg_no_python() {
   done
 }
 
+# ---- what a start says on standard error --------------------------------------
+
+# The start without the lessons step. What it prints is what every start prints,
+# so what a start prints beyond that is what the lessons step said.
+OFF="$(dup "$TREE")"
+command grep -vxF 'wv_prepare_lessons' "$TREE/scripts/wave-init.sh" > "$OFF/scripts/wave-init.sh"
+
+norm_err() {
+  # norm_err <project> <tree> -> standard error of the last start without what
+  # differs from run to run.
+  local s
+  s="$(cat "$START_ERR")"
+  s="${s//"$1"/@P}"
+  s="${s//"$2"/@T}"
+  printf '%s\n' "$s" | sed -e 's#/scripts/\.\./#/#g' \
+    -e 's/[0-9]\{4\}-[0-9][0-9]-[0-9][0-9]T[0-9:]*Z/@time/g' \
+    -e 's/unknown-[0-9]\{8\}T[0-9]\{6\}Z/unknown-@time/g'
+}
+
+said_is() {
+  # said_is <label> <project> <tree> <standard error of the control> [<line>...]
+  # Standard error is the control's lines and these lines, no more and no less.
+  local label="$1" p="$2" tree="$3" control="$4" got want line
+  shift 4
+  got="$(norm_err "$p" "$tree" | sed '/^$/d' | LC_ALL=C sort)"
+  want="$({ printf '%s\n' "$control"; for line in "$@"; do printf 'wave-init.sh: %s\n' "$line"; done; } | sed '/^$/d' | LC_ALL=C sort)"
+  [ "$got" = "$want" ] \
+    || bad "$label: standard error differs (< wanted, > printed): $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | command grep '^[<>]' | tr '\n' ' ')"
+}
+
+# Stand-ins that fail in one chosen way (WV_FAIL, WV_FAIL_AT), or note every cp
+# into a folder (WV_SEE_BELOW). Without those variables they are the real tools.
+STAND_DIR="$LESSONS_TMP/stand-ins"
+mkdir -p "$STAND_DIR"
+cat > "$STAND_DIR/body" <<'SH'
+tool="${0##*/}"
+last=""
+[ $# -gt 0 ] && last="${!#}"
+hit=""
+if [ "$tool" = cp ] && [ -n "${WV_SEE_BELOW:-}" ]; then
+  case "$last" in "$WV_SEE_BELOW"*) printf '%s\n' "$last" >> "$WV_SEE_NOTES" ;; esac
+fi
+case "$tool:${WV_FAIL:-}" in
+  cp:cp) case "$last" in "$WV_FAIL_AT"*) hit=1 ;; esac ;;
+  mv:mv-into) [ "$last" = "$WV_FAIL_AT" ] && hit=1 ;;
+  mv:mv-aside) for a in "$@"; do [ "$a" = "$WV_FAIL_AT" ] && [ "$a" != "$last" ] && hit=1; done ;;
+  mktemp:mktemp)
+    case " $* " in
+      *" -d "*) for a in "$@"; do case "$a" in "$WV_FAIL_AT"*) hit=1 ;; esac; done ;;
+    esac ;;
+esac
+if [ -n "$hit" ]; then
+  : > "$WV_HIT"
+  printf '%s: simulated failure\n' "$tool" >&2
+  exit 1
+fi
+exec "$real" "$@"
+SH
+for tool in cp mv mktemp; do
+  { printf '#!/usr/bin/env bash\nset -u\nreal=%q\n' "$(command -v "$tool")"; cat "$STAND_DIR/body"; } > "$STAND_DIR/$tool"
+  chmod +x "$STAND_DIR/$tool"
+done
+
+# ---- leg: an incomplete installed catalogue -----------------------------------
+
+# The map as the plugin ships it: a header line, and a row "-" that has no topic.
+full_map() {
+  # full_map <tree>
+  local map="$1/framework/lessons/topics.tsv"
+  { printf 'topic\tkind\tphases\tquestion\n'; cat "$map"; printf -- '-\texempt\t-\t-\n'; } > "$map.new"
+  mv "$map.new" "$map"
+}
+
+leg_incomplete() {
+  local tree="$1" good broken what when p c id ctl src missing notes
+  good="$(dup "$tree")"
+  full_map "$good"
+  p="$(proj)"
+  c="$(proj)"
+  go "$OFF" "$c" 1
+  ctl="$(norm_err "$c" "$OFF")"
+  go "$good" "$p" 1
+  started "complete catalogue with a header and an exempt row" "$p" 1
+  same_copy "complete catalogue with a header and an exempt row" "$good" "$p"
+  said_is "complete catalogue with a header and an exempt row" "$p" "$good" "$ctl"
+  for what in missing-file empty-file row-without-file two-missing empty-map no-row; do
+    for when in first-wave earlier-copy; do
+      broken="$(dup "$good")"
+      src="$broken/framework/lessons"
+      case "$what" in
+        missing-file) rm "$src/topics/beta.md"; missing='@T/framework/lessons/topics/beta.md is missing' ;;
+        empty-file) : > "$src/topics/beta.md"; missing='@T/framework/lessons/topics/beta.md is empty' ;;
+        row-without-file) printf 'delta\tsubject\t-\tIs a new list sorted?\n' >> "$src/topics.tsv"; missing='@T/framework/lessons/topics/delta.md is missing' ;;
+        two-missing) rm "$src/topics/beta.md" "$src/topics/gamma.md"; missing='@T/framework/lessons/topics/beta.md is missing' ;;
+        empty-map) : > "$src/topics.tsv"; missing='@T/framework/lessons/topics.tsv names no topic' ;;
+        no-row) printf 'topic\tkind\tphases\tquestion\n-\texempt\t-\t-\n' > "$src/topics.tsv"; missing='@T/framework/lessons/topics.tsv names no topic' ;;
+      esac
+      p="$(proj)"
+      c="$(proj)"
+      id=1
+      if [ "$when" = "earlier-copy" ]; then
+        go "$OFF" "$c" 1
+        go "$good" "$p" 1
+        same_copy "incomplete ($what, $when), the wave before" "$good" "$p"
+        id=2
+      fi
+      go "$OFF" "$c" "$id" --mode full --force
+      ctl="$(norm_err "$c" "$OFF")"
+      notes="$(mktemp "$LESSONS_TMP/seen.XXXXXX")"
+      START_ENV=("PATH=$STAND_DIR:$PATH" "WV_SEE_BELOW=$p/.wave/" "WV_SEE_NOTES=$notes")
+      go "$broken" "$p" "$id" --mode full --force
+      START_ENV=()
+      started "incomplete ($what, $when)" "$p" "$id"
+      [ "$(brief_value "$p" topics)" = 'none (the installed catalogue is incomplete)' ] \
+        || bad "incomplete ($what, $when): the topics: line reads '$(brief_value "$p" topics)'"
+      [ "$(brief_value "$p" template)" = 'none' ] \
+        || bad "incomplete ($what, $when): the template: line reads '$(brief_value "$p" template)'"
+      if [ -e "$p/.wave/lesson-catalogue" ] || [ -L "$p/.wave/lesson-catalogue" ]; then
+        bad "incomplete ($what, $when): a folder .wave/lesson-catalogue is left"
+      fi
+      [ ! -s "$notes" ] || bad "incomplete ($what, $when): something was copied before the catalogue was found to be incomplete"
+      said_is "incomplete ($what, $when)" "$p" "$broken" "$ctl" \
+        "no lesson catalogue for this wave: the installed catalogue is incomplete: $missing"
+    done
+  done
+}
+
+# ---- leg: every failure line names the path and the cause ---------------------
+
+leg_causes() {
+  local tree="$1" t what p c ctl src line hit own
+  local -a how
+  for what in retired-missing retired-folder template-missing topic-unreadable cp-fails move-into-place own-folder-stuck brief-is-a-folder; do
+    t="$(dup "$tree")"
+    src="$t/framework/lessons"
+    p="$(proj)"
+    c="$(proj)"
+    hit="$LESSONS_TMP/hit.$what.$RANDOM"
+    how=()
+    own=""
+    case "$what" in
+      retired-missing) rm "$src/retired.tsv"; line='@T/framework/lessons/retired.tsv is missing' ;;
+      retired-folder) rm "$src/retired.tsv"; mkdir "$src/retired.tsv"; line='@T/framework/lessons/retired.tsv is not a regular file' ;;
+      template-missing) rm "$src/project-lessons-template.md"; line='@T/framework/lessons/project-lessons-template.md is missing' ;;
+      topic-unreadable)
+        chmod 000 "$src/topics/beta.md"
+        if { : < "$src/topics/beta.md"; } 2>/dev/null; then
+          bad "causes ($what): not judged, this user may read a file without permission; run the suite as an ordinary user"
+          continue
+        fi
+        line='@T/framework/lessons/topics/beta.md cannot be read' ;;
+      cp-fails)
+        how=("WV_FAIL=cp" "WV_FAIL_AT=$p/.wave/")
+        line='could not copy @T/framework/lessons to @P/.wave/lesson-catalogue: cp: simulated failure' ;;
+      move-into-place)
+        how=("WV_FAIL=mv-into" "WV_FAIL_AT=$p/.wave/lesson-catalogue")
+        line='could not move the new copy to @P/.wave/lesson-catalogue: mv: simulated failure' ;;
+      own-folder-stuck)
+        mkdir -p "$p/.wave/lesson-catalogue"
+        printf 'my own notes\n' > "$p/.wave/lesson-catalogue/notes.md"
+        own="$(lessons_tree_state "$p/.wave/lesson-catalogue")"
+        how=("WV_FAIL=mv-aside" "WV_FAIL_AT=$p/.wave/lesson-catalogue")
+        line='@P/.wave/lesson-catalogue is not a copy made by this script and could not be moved to @P/.wave/archive: mv: simulated failure' ;;
+      brief-is-a-folder) mkdir -p "$p/.wave/lessons-brief.md" ;;
+    esac
+    go "$OFF" "$c" 1
+    ctl="$(norm_err "$c" "$OFF")"
+    if [ "${#how[@]}" -gt 0 ]; then START_ENV=("PATH=$STAND_DIR:$PATH" "WV_HIT=$hit" "${how[@]}"); fi
+    go "$t" "$p" 1
+    START_ENV=()
+    [ "$what" = "topic-unreadable" ] && chmod u+r "$src/topics/beta.md"
+    started "causes ($what)" "$p" 1
+    [ "${#how[@]}" -eq 0 ] || [ -e "$hit" ] || bad "causes ($what): setup: the failing stand-in was not called"
+    if [ "$what" = "brief-is-a-folder" ]; then
+      same_copy "causes ($what)" "$t" "$p"
+      said_is "causes ($what)" "$p" "$t" "$ctl" "could not write @P/.wave/lessons-brief.md: it is not a regular file"
+      continue
+    fi
+    [ "$(brief_value "$p" topics)" = 'none (the copy failed)' ] \
+      || bad "causes ($what): the topics: line reads '$(brief_value "$p" topics)'"
+    if [ -n "$own" ]; then
+      [ "$(lessons_tree_state "$p/.wave/lesson-catalogue")" = "$own" ] || bad "causes ($what): the folder of the user changed"
+    elif [ -e "$p/.wave/lesson-catalogue" ] || [ -L "$p/.wave/lesson-catalogue" ]; then
+      bad "causes ($what): a folder .wave/lesson-catalogue is left"
+    fi
+    said_is "causes ($what)" "$p" "$t" "$ctl" "no lesson catalogue for this wave: the copy failed: $line"
+  done
+}
+
+# ---- leg: the new folder cannot be made ---------------------------------------
+
+leg_no_folder() {
+  local tree="$1" kind p c ctl hit own
+  for kind in first-wave earlier-copy own-folder; do
+    p="$(proj)"
+    c="$(proj)"
+    hit="$LESSONS_TMP/hit.no-folder.$kind.$RANDOM"
+    own=""
+    go "$OFF" "$c" 1
+    if [ "$kind" = "first-wave" ]; then
+      go "$OFF" "$p" 1
+    else
+      go "$tree" "$p" 1
+      same_copy "no new folder ($kind), the wave before" "$tree" "$p"
+    fi
+    if [ "$kind" = "own-folder" ]; then
+      rm -f "$p/.wave/lesson-catalogue/COPY"
+      own="$(lessons_tree_state "$p/.wave/lesson-catalogue")"
+    fi
+    go "$OFF" "$c" 2 --mode full --force
+    ctl="$(norm_err "$c" "$OFF")"
+    START_ENV=("PATH=$STAND_DIR:$PATH" "WV_HIT=$hit" "WV_FAIL=mktemp" "WV_FAIL_AT=$p/.wave/")
+    go "$tree" "$p" 2 --mode full --force
+    START_ENV=()
+    started "no new folder ($kind)" "$p" 2
+    [ -e "$hit" ] || bad "no new folder ($kind): setup: the failing stand-in was not called"
+    if [ -n "$own" ]; then
+      [ "$(lessons_tree_state "$p/.wave/lesson-catalogue")" = "$own" ] \
+        || bad "no new folder ($kind): a folder that is not the script's copy was changed or removed"
+    elif [ -e "$p/.wave/lesson-catalogue" ] || [ -L "$p/.wave/lesson-catalogue" ]; then
+      bad "no new folder ($kind): an earlier copy is left behind"
+    fi
+    [ ! -e "$p/.wave/lessons-brief.md" ] || bad "no new folder ($kind): a brief file is left"
+    said_is "no new folder ($kind)" "$p" "$tree" "$ctl" \
+      "no lessons were prepared: cannot create a folder in @P/.wave: mktemp: simulated failure"
+  done
+}
+
 # ---- running the legs and the planted faults ----------------------------------
 
 declare -A CLEAN=()
@@ -870,7 +1101,7 @@ PY
   judge "$1" "$2" "$3" "$4" "$t"
 }
 
-for leg in leg_fresh leg_modes leg_renew leg_update leg_refused leg_missing leg_readonly leg_other leg_stopped leg_moment leg_no_python; do
+for leg in leg_fresh leg_modes leg_renew leg_update leg_refused leg_missing leg_readonly leg_other leg_stopped leg_moment leg_no_python leg_incomplete leg_causes leg_no_folder; do
   real "$leg"
 done
 
@@ -922,11 +1153,23 @@ wrap K50 "the folder of a stopped copy stays" leg_stopped "something of the stop
   'if [ -d "$W" ] && [ -z "${WV_CP_COUNT:-}" ]; then "$realcp" -R "$W/." "$S/old"; fi' \
   'if [ -d "$S/old" ]; then for f in "$S"/old/* "$S"/old/.[!.]*; do [ -e "$f" ] && [ ! -e "$W/${f##*/}" ] && "$realcp" -R "$f" "$W/"; done; fi'
 wrap E3 "installed by a second copy" leg_stopped "half written or a mixture" \
-  'if [ -n "${WV_CP_COUNT:-}" ]; then N="$W/.lesson-catalogue.stage"; mkdir -p "$N"; cp "$P/framework/lessons/topics.tsv" "$P/framework/lessons/retired.tsv" "$P/framework/lessons/project-lessons-template.md" "$N/"; cp -R "$P/framework/lessons/topics" "$N/"; rm -rf "$C"; cp -R "$N" "$C"; fi' ''
+  'if [ -n "${WV_CP_COUNT:-}" ]; then N="$S/stage"; mkdir -p "$N"; cp "$P/framework/lessons/topics.tsv" "$P/framework/lessons/retired.tsv" "$P/framework/lessons/project-lessons-template.md" "$N/"; cp -R "$P/framework/lessons/topics" "$N/"; rm -rf "$C"; cp -R "$N" "$C"; fi' ''
 wrap E4 "a new line on standard error" leg_fresh "standard error of a good start differs" '' \
   'echo "lessons copied" >&2'
 wrap E5 "a fixed name in the archive" leg_other "own-folder: the name in the archive is not" '' \
   'for f in "$W"/archive/[0-9]*-lesson-catalogue; do if [ -e "$f" ] || [ -L "$f" ]; then mv "$f" "$W/archive/old-lesson-catalogue"; fi; done'
+wrap N1 "a folder is left for an incomplete catalogue" leg_incomplete "a folder .wave/lesson-catalogue is left" '' \
+  'command grep -qF "is incomplete" "$W/lessons-brief.md" 2>/dev/null && mkdir -p "$C"'
+wrap N2 "copied first, looked at afterwards" leg_incomplete "something was copied before" \
+  'if [ -n "${WV_SEE_BELOW:-}" ]; then mkdir -p "$W/.stage"; cp "$P/framework/lessons/retired.tsv" "$W/.stage/x"; rm -rf "$W/.stage"; fi' ''
+wrap N3 "the failure is not said" leg_incomplete "standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "no lesson catalogue" "$S/err" >&2'
+wrap N4 "the cause is cut off" leg_causes "standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; sed "s/the copy failed: .*/the copy failed/" "$S/err" >&2'
+wrap N5 "the earlier copy stays" leg_no_folder "an earlier copy is left behind" "$SAVE" \
+  '[ -d "$S/old" ] && [ ! -e "$C" ] && "$realcp" -R "$S/old" "$C"'
+wrap N6 "a second line for one failure" leg_no_folder "standard error differs" '' \
+  '[ -f "$W/lessons-brief.md" ] || echo "wave-init.sh: and no brief file" >&2'
 edit K39 "lessons prepared after the lock is released" leg_moment "the lock was not held" move-after-release
 edit E2 "the start needs Python" leg_no_python "without Python, wave 1: the start ended with 1" needs-python
 

@@ -495,6 +495,202 @@ leg_seed() {
   [ ! -e "$wt/.wave/lessons.md" ] || bad "refused start: the main file was copied"
 }
 
+# ---- what a start says on standard error --------------------------------------
+
+# The start without the lessons step. What it prints is what every start prints,
+# so what a start prints beyond that is what the lessons step said.
+OFF="$(dup "$TREE")"
+command grep -vxF 'wv_prepare_lessons' "$TREE/scripts/wave-init.sh" > "$OFF/scripts/wave-init.sh"
+
+norm_err() {
+  # norm_err <project folder> <main folder or empty> <tree>
+  local s
+  s="$(cat "$START_ERR")"
+  s="${s//"$1"/@P}"
+  [ -z "$2" ] || s="${s//"$2"/@M}"
+  s="${s//"$3"/@T}"
+  printf '%s\n' "$s" | sed -e 's#/scripts/\.\./#/#g' -e 's/[0-9]\{4\}-[0-9][0-9]-[0-9][0-9]T[0-9:]*Z/@time/g'
+}
+
+said_is() {
+  # said_is <label> <project folder> <main folder or empty> <tree> <control> [<line>...]
+  # Standard error is the control's lines and these lines, no more and no less.
+  local label="$1" p="$2" m="$3" tree="$4" control="$5" got want line
+  shift 5
+  got="$(norm_err "$p" "$m" "$tree" | sed '/^$/d' | LC_ALL=C sort)"
+  want="$({ printf '%s\n' "$control"; for line in "$@"; do printf 'wave-init.sh: %s\n' "$line"; done; } | sed '/^$/d' | LC_ALL=C sort)"
+  [ "$got" = "$want" ] \
+    || bad "$label: standard error differs (< wanted, > printed): $(diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | command grep '^[<>]' | tr '\n' ' ')"
+}
+
+unreadable_is_possible() {
+  local f
+  f="$(mktemp "$LESSONS_TMP/probe.XXXXXX")"
+  chmod 000 "$f"
+  ! { : < "$f"; } 2>/dev/null
+}
+
+# ---- leg: the shared file or the file of the wave is passed over --------------
+
+NOT_FIRST='@P/docs/wave-lessons.md is not used: its first line is not "# Project lessons"; the project lessons file is @P/.wave/lessons.md'
+NOT_REGULAR='@P/docs/wave-lessons.md is not used: it is not a regular file; the project lessons file is @P/.wave/lessons.md'
+IN_THE_WAY='@P/.wave/lessons.md is not a regular file, so no lesson can be written there; move it away'
+
+passed_case() {
+  # passed_case <label> <tree> <shared state> <own state> [<line>...]
+  local label="$1" tree="$2" shared="$3" own="$4" p c ctl before
+  shift 4
+  p="$(proj)"
+  c="$(proj)"
+  mkdir -p "$p/docs" "$p/.wave"
+  case "$shared" in
+    none) : ;;
+    byte-order-mark) printf '\357\273\277# Project lessons\nNext id: P-0001\n' > "$p/docs/wave-lessons.md" ;;
+    capital) printf '# Project Lessons\n' > "$p/docs/wave-lessons.md" ;;
+    trailing-blank) printf '# Project lessons \n' > "$p/docs/wave-lessons.md" ;;
+    empty) : > "$p/docs/wave-lessons.md" ;;
+    folder) mkdir "$p/docs/wave-lessons.md" ;;
+    dead-link) ln -s not-there "$p/docs/wave-lessons.md" ;;
+    good) printf '# Project lessons\nNext id: P-0001\n' > "$p/docs/wave-lessons.md" ;;
+    windows-end) printf '# Project lessons\r\n' > "$p/docs/wave-lessons.md" ;;
+    unreadable) printf '# Project lessons\n' > "$p/docs/wave-lessons.md" ;;
+  esac
+  case "$own" in
+    none) : ;;
+    folder) mkdir "$p/.wave/lessons.md" ;;
+    dead-link) ln -s not-there "$p/.wave/lessons.md" ;;
+  esac
+  before="$(lessons_tree_state "$p/docs")"
+  [ "$shared" = unreadable ] && chmod 000 "$p/docs/wave-lessons.md"
+  go "$OFF" "$c" 1
+  ctl="$(norm_err "$c" "" "$OFF")"
+  go "$tree" "$p" 1
+  [ "$shared" = unreadable ] && chmod u+rw "$p/docs/wave-lessons.md"
+  started "$label" "$p" 1
+  said_is "$label" "$p" "" "$tree" "$ctl" "$@"
+  [ "$(lessons_tree_state "$p/docs")" = "$before" ] || bad "$label: the folder docs/ changed"
+  if [ "$own" = none ] && [ -e "$p/.wave/lessons.md" ]; then bad "$label: a lessons file was made"; fi
+}
+
+leg_passed_over() {
+  local tree="$1" state
+  for state in byte-order-mark capital trailing-blank empty; do
+    passed_case "shared file, $state" "$tree" "$state" none "$NOT_FIRST"
+  done
+  for state in folder dead-link; do
+    passed_case "shared file, $state" "$tree" "$state" none "$NOT_REGULAR"
+  done
+  if unreadable_is_possible; then
+    passed_case "shared file, unreadable" "$tree" unreadable none \
+      'cannot read @P/docs/wave-lessons.md; the project lessons file is @P/.wave/lessons.md'
+  else
+    bad "shared file, unreadable: not judged; run the suite as an ordinary user"
+  fi
+  for state in none good windows-end; do
+    passed_case "shared file, $state" "$tree" "$state" none
+  done
+  passed_case "a folder at the path of the wave's file" "$tree" none folder "$IN_THE_WAY"
+  passed_case "a dead link at the path of the wave's file" "$tree" none dead-link "$IN_THE_WAY"
+  passed_case "a folder at the path of the wave's file, shared file used" "$tree" good folder
+  passed_case "two things wrong" "$tree" capital folder "$NOT_FIRST" "$IN_THE_WAY"
+
+  # A folder without a repository has no main work tree: nothing to say.
+  local d c ctl
+  d="$(realpath "$(mktemp -d "$LESSONS_TMP/plain.XXXXXX")")"
+  c="$(realpath "$(mktemp -d "$LESSONS_TMP/plain.XXXXXX")")"
+  START_ENV=("GIT_CEILING_DIRECTORIES=${d%/*}")
+  go "$OFF" "$c" 1
+  ctl="$(norm_err "$c" "" "$OFF")"
+  go "$tree" "$d" 1
+  START_ENV=()
+  started "no repository" "$d" 1
+  said_is "no repository" "$d" "" "$tree" "$ctl"
+}
+
+# ---- leg: the main work tree's file cannot be read or copied ------------------
+
+# A git whose "worktree list" fails and a cp that fails on one source file.
+BROKEN_DIR="$LESSONS_TMP/broken-tools"
+mkdir -p "$BROKEN_DIR/git" "$BROKEN_DIR/cp"
+{
+  printf '#!/usr/bin/env bash\nset -u\nreal=%q\n' "$(command -v git)"
+  cat <<'SH'
+case " $* " in
+  *" worktree list "*) : > "$WV_HIT"; echo 'fatal: simulated failure' >&2; exit 128 ;;
+esac
+exec "$real" "$@"
+SH
+} > "$BROKEN_DIR/git/git"
+{
+  printf '#!/usr/bin/env bash\nset -u\nreal=%q\n' "$(command -v cp)"
+  cat <<'SH'
+for a in "$@"; do
+  if [ "$a" = "$WV_FAIL_AT" ]; then : > "$WV_HIT"; echo 'cp: simulated failure' >&2; exit 1; fi
+done
+exec "$real" "$@"
+SH
+} > "$BROKEN_DIR/cp/cp"
+chmod +x "$BROKEN_DIR/git/git" "$BROKEN_DIR/cp/cp"
+
+leg_main_file() {
+  local tree="$1" what m wt m2 wt2 ctl hit line
+  local -a how
+  for what in folder dead-link unreadable closed-wave-folder copy-fails list-fails nothing-there; do
+    m="$(proj)"
+    commit_one "$m"
+    m2="$(proj)"
+    commit_one "$m2"
+    wt="$(linked "$m" tree)"
+    wt2="$(linked "$m2" tree)"
+    if [ -z "$wt" ] || [ -z "$wt2" ]; then bad "main file, $what: setup: the work tree was not made"; continue; fi
+    mkdir -p "$m/.wave"
+    hit="$LESSONS_TMP/hit.main.$what.$RANDOM"
+    how=()
+    line="could not copy @M/.wave/lessons.md to @P/.wave/lessons.md:"
+    case "$what" in
+      folder) mkdir "$m/.wave/lessons.md"; line="$line @M/.wave/lessons.md is not a regular file" ;;
+      dead-link) ln -s not-there "$m/.wave/lessons.md"; line="$line @M/.wave/lessons.md is not a regular file" ;;
+      unreadable|closed-wave-folder)
+        if ! unreadable_is_possible; then bad "main file, $what: not judged; run the suite as an ordinary user"; continue; fi
+        main_file "$m"
+        if [ "$what" = unreadable ]; then
+          chmod 000 "$m/.wave/lessons.md"
+          line="$line @M/.wave/lessons.md cannot be read"
+        else
+          chmod 000 "$m/.wave"
+          line="could not look for the lessons of the main work tree: @M/.wave cannot be entered"
+        fi ;;
+      copy-fails)
+        main_file "$m"
+        how=("PATH=$BROKEN_DIR/cp:$PATH" "WV_HIT=$hit" "WV_FAIL_AT=$m/.wave/lessons.md")
+        line="$line cp: simulated failure" ;;
+      list-fails)
+        main_file "$m"
+        how=("PATH=$BROKEN_DIR/git:$PATH" "WV_HIT=$hit")
+        line="could not look for the lessons of the main work tree: git worktree list failed in @P" ;;
+      nothing-there) line="" ;;
+    esac
+    go "$OFF" "$wt2" 1
+    ctl="$(norm_err "$wt2" "$m2" "$OFF")"
+    [ "${#how[@]}" -eq 0 ] || START_ENV=("${how[@]}")
+    go "$tree" "$wt" 1
+    START_ENV=()
+    [ "$what" = closed-wave-folder ] && chmod u+rwx "$m/.wave"
+    [ "$what" = unreadable ] && chmod u+rw "$m/.wave/lessons.md"
+    started "main file, $what" "$wt" 1
+    [ "${#how[@]}" -eq 0 ] || [ -e "$hit" ] || bad "main file, $what: setup: the failing stand-in was not called"
+    if [ -e "$wt/.wave/lessons.md" ] || [ -L "$wt/.wave/lessons.md" ]; then
+      bad "main file, $what: something was put at .wave/lessons.md of the linked work tree"
+    fi
+    expect_line "main file, $what" "$wt" 'project lessons' "$wt/.wave/lessons.md"
+    if [ -n "$line" ]; then
+      said_is "main file, $what" "$wt" "$m" "$tree" "$ctl" "$line"
+    else
+      said_is "main file, $what" "$wt" "$m" "$tree" "$ctl"
+    fi
+  done
+}
+
 # ---- running the legs and the planted faults ----------------------------------
 
 declare -A CLEAN=()
@@ -563,7 +759,7 @@ PY
   fi
 }
 
-for leg in leg_four leg_third leg_inside leg_none leg_seed; do
+for leg in leg_four leg_third leg_inside leg_none leg_seed leg_passed_over leg_main_file; do
   real "$leg"
 done
 
@@ -608,6 +804,15 @@ wrap E8 "the main file copied beside an own shared file" leg_seed "own shared fi
   '[ "$rc" = 0 ] && [ "$M" != "$D" ] && [ -f "$D/docs/wave-lessons.md" ] && [ ! -e "$W/lessons.md" ] && [ -f "$M/.wave/lessons.md" ] && cp "$M/.wave/lessons.md" "$W/lessons.md"'
 wrap E9 "the main file copied into a subfolder project" leg_seed "subfolder project: the file of the top folder was copied" '' \
   'T="$(git -C "$D" rev-parse --show-toplevel 2>/dev/null)"; [ "$rc" = 0 ] && [ -n "$T" ] && [ "$T" != "$D" ] && [ ! -e "$W/lessons.md" ] && [ -f "$T/.wave/lessons.md" ] && cp "$T/.wave/lessons.md" "$W/lessons.md"'
+
+wrap N7 "an unused shared file is not said" leg_passed_over "shared file, capital: standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "is not used" "$S/err" >&2'
+wrap N8 "a line about a shared file that is used" leg_passed_over "shared file, good: standard error differs" '' \
+  '[ "$(get "project lessons")" = "$D/docs/wave-lessons.md" ] && echo "wave-init.sh: the shared file was looked at" >&2'
+wrap N9 "a line said twice" leg_passed_over "two things wrong: standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; cat "$S/err" >&2; command grep -F "no lesson can be written" "$S/err" >&2'
+wrap N10 "the failed copy of the main file is not said" leg_main_file "main file, copy-fails: standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v -e "could not copy" -e "could not look" "$S/err" >&2'
 
 if [ "${#UNJUDGED[@]}" -gt 0 ]; then
   fail "planted faults not judged, because their check fails on the unchanged stand-in: ${UNJUDGED[*]}"

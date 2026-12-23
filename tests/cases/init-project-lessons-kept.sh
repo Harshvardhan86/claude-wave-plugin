@@ -246,11 +246,113 @@ sc_left() {
   leg "later wave with none" hand none 4
 }
 
+# ---- folders of the user that only look like temporary ones -------------------
+sc_users() {
+  local far f i
+  local -a paths=() was=()
+  newproj
+  ok_start 1 --mode full
+  far="$(mktemp -d "$work/far.XXXXXX")"
+  printf 'kept elsewhere\n' > "$far/notes.md"
+  # The second name has the very form of the script's own temporary folders.
+  for f in mine a1B2c3; do
+    mkdir -p "$P/.wave/.lesson-catalogue.$f"
+    printf 'my own notes\n' > "$P/.wave/.lesson-catalogue.$f/notes.md"
+  done
+  # A copy of the catalogue that the user kept: it holds the file COPY.
+  cp -R "$P/.wave/lesson-catalogue" "$P/.wave/.lesson-catalogue.bak" || bad SETUP "there is no copy to keep"
+  printf 'a file of mine\n' > "$P/.wave/.lesson-catalogue.txt"
+  ln -s "$far" "$P/.wave/.lesson-catalogue.link"
+  for f in mine a1B2c3 bak txt link; do
+    paths+=("$P/.wave/.lesson-catalogue.$f")
+    was+=("$(lessons_tree_state "$P/.wave/.lesson-catalogue.$f")")
+  done
+  ok_start 2 --mode full --force
+  for i in "${!paths[@]}"; do
+    f="${paths[$i]##*/}"
+    if [ "$(lessons_tree_state "${paths[$i]}")" = "${was[$i]}" ]; then
+      printf '%s kept\n' "$f" >> "$OUT"
+    else
+      bad USERS "$f of the user is gone or changed after a start"
+      printf '%s gone\n' "$f" >> "$OUT"
+    fi
+  done
+  [ "$(cat "$far/notes.md" 2>/dev/null)" = "kept elsewhere" ] || bad USERS "the folder behind the link changed"
+}
+
+# ---- an empty file of the main work tree --------------------------------------
+sc_empty() {
+  local main wt said
+  newproj
+  main="$P"
+  wt="$main-tree"
+  git -C "$main" worktree add -q --detach "$wt" > /dev/null 2>&1 || { bad SETUP "could not add a linked work tree"; return; }
+  mkdir -p "$main/.wave"
+  : > "$main/.wave/lessons.md"
+  P="$wt"
+  ok_start 1 --mode full
+  if [ -e "$wt/.wave/lessons.md" ]; then
+    bad EMPTY "the empty file of the main work tree was copied: $(wc -c < "$wt/.wave/lessons.md" | tr -d ' ') bytes"
+    printf 'copied\n' >> "$OUT"
+  else
+    printf 'not copied\n' >> "$OUT"
+  fi
+  # An empty file counts as none, so nothing went wrong and nothing is said.
+  said="$(printf '%s\n' "$START_ERR" | command grep -F 'lessons.md')"
+  [ -z "$said" ] || bad EMPTY "a line about the empty file: $said"
+  if [ ! -f "$main/.wave/lessons.md" ] || [ -s "$main/.wave/lessons.md" ]; then
+    bad EMPTY "the file of the main work tree changed"
+  fi
+}
+
+# ---- saved blocks that cannot be archived -------------------------------------
+fixed_date="$work/fixed-date"
+mkdir -p "$fixed_date"
+printf '#!/usr/bin/env bash\nexec %s "$@" -d @1000000000\n' "$(command -v date)" > "$fixed_date/date"
+chmod +x "$fixed_date/date"
+
+sc_blocks() {
+  local what root target cause a b said want saved_path="$PATH"
+  for what in unreadable-block target-is-a-folder; do
+    newproj
+    root="$(realpath "$P")"
+    mkdir -p "$root/.wave/reports" "$root/.wave/archive"
+    printf 'LESSONS: first block\n' > "$root/.wave/reports/AC-lessons.md"
+    printf 'LESSONS: second block\n' > "$root/.wave/reports/BC-lessons.md"
+    a="$(mark "$root/.wave/reports/AC-lessons.md")"
+    b="$(mark "$root/.wave/reports/BC-lessons.md")"
+    target="$root/.wave/archive/unknown-20010909T014640Z-lessons.md"
+    if [ "$what" = "unreadable-block" ]; then
+      chmod 000 "$root/.wave/reports/BC-lessons.md"
+      if { : < "$root/.wave/reports/BC-lessons.md"; } 2>/dev/null; then
+        bad SETUP "not judged: this user may read a file without permission"
+        continue
+      fi
+      cause="$root/.wave/reports/BC-lessons.md cannot be read"
+    else
+      mkdir "$target"
+      cause="$target is not a regular file"
+    fi
+    PATH="$fixed_date:$PATH"
+    ok_start 1 --mode full
+    PATH="$saved_path"
+    [ "$what" = "unreadable-block" ] && chmod u+rw "$root/.wave/reports/BC-lessons.md"
+    [ "$(mark "$root/.wave/reports/AC-lessons.md") $(mark "$root/.wave/reports/BC-lessons.md")" = "$a $b" ] \
+      || bad SAID "$what: a saved block that was not archived is gone or changed"
+    want="wave-init.sh: could not archive the saved blocks to $target: $cause; they stay in $root/.wave/reports"
+    said="$(printf '%s\n' "$START_ERR" | command grep -F 'saved blocks')"
+    [ "$said" = "$want" ] || bad SAID "$what: the line about the saved blocks reads '$said', want '$want'"
+    printf '%s %s\n' "$what" "${said//"$root"/@P}" >> "$OUT"
+  done
+}
+
 # ---- the real scripts ------------------------------------------------------
-for sc in sc_kept sc_linked sc_refused sc_left; do
+declare -A CLEAN=()
+for sc in sc_kept sc_linked sc_refused sc_left sc_users sc_empty sc_blocks; do
   : > "$PROB"; : > "$OUT"
   "$sc"
   cp "$OUT" "$work/real-$sc.out"
+  [ -s "$PROB" ] || CLEAN[$sc]=1
   while IFS= read -r line; do
     fail "real scripts: $line"
   done < "$PROB"
@@ -339,6 +441,35 @@ bash "$real" "$@"; rc=$?
 exit $rc
 EOF
 judge cl-at-start sc_left START-CL
+
+# The faults of the three later scenarios are judged only when the scenario is
+# clean on the real scripts: before that, its tag shows up whatever is planted.
+judge_clean() {
+  if [ "${CLEAN[$2]:-0}" != "1" ]; then
+    fail "plant $1: not judged, because $2 fails on the real scripts"
+    return
+  fi
+  judge "$@"
+}
+
+plant_tree users-removed wave-init <<'EOF'
+rm -rf .wave/.lesson-catalogue.*
+exec bash "$real" "$@"
+EOF
+judge_clean users-removed sc_users USERS
+
+plant_tree empty-copied wave-init <<'EOF'
+bash "$real" "$@"; rc=$?
+m="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+[ "$rc" = "0" ] && [ ! -e .wave/lessons.md ] && [ -f "$m/.wave/lessons.md" ] && cp "$m/.wave/lessons.md" .wave/lessons.md
+exit $rc
+EOF
+judge_clean empty-copied sc_empty EMPTY
+
+plant_tree blocks-silent wave-init <<'EOF'
+exec bash "$real" "$@" 2>/dev/null
+EOF
+judge_clean blocks-silent sc_blocks SAID
 
 printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$rc" >> "$log"
 exit $rc
