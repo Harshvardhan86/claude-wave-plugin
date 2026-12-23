@@ -12,6 +12,13 @@
 #   "then start again". The call is a line that is exactly
 #   wv_archive_earlier_wave.
 #
+#   Every way out leaves one of two states. A step after the archive that fails
+#   (mktemp, jq, the last mv) puts the earlier wave back and refuses. An
+#   approvals folder entry that may not be written, and a ledger or state that
+#   is a link, refuse before anything is moved. A move that failed half way
+#   names the copy; the put-back replaces nothing. A forced start over running
+#   agents says on one line that their reports count in the new wave.
+#
 # The real scripts and the real dispatch hook run from a small stand-in plugin
 # tree. A move is made to fail with a stand-in for mv on PATH that fails for
 # one named file. Planted faults are wrappers that call the real script and
@@ -57,16 +64,36 @@ printf 'shell\tDoes the task edit a script?\n' > "$catalogue/topics.tsv"
 printf 'L-0003\tmerged into L-0001\n' > "$catalogue/retired.tsv"
 printf '# Project lessons\nNext id: P-0001\n' > "$catalogue/project-lessons-template.md"
 
-# The stand-in for mv: it fails when one of its arguments matches the pattern.
+# The stand-in for mv. Every call is noted in WV_MV_LOG. It fails when one of
+# its arguments matches WV_MV_FAIL; before that it writes a new file at
+# WV_MV_REWRITE, as a user would in the meantime. An argument that matches
+# WV_MV_HALF is moved half: the target is made, a.md leaves the source, it fails.
 real_mv="$(command -v mv)"
 mkdir -p "$work/bin"
 cat > "$work/bin/mv" <<EOF
 #!/usr/bin/env bash
+[ -z "\${WV_MV_LOG:-}" ] || printf '%s\n' "\$*" >> "\$WV_MV_LOG"
+src="" last=""
+for a in "\$@"; do
+  if [ -n "\${WV_MV_HALF:-}" ]; then
+    # shellcheck disable=SC2254
+    case "\$a" in \$WV_MV_HALF) src="\$a" ;; esac
+  fi
+  last="\$a"
+done
+if [ -n "\$src" ] && [ "\$src" != "\$last" ]; then
+  printf 'hit\n' >> "\$WV_MV_MARK"
+  cp -a -- "\$src" "\$last"
+  rm -f -- "\$src/a.md"
+  printf 'mv: cannot move: Permission denied\n' >&2
+  exit 1
+fi
 for a in "\$@"; do
   # shellcheck disable=SC2254
   case "\$a" in
     \$WV_MV_FAIL)
       printf 'hit\n' >> "\$WV_MV_MARK"
+      [ -z "\${WV_MV_REWRITE:-}" ] || printf 'written again by the user\n' > "\$WV_MV_REWRITE"
       printf 'mv: cannot move: Permission denied\n' >&2
       exit 1 ;;
   esac
@@ -75,12 +102,47 @@ exec "$real_mv" "\$@"
 EOF
 chmod +x "$work/bin/mv"
 
+# Stand-ins for mktemp and jq, each in a folder of its own so that only its leg
+# meets it. mktemp fails only for the temporary state file, jq only for the call
+# that builds the state (the one that is given the name base_sha).
+real_mktemp="$(command -v mktemp)"
+real_jq="$(command -v jq)"
+mkdir -p "$work/bin-mktemp" "$work/bin-jq"
+cat > "$work/bin-mktemp/mktemp" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do
+  case "\$a" in
+    */.state-init.*)
+      printf 'hit\n' >> "\$WV_MV_MARK"
+      printf 'mktemp: failed to create file: Permission denied\n' >&2
+      exit 1 ;;
+  esac
+done
+exec "$real_mktemp" "\$@"
+EOF
+cat > "$work/bin-jq/jq" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do
+  if [ "\$a" = "base_sha" ]; then
+    printf 'hit\n' >> "\$WV_MV_MARK"
+    printf 'jq: error: broken for this test\n' >&2
+    exit 5
+  fi
+done
+exec "$real_jq" "\$@"
+EOF
+chmod +x "$work/bin-mktemp/mktemp" "$work/bin-jq/jq"
+
 # ---- helpers --------------------------------------------------------------
 TREE="$stand"
 PROB="$work/problems"
 P=""
 START_RC=0
 MV_FAIL=""
+MV_HALF=""
+MV_REWRITE=""
+MV_LOG=""
+STUB=""
 
 bad() { printf '%s %s\n' "$1" "$2" >> "$PROB"; }
 
@@ -97,8 +159,10 @@ newproj() {
 start() {
   # start <wave id> <extra arguments...> in $P with the scripts of $TREE.
   local id="$1" path="$PATH"; shift
-  [ -z "$MV_FAIL" ] || path="$work/bin:$PATH"
+  [ -z "$MV_FAIL$MV_HALF$MV_LOG" ] || path="$work/bin:$PATH"
+  [ -z "$STUB" ] || path="$STUB:$path"
   ( cd "$P" && env -u CLAUDE_PROJECT_DIR PATH="$path" WV_MV_FAIL="$MV_FAIL" WV_MV_MARK="$work/mv.hit" \
+      WV_MV_HALF="$MV_HALF" WV_MV_REWRITE="$MV_REWRITE" WV_MV_LOG="$MV_LOG" \
       bash "$TREE/scripts/wave-init.sh" --wave "$id" --mode full \
       --no-ui --no-cr --no-vocabulary --no-behaviour-change --feature sample "$@" \
       > "$work/start.out" 2> "$work/start.err" )
@@ -490,6 +554,221 @@ sc_refused() {
   done
 }
 
+# ---- a step after the archive fails ------------------------------------------
+err_line() {
+  # err_line <tag> <label> <line> -- standard error holds exactly this line.
+  command grep -qxF -- "$3" "$work/start.err" \
+    || bad "$1" "$2: want the line [$3], got [$(tr '\n' ' ' < "$work/start.err")]"
+}
+
+active_prepared() {
+  # an ACTIVE earlier wave with approvals, a ledger and a marker, which refuses
+  # a dispatch of TDE-GREEN for its spend.
+  earlier_wave
+  leave_all
+  : > "$P/.wave/.scorecard-printed"
+  edit_state ".started = \"$S1\""
+}
+
+sc_late() {
+  # sc_late <label> <command> <verb of the line>  -- STUB or MV_FAIL is set.
+  local label="$1" cmd="$2" verb="$3" stub="$STUB" mvfail="$MV_FAIL" before after
+  STUB="" MV_FAIL=""
+  active_prepared
+  expect_dispatch SETUP "$label, earlier wave" 1 W-BUDGET
+  before="$(snap)"
+  rm -f "$work/mv.hit"
+  STUB="$stub" MV_FAIL="$mvfail"
+  start 2 --force
+  STUB="" MV_FAIL=""
+  [ -s "$work/mv.hit" ] || bad SETUP "$label: the start never ran the step that was made to fail"
+  [ "$START_RC" != "0" ] || bad LATE "$label: the start was not refused (exit 0): [$(tr '\n' ' ' < "$work/start.out")]"
+  after="$(snap)"
+  [ "$before" = "$after" ] \
+    || bad LATE "$label: the wave folder changed: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | command grep '^[<>]' | head -n 4 | tr '\n' ' ')"
+  if said_archived >/dev/null; then
+    bad LATESAID "$label: a refused start says archived: [$(said_archived | head -n 1)]"
+  fi
+  if [ "$cmd" != "jq" ] && command grep -qF 'jq failed' "$work/start.err"; then
+    bad LATESAID "$label: it says jq failed, but the command that failed is $cmd"
+  fi
+  err_line LATELINE "$label" "wave-init.sh: could not $verb $P/.wave/state.json ($cmd failed); the files of the earlier wave are where they were: remove the cause, then start again"
+  if [ -f "$P/.wave/state.json" ]; then
+    expect_dispatch LATEHOOK "$label, after the refused start" 1 W-BUDGET
+  else
+    bad LATEHOOK "$label: no state file is left, so the dispatch hook sees no wave and no longer refuses with W-BUDGET"
+  fi
+}
+
+sc_late_mktemp() { STUB="$work/bin-mktemp"; sc_late "the temporary state file cannot be made" mktemp build; }
+sc_late_jq() { STUB="$work/bin-jq"; sc_late "the state cannot be built" jq build; }
+sc_late_mv() { MV_FAIL='*/.wave/.state-init.*'; sc_late "the last move into place fails" mv install; }
+
+# ---- an entry that cannot be moved -------------------------------------------
+sc_entry_locked() {
+  local label="approvals subfolder not writable" before sub
+  prepared
+  sub="$P/.wave/approvals/evidence"
+  mkdir "$sub"
+  printf 'a note\n' > "$sub/a.md"
+  chmod a-w "$sub"
+  if may_write "$sub"; then
+    note "leg skipped ($label): this user may write everywhere"
+    chmod u+w "$sub"; return
+  fi
+  before="$(snap)"
+  rm -f "$work/mv.log"
+  MV_LOG="$work/mv.log"
+  start 2
+  MV_LOG=""
+  check_refused "$label" "$before" "$sub" writable
+  err_line ENTRY "$label" "wave-init.sh: cannot move $sub: make it writable, or move it away, then start again"
+  if command grep -qF -- "$P/.wave/" "$work/mv.log" 2>/dev/null; then
+    bad ENTRY "$label: files were moved before the refusal: [$(command grep -F -- "$P/.wave/" "$work/mv.log" | head -n 1 | plain)]"
+  fi
+  [ -z "$(holds "$P/.wave/archive")" ] || bad ENTRY "$label: something was made in the archive: [$(holds "$P/.wave/archive")]"
+  chmod u+w "$sub"
+  must_start "$label, made writable" 2
+}
+
+# ---- a move that fails half way ----------------------------------------------
+sc_half() {
+  local label="a move fails half way" src copy
+  prepared
+  src="$P/.wave/approvals/evidence"
+  copy="$P/.wave/archive/${S1}-approvals/evidence"
+  mkdir "$src"
+  printf 'first note\n' > "$src/a.md"
+  printf 'second note\n' > "$src/b.md"
+  rm -f "$work/mv.hit"
+  MV_HALF='*/.wave/approvals/evidence'
+  start 2
+  MV_HALF=""
+  [ -s "$work/mv.hit" ] || bad SETUP "$label: the start never moved that entry with mv"
+  [ "$START_RC" != "0" ] || bad HALF "$label: the start was not refused (exit 0)"
+  [ ! -e "$src/a.md" ] && [ "$(cat "$copy/a.md" 2>/dev/null)" = "first note" ] \
+    || bad SETUP "$label: the stand-in did not leave a.md in the copy alone"
+  [ -f "$P/.wave/approvals/bf-BC.md" ] && [ -f "$P/.wave/approvals/dr-open.md" ] \
+    || bad HALF "$label: an approval moved before was not put back"
+  if command grep -qF 'are where they were' "$work/start.err"; then
+    bad HALF "$label: it says the files are where they were, but $src is no longer whole"
+  fi
+  err_line HALF "$label" "wave-init.sh: could not move $src to $copy: mv: cannot move: Permission denied; a copy is at $copy: make $P/.wave/approvals and $P/.wave/archive writable, then start again"
+}
+
+# ---- the put-back replaces nothing -------------------------------------------
+sc_putback() {
+  local label="a file written again before the put-back" file kept got
+  prepared
+  file="$P/.wave/approvals/bf-BC.md"
+  kept="$P/.wave/archive/${S1}-approvals/bf-BC.md"
+  rm -f "$work/mv.hit"
+  MV_FAIL='*/.wave/archive/*-ledger.jsonl'
+  MV_REWRITE="$file"
+  start 2
+  MV_FAIL="" MV_REWRITE=""
+  [ -s "$work/mv.hit" ] || bad SETUP "$label: the start never moved the ledger with mv"
+  [ "$START_RC" != "0" ] || bad PUTBACK "$label: the start was not refused (exit 0)"
+  got="$(cat "$file" 2>/dev/null)"
+  [ "$got" = "written again by the user" ] \
+    || bad PUTBACK "$label: the put-back replaced the new file; approvals/bf-BC.md holds [$got]"
+  [ "$(cat "$kept" 2>/dev/null)" = "approved: fix the findings" ] \
+    || bad PUTBACK "$label: the earlier approval is not at its place in the archive"
+  [ -f "$P/.wave/approvals/dr-open.md" ] || bad PUTBACK "$label: the other approval was not put back"
+  err_line PUTBACK "$label" "wave-init.sh: could not move $P/.wave/ledger.jsonl to $P/.wave/archive/${S1}-ledger.jsonl: mv: cannot move: Permission denied; not put back, because there is a file again: $file (the earlier one is at $kept): compare the two, then start again"
+}
+
+# ---- links -------------------------------------------------------------------
+check_three_lines() {
+  # check_three_lines <label> -- the good start says exactly what it moved.
+  local got want
+  got="$(command grep 'archived the ' "$work/start.err" | LC_ALL=C sort)"
+  want="$(printf '%s\n' \
+    "wave-init.sh: archived the earlier approvals to $P/.wave/archive/${S1}-approvals/" \
+    "wave-init.sh: archived the earlier token ledger to $P/.wave/archive/${S1}-ledger.jsonl" \
+    "wave-init.sh: archived the prior closed state to $P/.wave/archive/${S1}-state.json" | LC_ALL=C sort)"
+  [ "$got" = "$want" ] || bad LINK "$1: the archived lines are [$(printf '%s' "$got" | tr '\n' ' ')]"
+  [ "$(holds "$P/.wave/archive")" = "${S1}-approvals ${S1}-ledger.jsonl ${S1}-state.json " ] \
+    || bad LINK "$1: the archive holds [$(holds "$P/.wave/archive")]"
+}
+
+sc_link() {
+  # sc_link <file name below .wave/>
+  local file="$1" label="$1 is a link to a file" path before target sum
+  prepared
+  path="$P/.wave/$file"
+  target="$(mktemp "$work/elsewhere.XXXXXX")"
+  cat "$path" > "$target"
+  rm -f "$path"
+  ln -s "$target" "$path"
+  sum="$(sha256sum < "$target")"
+  before="$(snap)"
+  start 2
+  check_refused "$label" "$before" "$path" ""
+  err_line LINK "$label" "wave-init.sh: $path is a link: put a real file there or move it away, then start again"
+  [ "$sum" = "$(sha256sum < "$target")" ] || bad LINK "$label: the file behind the link changed"
+  # a real file again: the start runs and names exactly what it moved
+  if [ -L "$path" ]; then
+    rm -f "$path"; cat "$target" > "$path"
+    must_start "$label, replaced by a real file" 2
+    check_three_lines "$label, replaced by a real file"
+  fi
+}
+
+sc_link_ledger() { sc_link ledger.jsonl; }
+sc_link_state() { sc_link state.json; }
+
+# ---- agents still running ----------------------------------------------------
+RUN_TAIL="what they report after this start is counted in the new wave"
+
+agents_wave() {
+  # agents_wave <jq object for .active> -- an active earlier wave listing these.
+  earlier_wave
+  edit_state ".started = \"$S1\" | .active = $1"
+}
+
+agent() {
+  # agent <id> <status> -- one entry of .active
+  printf '"%s": {phase: "TDE-GREEN", role: "executor", status: "%s"}' "$1" "$2"
+}
+
+sc_running() {
+  local label ids active got
+  for label in "one running agent" "two running agents"; do
+    ids="agent-run-1"
+    active="{$(agent agent-done-1 stopped), $(agent agent-run-1 launched)}"
+    if [ "$label" = "two running agents" ]; then
+      ids="agent-run-1, agent-run-2"
+      active="{$(agent agent-done-1 stopped), $(agent agent-run-1 launched), $(agent agent-run-2 downgraded)}"
+    fi
+    agents_wave "$active"
+    must_start "$label" 2 --force
+    err_line RUNNING "$label" "wave-init.sh: agents of the earlier wave still running: $ids; $RUN_TAIL"
+    got="$(command grep -c 'still running' "$work/start.err")"
+    [ "$got" = "1" ] || bad RUNNING "$label: want exactly one line about running agents, got $got"
+    if command grep -qF 'agent-done-1' "$work/start.err"; then
+      bad RUNNING "$label: a stopped agent is named"
+    fi
+  done
+}
+
+sc_not_running() {
+  # controls: no line without a running agent, or when the wave was closed.
+  agents_wave "{$(agent agent-done-1 stopped)}"
+  must_start "active wave, only a stopped agent" 2 --force
+  command grep -qF 'counted in the new wave' "$work/start.err" \
+    && bad RUNNING "active wave without running agents: a line about running agents"
+  agents_wave "{}"
+  must_start "active wave, no agent" 2 --force
+  command grep -qF 'counted in the new wave' "$work/start.err" \
+    && bad RUNNING "active wave without agents: a line about running agents"
+  agents_wave "{$(agent agent-run-1 launched)}"
+  edit_state '.status = "closed"'
+  must_start "closed wave" 2
+  command grep -qF 'counted in the new wave' "$work/start.err" \
+    && bad RUNNING "closed wave: a line about running agents"
+}
+
 # ---- the call in the script --------------------------------------------------
 init="$WV_REPO_ROOT/scripts/wave-init.sh"
 calls="$(command grep -cx 'wv_archive_earlier_wave' "$init")"
@@ -512,7 +791,8 @@ fi
 declare -A real_red=()
 for sc in sc_budget sc_forced sc_pending sc_gates sc_no_state sc_nothing sc_same sc_arch_locked sc_arch_file \
   sc_appr_unlisted sc_appr_locked sc_appr_link sc_appr_file sc_ledger_folder sc_mv_state sc_mv_ledger \
-  sc_mv_approval sc_refused; do
+  sc_mv_approval sc_refused sc_late_mktemp sc_late_jq sc_late_mv sc_entry_locked sc_half sc_putback \
+  sc_link_ledger sc_link_state sc_running sc_not_running; do
   : > "$PROB"
   "$sc"
   while IFS= read -r line; do

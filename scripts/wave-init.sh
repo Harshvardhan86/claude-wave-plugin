@@ -23,8 +23,9 @@
 #
 # A new wave starts clean: before the new state is built, the approval files
 # (all but scope.md), the token ledger and the state of the earlier wave are
-# moved to .wave/archive/. When that cannot be done as a whole, the start is
-# refused and they stay where they were.
+# moved to .wave/archive/. When that cannot be done as a whole, or a later step
+# fails before the new state is installed, the start is refused and they are put
+# back where they were.
 #
 # This is a lifecycle script, not a hook: it prints plain human-readable
 # lines (never the hook JSON shapes in scripts/hooks/lib.sh), uses `set -u`
@@ -199,6 +200,9 @@ wv_lock_acquire || wv_die "could not take the wave lock $wave_dir/lock within 10
 #    race a concurrent wv_state_update.
 # ---------------------------------------------------------------------------
 
+# Agents of an earlier active wave that have not stopped; named after the start.
+prior_running=""
+
 if [ -e "$state_file" ]; then
   prior_status="$(jq -r '.status // empty' "$state_file" 2>/dev/null)"
   prior_started="$(jq -r '.started // empty' "$state_file" 2>/dev/null)"
@@ -209,6 +213,9 @@ if [ -e "$state_file" ]; then
   if [ "$prior_status" = "active" ] && [ "$force" != "1" ]; then
     wv_lock_release
     wv_die "an active wave already exists at $state_file; run scripts/wave-close.sh first, or pass --force"
+  fi
+  if [ "$prior_status" = "active" ]; then
+    prior_running="$(jq -r '[(.active // {}) | to_entries[] | select((.value.status? // "") != "stopped") | .key] | join(", ")' "$state_file" 2>/dev/null)"
   fi
   # The start time names files of the archive, so it must be usable in a name.
   case "$prior_started" in
@@ -221,10 +228,51 @@ wv_archive_refuse() {
   wv_die "$*"
 }
 
+# What the step below has done, kept here so that a later step can undo it:
+# every move made, the name the archived parts share, whether the archive folder
+# was made, and the copy a failed move left behind.
+moved_from=()
+moved_to=()
+archive_base=""
+archive_made=0
+archive_copy=""
+
+wv_start_refuse() {
+  # wv_start_refuse <what failed> <what the user can do> -- the one way out once
+  # something may have been moved: put back, release the lock, refuse. Nothing
+  # that is there again is replaced.
+  local msg="$1" todo="$2" i left="" again="" each="the two"
+  for ((i = ${#moved_from[@]} - 1; i >= 0; i--)); do
+    if [ -e "${moved_from[i]}" ] || [ -L "${moved_from[i]}" ]; then
+      [ -z "$again" ] || each="each pair"
+      again="${again:+$again, }${moved_from[i]} (the earlier one is at ${moved_to[i]})"
+    else
+      mv -- "${moved_to[i]}" "${moved_from[i]}" 2>/dev/null || left="$left ${moved_to[i]}"
+    fi
+  done
+  if [ -n "$archive_base" ]; then
+    rmdir -- "$archive_base-approvals" 2>/dev/null
+  fi
+  [ "$archive_made" = "0" ] || rmdir -- "$wave_dir/archive" 2>/dev/null
+  [ -z "$archive_copy" ] || msg="$msg; a copy is at $archive_copy"
+  [ -z "$left" ] || msg="$msg; could not put back:$left; move these back below $wave_dir by hand"
+  if [ -n "$again" ]; then
+    msg="$msg; not put back, because there is a file again: $again: compare $each, then start again"
+  elif [ -n "$left" ]; then
+    msg="$msg, $todo, then start again"
+  elif [ -n "$archive_copy" ]; then
+    msg="$msg: $todo, then start again"
+  else
+    msg="$msg; the files of the earlier wave are where they were: $todo, then start again"
+  fi
+  wv_archive_refuse "$msg"
+}
+
 wv_archive_move() {
   # wv_archive_move <file> <full target name> -- one move of the step below,
   # noted in moved_from and moved_to so that it can be put back. After a failure,
-  # which its `failed` and `failed_in` say, nothing more is moved.
+  # which its `failed` and `failed_in` say, nothing more is moved. A target that
+  # exists after a failure holds a copy, whole or in part.
   local err
   [ -z "$failed" ] || return 0
   if err="$(mv -- "$1" "$2" 2>&1)"; then
@@ -233,20 +281,21 @@ wv_archive_move() {
   else
     failed="could not move $1 to $2: ${err%%$'\n'*}"
     failed_in="${1%/*}"
+    if [ -e "$2" ] || [ -L "$2" ]; then archive_copy="$2"; fi
   fi
 }
 
 # What belongs to the earlier wave must not count for the new one: an approval
 # opens its gate by being there, and the budget gate adds up the whole ledger.
 # Its approval files, its ledger and its state go to the archive as a whole, or
-# the start is refused with all of them where they were. Everything that can be
-# checked is checked before anything is moved. scope.md stays: it is a dated log
+# the start is refused and they are put back. Everything that can be checked is
+# checked before anything is moved. scope.md stays: it is a dated log
 # of answers and no gate reads it.
 wv_archive_earlier_wave() {
   local approvals="$wave_dir/approvals" ledger="$wave_dir/ledger.jsonl"
   local spool="$wave_dir/ledger.pending" archive="$wave_dir/archive"
-  local entry stamp base n=1 i err="" made=0 failed="" failed_in="" left=""
-  local -a found=() pending=() moved_from=() moved_to=()
+  local entry stamp base n=1 err="" failed="" failed_in=""
+  local -a found=() pending=()
 
   if [ -e "$approvals" ] || [ -L "$approvals" ]; then
     if [ -L "$approvals" ] || [ ! -d "$approvals" ]; then
@@ -258,9 +307,19 @@ wv_archive_earlier_wave() {
     [ -w "$approvals" ] || wv_archive_refuse "cannot move files out of $approvals: make it writable, then start again"
     for entry in "$approvals"/* "$approvals"/.[!.]* "$approvals"/..?*; do
       [ -e "$entry" ] || [ -L "$entry" ] || continue
-      [ "${entry##*/}" = "scope.md" ] || found+=("$entry")
+      [ "${entry##*/}" != "scope.md" ] || continue
+      # A folder is moved only when it may itself be written.
+      if [ -d "$entry" ] && [ ! -L "$entry" ] && [ ! -w "$entry" ]; then
+        wv_archive_refuse "cannot move $entry: make it writable, or move it away, then start again"
+      fi
+      found+=("$entry")
     done
   fi
+
+  # A link would be moved as a link, and what it names would not be archived.
+  for entry in "$ledger" "$state_file"; do
+    [ ! -L "$entry" ] || wv_archive_refuse "$entry is a link: put a real file there or move it away, then start again"
+  done
 
   if { [ -e "$ledger" ] || [ -L "$ledger" ]; } && [ ! -f "$ledger" ]; then
     wv_archive_refuse "$ledger is not a regular file: move it away, then start again"
@@ -292,7 +351,7 @@ wv_archive_earlier_wave() {
       wv_archive_refuse "cannot write into $archive: make it writable, then start again"
     fi
   elif err="$(mkdir -- "$archive" 2>&1)"; then
-    made=1
+    archive_made=1
   else
     wv_archive_refuse "cannot make $archive: ${err%%$'\n'*}: make $wave_dir writable, then start again"
   fi
@@ -302,7 +361,7 @@ wv_archive_earlier_wave() {
     wv_ledger_drain_locked
     for entry in "${pending[@]}"; do
       [ -e "$entry" ] || continue
-      [ "$made" = "0" ] || rmdir -- "$archive" 2>/dev/null
+      [ "$archive_made" = "0" ] || rmdir -- "$archive" 2>/dev/null
       wv_archive_refuse "could not add the pending ledger line $entry to $ledger: make $ledger and $spool writable, then start again"
     done
   fi
@@ -317,6 +376,7 @@ wv_archive_earlier_wave() {
     base="$archive/$stamp.$n"
   done
 
+  archive_base="$base"
   if [ "${#found[@]}" -gt 0 ]; then
     if ! err="$(mkdir -- "$base-approvals" 2>&1)"; then
       failed="cannot make $base-approvals: ${err%%$'\n'*}"
@@ -330,21 +390,24 @@ wv_archive_earlier_wave() {
   # The state goes last: a start that is stopped before this leaves it in place.
   [ ! -e "$state_file" ] || wv_archive_move "$state_file" "$base-state.json"
 
-  if [ -n "$failed" ]; then
-    for ((i = ${#moved_from[@]} - 1; i >= 0; i--)); do
-      mv -- "${moved_to[i]}" "${moved_from[i]}" 2>/dev/null || left="$left ${moved_to[i]}"
-    done
-    rmdir -- "$base-approvals" 2>/dev/null
-    [ "$made" = "0" ] || rmdir -- "$archive" 2>/dev/null
-    if [ -n "$left" ]; then
-      wv_archive_refuse "$failed; could not put back:$left; move these back below $wave_dir by hand, make $failed_in and $archive writable, then start again"
-    fi
-    wv_archive_refuse "$failed; the files of the earlier wave are where they were: make $failed_in and $archive writable, then start again"
-  fi
+  [ -z "$failed" ] || wv_start_refuse "$failed" "make $failed_in and $archive writable"
+}
 
-  [ "${#found[@]}" -eq 0 ] || printf 'wave-init.sh: archived the earlier approvals to %s/\n' "$base-approvals" >&2
-  [ ! -e "$base-ledger.jsonl" ] || printf 'wave-init.sh: archived the earlier token ledger to %s\n' "$base-ledger.jsonl" >&2
-  [ ! -e "$base-state.json" ] || printf 'wave-init.sh: archived the prior %s state to %s\n' "$prior_status" "$base-state.json" >&2
+wv_archive_report() {
+  # One line for each part that was moved, read from the list of the moves made.
+  # Called once the new state is installed: a refused start archived nothing.
+  local i said=0
+  for ((i = 0; i < ${#moved_to[@]}; i++)); do
+    case "${moved_to[i]}" in
+      "$archive_base-approvals"/*)
+        [ "$said" = "1" ] || printf 'wave-init.sh: archived the earlier approvals to %s/\n' "$archive_base-approvals" >&2
+        said=1 ;;
+      "$archive_base-ledger.jsonl")
+        printf 'wave-init.sh: archived the earlier token ledger to %s\n' "${moved_to[i]}" >&2 ;;
+      "$archive_base-state.json")
+        printf 'wave-init.sh: archived the prior %s state to %s\n' "$prior_status" "${moved_to[i]}" >&2 ;;
+    esac
+  done
 }
 wv_archive_earlier_wave
 
@@ -353,7 +416,7 @@ wv_archive_earlier_wave
 # ---------------------------------------------------------------------------
 
 for d in approvals findings checkpoints screenshots reports archive; do
-  mkdir -p "$wave_dir/$d"
+  mkdir -p "$wave_dir/$d" || wv_start_refuse "could not make $wave_dir/$d (mkdir failed)" "remove the cause"
 done
 
 # ---------------------------------------------------------------------------
@@ -389,8 +452,11 @@ if [ -n "$exclude_rel" ]; then
   mkdir -p "$(dirname "$exclude_file")"
   [ -e "$exclude_file" ] || : > "$exclude_file"
   if ! command grep -qxF '.wave/' "$exclude_file" 2>/dev/null; then
-    printf '%s\n' '.wave/' >> "$exclude_file"
-    printf 'wave-init.sh: added .wave/ to %s\n' "$exclude_file" >&2
+    if printf '%s\n' '.wave/' >> "$exclude_file"; then
+      printf 'wave-init.sh: added .wave/ to %s\n' "$exclude_file" >&2
+    else
+      printf 'wave-init.sh: could not add .wave/ to %s; add that line by hand\n' "$exclude_file" >&2
+    fi
   fi
 fi
 
@@ -1010,7 +1076,11 @@ case "$created_by" in
   *) created_by="unknown" ;;
 esac
 
-state_tmp="$(mktemp "$wave_dir/.state-init.XXXXXX")"
+# No way out leaves the temporary state file behind.
+state_tmp=""
+trap '[ -z "$state_tmp" ] || rm -f -- "$state_tmp"' EXIT
+state_tmp="$(mktemp "$wave_dir/.state-init.XXXXXX")" \
+  || wv_start_refuse "could not build $state_file (mktemp failed)" "remove the cause"
 if ! jq -n \
   --arg wave "$wave_id" \
   --arg mode "$mode" \
@@ -1048,19 +1118,21 @@ if ! jq -n \
     created_by: $created_by
   }' > "$state_tmp"
 then
-  rm -f "$state_tmp"
-  wv_lock_release
-  wv_die "could not build $state_file (jq failed)"
+  wv_start_refuse "could not build $state_file (jq failed)" "remove the cause"
 fi
+mv -f "$state_tmp" "$state_file" \
+  || wv_start_refuse "could not install $state_file (mv failed)" "remove the cause"
 # The once-per-wave close-time markers (scripts/hooks/lib.sh wv_close_announce,
 # scripts/hooks/subagent-stop.sh) live in this project's one .wave/ directory, so
 # they belong to the wave being replaced. Removed here, after the new state was
-# built and before it is installed, still under the lock: a refused init (any
-# wv_die above) leaves them in place, and a new wave starts with none, so its
+# installed, still under the lock: a refused init (any refusal above) leaves
+# them in place, and a new wave starts with none, so its
 # verdict, scorecard pointer and leftover warning are announced again
 # (tests/cases/init-two-wave-markers.sh).
 rm -f "$wave_dir/.undelivered-warned" "$wave_dir/.scorecard-printed" "$wave_dir/.leftover-warned"
-mv -f "$state_tmp" "$state_file"
+wv_archive_report
+[ -z "$prior_running" ] \
+  || printf 'wave-init.sh: agents of the earlier wave still running: %s; what they report after this start is counted in the new wave\n' "$prior_running" >&2
 # Every scope answer given here is recorded the way scripts/wave-set.sh records
 # one (`<ts> <key>=<value>`, with wave-set.sh's key), so .wave/approvals/scope.md
 # holds the answers /wave-start passes as flags too. "unknown" was not given.
