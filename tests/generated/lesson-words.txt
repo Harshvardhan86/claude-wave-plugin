@@ -12,6 +12,7 @@ absent
 accept
 acceptance
 accepted
+accepting
 accepts
 access
 accessibility
@@ -56,6 +57,7 @@ alerts
 all
 allow
 allowed
+allowlist
 allows
 alone
 along
@@ -75,6 +77,7 @@ analyses
 and
 animation
 announced
+announces
 another
 answer
 answered
@@ -82,6 +85,7 @@ answers
 any
 anyone
 anything
+anyway
 apart
 appear
 appears
@@ -144,6 +148,7 @@ away
 back
 background
 backing
+backlog
 backport
 backup
 bad
@@ -184,6 +189,7 @@ between
 bit
 blamed
 blank
+blanks
 blind
 block
 blocked
@@ -199,6 +205,7 @@ boundary
 bounded
 branch
 branches
+breadth
 break
 breaking
 breaks
@@ -222,6 +229,7 @@ built
 bundle
 bundled
 bundles
+business
 busy
 but
 button
@@ -231,6 +239,7 @@ cache
 caches
 calculated
 calculates
+calculation
 calculations
 call
 called
@@ -256,6 +265,7 @@ catches
 caught
 cause
 causes
+ceiling
 cell
 cells
 certainly
@@ -267,6 +277,7 @@ change
 changed
 changes
 changing
+channel
 check
 checked
 checking
@@ -286,11 +297,13 @@ claim
 claimed
 claims
 class
+classes
 clause
 clauses
 clean
 cleanly
 clear
+cleared
 clearly
 clears
 click
@@ -307,6 +320,7 @@ closes
 code
 code's
 codebase
+codes
 cold
 collaborator
 collect
@@ -316,6 +330,7 @@ colour
 column
 combination
 combined
+combines
 come
 comes
 command
@@ -339,6 +354,7 @@ complaint
 complete
 completed
 completes
+completion
 complexity
 component
 components
@@ -353,11 +369,14 @@ concrete
 concurrency
 condition
 conditions
+confident
 confidently
 configuration
 configured
 confirm
+confirmation
 confirmed
+confirms
 conflict
 conflicts
 connected
@@ -399,6 +418,7 @@ correctly
 costs
 could
 count
+counted
 counterpart
 counts
 cover
@@ -411,6 +431,7 @@ create
 created
 creates
 credential
+credentials
 credits
 criteria
 criterion
@@ -425,6 +446,7 @@ damages
 data
 database
 date
+dated
 dead
 deadline
 deadlock
@@ -465,6 +487,7 @@ denominator
 depart
 depend
 dependencies
+dependency
 dependent
 depends
 deploy
@@ -479,6 +502,7 @@ description
 design
 designed
 designs
+destination
 destroy
 destroyed
 destroys
@@ -508,6 +532,7 @@ disables
 disagree
 disagrees
 disappeared
+disappearing
 disappears
 discard
 discards
@@ -547,9 +572,12 @@ dropped
 dropping
 drops
 duplicate
+durable
+during
 each
 earlier
 early
+easily
 echoes
 edit
 edited
@@ -559,11 +587,14 @@ effects
 effort
 efforts
 either
+elapsed
 element
 else
 elsewhere
 embedded
 emit
+emits
+emptied
 empty
 enabled
 enables
@@ -579,6 +610,7 @@ enough
 enter
 entered
 entities
+entitled
 entity
 entries
 entry
@@ -594,6 +626,7 @@ erase
 error
 errors
 escape
+escapes
 estimate
 estimating
 evaluate
@@ -614,6 +647,7 @@ exceptions
 exchange
 exchanges
 exclude
+exclusion
 executed
 execution
 exempts
@@ -634,9 +668,12 @@ explain
 explained
 explanation
 explicit
+exploit
 export
 expose
 exposed
+exposure
+expressions
 external
 extra
 fact
@@ -649,6 +686,7 @@ failure
 failures
 fake
 fallback
+fallbacks
 falls
 false
 families
@@ -672,6 +710,7 @@ file
 files
 fill
 filled
+fills
 filter
 filtered
 filters
@@ -698,6 +737,7 @@ flagged
 flags
 flaky
 flattens
+floods
 flow
 focus
 folded
@@ -711,8 +751,10 @@ forbade
 forbid
 forbidden
 force
+forced
 forces
 forever
+forgotten
 form
 format
 forms
@@ -722,6 +764,7 @@ found
 fragile
 framework
 framing
+free
 frequency
 fresh
 friction
@@ -733,6 +776,7 @@ functions
 gap
 gaps
 gate
+gave
 generate
 generated
 generic
@@ -742,6 +786,7 @@ gets
 give
 given
 gives
+giving
 global
 go
 goes
@@ -749,6 +794,7 @@ golden
 gone
 good
 got
+graceful
 grant
 graph
 green
@@ -767,11 +813,13 @@ habit
 had
 half
 hand
+handle
 handled
 handler
 handler's
 handlers
 handles
+handling
 handoff
 hang
 hanging
@@ -801,6 +849,7 @@ hides
 hiding
 high
 higher
+historical
 history
 hit
 hold
@@ -822,10 +871,12 @@ idle
 ids
 if
 ignore
+ignored
 ignores
 image
 immediately
 implementation
+implemented
 implementer
 implied
 implies
@@ -842,11 +893,13 @@ incomplete
 independent
 index
 indexed
+indicator
 inert
 inherit
 initial
 initialisers
 injects
+inline
 inner
 input
 inputs
@@ -903,9 +956,11 @@ justified
 justify
 keep
 keeps
+kept
 key
 keyed
 keys
+kill
 kind
 kinds
 know
@@ -928,10 +983,13 @@ layer
 layers
 layout
 lead
+leads
 leaked
+learns
 least
 leave
 leaves
+leaving
 left
 leftover
 leftovers
@@ -964,6 +1022,7 @@ loader
 loading
 loads
 local
+locale
 location
 locations
 locator
@@ -971,12 +1030,15 @@ lock
 locks
 log
 logged
+logging
 logic
+logical
 login
 logs
 long
 longer
 look
+looking
 looks
 lookup
 lookups
@@ -1001,6 +1063,7 @@ manager
 many
 map
 mapping
+maps
 mark
 marked
 marker
@@ -1019,6 +1082,7 @@ maximum
 may
 md
 meaning
+meaningless
 means
 meant
 measurable
@@ -1042,10 +1106,12 @@ messages
 met
 method
 methods
+metric
 middle
 migrated
 migration
 migrations
+misleads
 mismatch
 misnamed
 miss
@@ -1063,6 +1129,7 @@ model
 module
 modules
 moment
+monitoring
 more
 most
 mount
@@ -1079,6 +1146,7 @@ named
 names
 naming
 narrow
+narrowest
 navigation
 near
 nearly
@@ -1099,6 +1167,7 @@ next
 no
 nobody
 noise
+non
 none
 nor
 normal
@@ -1116,6 +1185,8 @@ numerator
 numeric
 object
 objects
+observed
+observes
 obvious
 occur
 of
@@ -1127,6 +1198,7 @@ offers
 often
 old
 older
+oldest
 omit
 omits
 on
@@ -1156,6 +1228,7 @@ others
 otherwise
 out
 outage
+outages
 outbound
 outcome
 outcomes
@@ -1209,6 +1282,7 @@ pass
 passed
 passes
 passing
+password
 past
 patch
 path
@@ -1235,6 +1309,7 @@ picked
 picker
 picture
 pictures
+pieces
 pile
 pin
 pinned
@@ -1245,6 +1320,7 @@ place
 place's
 placeholder
 places
+plain
 plan
 planned
 planning
@@ -1256,11 +1332,15 @@ plugin
 point
 points
 policy
+polling
+polls
+pooled
 port
 porting
 ports
 position
 positions
+positive
 possible
 postponed
 pre
@@ -1274,7 +1354,9 @@ prescribes
 presence
 present
 presses
+previous
 print
+prints
 priority
 private
 privileged
@@ -1302,6 +1384,7 @@ propose
 prose
 protect
 protection
+protective
 protects
 prototype
 prove
@@ -1338,6 +1421,7 @@ range
 rank
 ranked
 rare
+rate
 ratio
 raw
 re
@@ -1352,6 +1436,7 @@ reader
 readers
 readiness
 reading
+readings
 reads
 ready
 real
@@ -1359,10 +1444,13 @@ realistic
 really
 rearrange
 reason
+reason's
 reasons
+reassurance
 rebuild
 rebuilds
 receive
+received
 receiver
 receives
 receiving
@@ -1372,6 +1460,7 @@ recommend
 recommendation
 reconcile
 reconnected
+reconstructed
 record
 recorded
 recording
@@ -1379,13 +1468,16 @@ records
 recovery
 recurring
 red
+redirect
 reduces
 redundant
 refactor
 refer
 reference
 references
+refreshing
 refusal
+refusals
 refuse
 refused
 refuses
@@ -1393,6 +1485,7 @@ refusing
 refute
 refutes
 register
+registered
 registers
 registration
 regression
@@ -1449,6 +1542,7 @@ reporting
 reports
 repository
 represent
+reproduce
 reproduced
 reproduces
 reproduction
@@ -1489,10 +1583,13 @@ resulting
 results
 resume
 resumes
+retention
 retires
 retries
 retry
+retrying
 return
+returning
 returns
 retyped
 reusable
@@ -1512,6 +1609,7 @@ reviews
 revised
 revision
 revoked
+reword
 rewrite
 rewrites
 rewritten
@@ -1519,7 +1617,10 @@ right
 risk
 role
 role's
+roll
+rollback
 root
+rotate
 rotation
 round
 rounds
@@ -1543,6 +1644,7 @@ runs
 runtime
 safe
 safely
+safety
 said
 same
 sample
@@ -1583,6 +1685,7 @@ second
 secondary
 secret
 secrets
+sections
 security
 see
 seeded
@@ -1610,6 +1713,7 @@ sequence
 serious
 serve
 server
+server's
 servers
 serves
 service
@@ -1623,17 +1727,21 @@ settings
 settle
 settled
 several
+severe
 severity
 shape
 share
 shared
 shares
+sheet
 shell
 shift
 shifted
 ship
 shipped
 ships
+short
+shortcut
 shortened
 should
 show
@@ -1641,6 +1749,7 @@ showed
 showing
 shown
 shows
+shutdown
 sibling
 side
 sides
@@ -1648,6 +1757,7 @@ sign
 signal
 signals
 signed
+signing
 silence
 silent
 silently
@@ -1657,6 +1767,7 @@ simpler
 simplification
 simplified
 simply
+simulate
 simulated
 since
 single
@@ -1670,6 +1781,7 @@ skimmed
 skip
 skipped
 skips
+sleeps
 slot
 slow
 slowed
@@ -1695,6 +1807,7 @@ split
 spots
 spreads
 spreadsheet
+staff
 stage
 staged
 stale
@@ -1706,6 +1819,7 @@ starting
 starts
 state
 stated
+statement
 states
 status
 stay
@@ -1740,6 +1854,7 @@ style
 styles
 stylesheet
 subject
+submission
 submitted
 submitting
 subset
@@ -1747,6 +1862,7 @@ substitute
 subtract
 succeed
 succeeded
+succeeds
 success
 such
 suggests
@@ -1754,11 +1870,14 @@ suite
 suites
 summarises
 summary
+support
 supported
 supports
 suppressed
+suppresses
 surely
 surface
+surrounds
 survive
 survives
 suspect
@@ -1775,6 +1894,7 @@ symbol
 symptom
 system
 systems
+tab
 table
 tabulates
 tag
@@ -1827,11 +1947,13 @@ through
 throw
 throws
 tickets
+tie
 tighten
 tightening
 time
 timed
 timeout
+timeouts
 timer
 timers
 times
@@ -1847,6 +1969,7 @@ tokens
 told
 tolerance
 too
+took
 tool
 top
 total
@@ -1858,6 +1981,7 @@ trace
 traced
 transforms
 transition
+traps
 travels
 treat
 tree
@@ -1871,6 +1995,7 @@ trim
 trip
 trivial
 true
+truncated
 truncates
 trust
 trusts
@@ -1888,9 +2013,11 @@ unable
 unannounced
 unattended
 unauthorised
+unavailable
 unchanged
 unchecked
 unclear
+unconfirmed
 uncovered
 uncovers
 undecided
@@ -1899,7 +2026,9 @@ understand
 undo
 undoes
 undone
+unexpected
 unexplained
+unfinished
 unfixed
 ungated
 unhandled
@@ -1914,21 +2043,26 @@ unnoticed
 unprotected
 unproven
 unreachable
+unread
 unreadable
 unregistered
 unrelated
+unresolved
 unreviewed
 unrun
 unseen
 unset
 untestable
 until
+unused
 unverifiable
 unverified
 up
 update
 updated
 updates
+upload
+upstream
 usage
 use
 used
@@ -2008,6 +2142,7 @@ whose
 why
 wide
 widen
+widened
 widens
 wider
 widest
@@ -2019,8 +2154,10 @@ wire
 wired
 wiring
 with
+withholds
 without
 word
+worded
 wording
 words
 work
@@ -2036,6 +2173,7 @@ worktree
 worse
 would
 wrap
+wrapper
 wrapper's
 wrappers
 write
