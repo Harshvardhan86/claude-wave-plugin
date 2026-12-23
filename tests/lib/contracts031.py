@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/lib/contracts031.py -- the 0.3.1 wording contracts as one table.
+"""tests/lib/contracts031.py -- the wording contracts of 0.3.1 and of the lessons mechanism as one table.
 
 Used by tests/cases/docs-031-contracts.sh (the table case) and
 tests/cases/docs-031-refused-commands.sh (the refused-command check).
@@ -7,7 +7,9 @@ tests/cases/docs-031-refused-commands.sh (the refused-command check).
 Each ROW names one target file, the one section of it the text must sit in,
 and the needles that section must carry: the contract's title and its
 operative sentences. A row may also name sentences that must be GONE (a
-replaced sentence is removed, not left beside the new one).
+replaced sentence is removed, not left beside the new one). The rows of the
+lessons mechanism also fail when a sentence stands twice in its section, and
+SWEEPS names texts that may stand in one place of all the guidance, or in none.
 
 Reading rules, identical for every row:
   * only the named section is read (a Markdown heading up to the next heading
@@ -22,7 +24,9 @@ Modes (python3 -I tests/lib/contracts031.py <mode> <repo-root>):
   selfproof   prove the reader is not vacuous on an in-memory tree built from
               this very table: it passes whole, fails (naming the row and the
               needle) with any single needle removed, fails with a row's text
-              moved to another section, and fails with a "gone" sentence put back
+              moved to another section, and fails with a "gone" sentence put back;
+              the same for a sentence written twice, for words that must share a
+              sentence, and for every sweep
   plant       print the commands extracted from a planted text (one refusal, one prose line)
   plantreal   print the spans found when the planted text is appended to the real orchestrator skill
   spans       print every backtick span and fenced-block line found in the
@@ -69,7 +73,7 @@ ROWS = []
 
 # Headings the release creates: a row naming one fails with "heading to be created"
 # until the heading exists, which is its expected reason (not a typo in the row).
-NEW_HEADINGS = ("What the brutal review rejects", "Long-running work")
+NEW_HEADINGS = ("What the brutal review rejects", "Long-running work", "Lessons", "3.5 Lessons")
 
 
 def row(rid, loc, needles, gone=(), new=False):
@@ -325,6 +329,507 @@ row("release-notes.release-notes", whole("docs/releases/v0.3.1.md"),
 
 
 # ---------------------------------------------------------------------------
+# the lessons mechanism
+# ---------------------------------------------------------------------------
+# These rows are stricter than the ones above in one way: a sentence must stand
+# exactly once in its section (ONCE). A sentence that stands twice could lose one
+# copy without any row noticing. Short words that a section may well repeat are
+# added with once=False.
+
+R01 = "framework/references/01-architecture.md"
+R06 = "framework/references/06-team-quick-reference.md"
+R11 = "framework/references/11-hooks-and-automation.md"
+R12 = "framework/references/12-mcp-and-plugins.md"
+FSK = "framework/SKILL.md"
+BEN = "skills/benefit-contract/SKILL.md"
+START = "commands/wave-start.md"
+CHECKPOINT_CMD = "commands/wave-checkpoint.md"
+CONTRIB = "CONTRIBUTING.md"
+SCORECARD = "scripts/wave-scorecard.sh"
+LESSONS_README = "framework/lessons/README.md"
+LESSONS_TEMPLATE = "framework/lessons/project-lessons-template.md"
+LESSONS_DESIGN = "docs/design/2026-12-23-lessons-catalogue.md"
+
+R03L = md(R03, "3.5 Lessons")
+OSL = md(OS, "Lessons")
+SOLO = md(START, "Step 3")
+
+ONCE = set()
+
+
+class Together(str):
+    """A needle for a sentence whose wording is free: one sentence holds all the words."""
+
+    def __new__(cls, *words):
+        self = super().__new__(cls, " ".join(words) + ".")
+        self.words = words
+        return self
+
+
+def lesson(rid, loc, needles, gone=(), once=True):
+    row("lessons." + rid, loc, needles, gone=gone)
+    if once:
+        ONCE.add("lessons." + rid)
+
+
+BLOCK_LINE = "LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>"
+MISSES_LINE = "MISSES: total=<n> new=<n> known=<n> covered=<n> single=<n>"
+
+# ---- the five brief lines ------------------------------------------------
+# one constant for both copies of the first and of the second line
+FIRST_READER = (
+    "Lessons, first reader: search <topic file> [<topic file>] [<topic file>] <project lessons file> for "
+    "lines that start with \"### \", each file separately or without file names. Read only the entries whose "
+    "trigger matches this work, must first, at most 8 from the catalogue. <Sentences of the phase entry.> "
+    "Return `" + BLOCK_LINE + "`[, then one line `<id>: <at most ten words>` for each applied entry and each "
+    "matching must entry you set aside]. Write `none` for an empty list. `unread` counts matching entries "
+    "beyond the 8. A criterion, a gate, an invariant or a decision of the user wins over a lesson: report the "
+    "conflict. Keep your whole message within 2,000 characters[; longer reasons go into <saved block file>].")
+LATER_ROLE = (
+    "Lessons, later role: read entries <applied ids>[, and <set-aside ids>, which were set aside,] in <topics "
+    "folder> and <project lessons file>; give that folder as the path of your search. Look up an id that is "
+    "not found in retired.tsv beside that folder. If its last column says `lesson:<id>`, read that entry "
+    "instead, and follow further retired ids the same way; any other target needs no check from you: name the "
+    "id and the target in your report. Check the work against each applied entry. A set-aside entry is not a "
+    "defect; name it only if you find that it applies.")
+CLOSING_AGENT = (
+    "Lessons, closing agent: copy every block whose first line says `wave=<id>` from <saved block file, or "
+    "your own block> into <phase file>[, above its verdict line][, and write `Subjects: <names>` as the last "
+    "line of that file]. Report any block with another wave id and do not copy it.[ You review this phase, so "
+    "open the saved block only after your review.]")
+RECORDER = (
+    "Lessons, recorder: after your review, give every miss one answer. A miss is a confirmed defect that this "
+    "wave's own failing-first tests did not catch. The answers are a new entry or an extended entry in "
+    "<project lessons file>, `covered by <L-id>`, or `single` with a reason. First search that file, <topic "
+    "file of the phase that found the defect> and <subject topic files>. The header of <template path> holds "
+    "the format and the rules. Describe the kind of defect, not the one case. Write `" + MISSES_LINE + "` into "
+    "<phase file>: known counts extended entries, and the last four add up to the first.")
+CLEANUP_LINE = (
+    "Lessons, cleanup: write these answers into <project lessons file>: <each miss with its answer>. The "
+    "header of <template path> holds the format and the rules. Write <path of .wave/cl.md> anew; its first "
+    "line is `CLEANUP wave=<id>`. End that file with one line for these answers, `" + MISSES_LINE + "`: known "
+    "counts extended entries, and the last four add up to the first.")
+lesson("line-first-reader.R03", R03L, [FIRST_READER])
+lesson("line-first-reader.orchestrator", OSL, [FIRST_READER])
+lesson("line-later-role.R03", R03L, [LATER_ROLE])
+lesson("line-later-role.orchestrator", OSL, [LATER_ROLE])
+lesson("line-closing-agent.R03", R03L, [CLOSING_AGENT],
+       gone=["copy the block from <saved block file", "copy nothing and report that"])
+lesson("line-recorder.R03", R03L, [RECORDER])
+lesson("line-cleanup.R03", R03L, [CLEANUP_LINE],
+       gone=["check.py", "The first line of <path of .wave/cl.md> is"])
+
+# ---- reference 03, section "3.5 Lessons" ---------------------------------
+WHERE = ("`framework/lessons/topics/` holds the lessons, one file per topic; `wave-init.sh` copies them to "
+         "`.wave/lesson-catalogue/` when a wave starts, and agents read the copy.")
+FILE_RULE = ("`docs/wave-lessons.md` of the folder the wave runs in if its first line is `# Project lessons`, "
+             "otherwise `.wave/lessons.md` of the wave's own folder")
+FROM_TEMPLATE = ["create it from the template named in `.wave/lessons-brief.md`",
+                 "create it with the first line `# Project lessons` and the second line `Next id: P-0001`"]
+MISS = "A miss is a confirmed defect that the wave's own failing-first tests did not catch."
+lesson("where.R03", R03L,
+       [WHERE,
+        "The `Lessons:` line of a phase entry names the topic of that phase and, where it matters, what a "
+        "matching check becomes.",
+        "No agent reads the whole folder."],
+       gone=["holds lessons from"])
+lesson("brief-delivers.R03", R03L,
+       ["No dispatched agent reads this file, so what the brief leaves out does not happen.",
+        "Every duty of an agent therefore has a fixed line.",
+        "Put the lines into the prompt, not into the description, with absolute paths and the wave id filled in.",
+        "Square brackets mark a part that is left out where it does not apply."])
+lesson("who-gets-which.R03", R03L,
+       ["Every dispatch gets the first or the second line, except `[CR]` and an `[AD]` dispatch that only "
+        "redraws the dashboard or takes counts.",
+        "The first dispatch of a phase gets the first line, whatever its role.",
+        "Agents that start a phase in parallel each get the phase topic and a different subject topic, without "
+        "the bracket for longer reasons.",
+        "Every other role gets the second line, with the applied and the set-aside ids from the block.",
+        "The agent that closes the phase gets the third line as well, if the row has a file: the reviewer if "
+        "the row has one, otherwise the lead, otherwise the executor.",
+        "In a row with one role that is the first reader, and it copies its own block; a phase file then holds "
+        "one block for each agent that worked in parallel.",
+        "The reviewer of each `[BF-*]` row also gets the fourth line, and the executor of `[CL]` the fifth.",
+        "A dispatch that reproduces a reported defect gets the first line with the project lessons file only."],
+       gone=["gets the third line as well: the reviewer"])
+# the first line of the block also stands inside the first brief line, so it is pinned with the line below it
+lesson("block.R03", R03L,
+       [BLOCK_LINE + " <id>: <what was done, or why it does not apply, in at most ten words>",
+        "Every applied entry and every matching `must` entry that was set aside gets its own line.",
+        "`unread` counts matching entries beyond the limit of 8.",
+        "The version bump, the commit, `[CL]`, `[CCP]` and a dispatch that reproduces a defect return the "
+        "first line only."])
+lesson("short-return.R03", R03L,
+       ["Report and block together keep within the 2,000 characters that `W-LONG-RETURN` allows.",
+        "An agent that can write to the saved block file puts longer reasons there.",
+        "If that rule stopped an agent and its shortened return has no block, search "
+        "`.wave/reports/<PHASE>-<ROLE>-<agent_id>.md` for `LESSONS:`."])
+lesson("block-to-file.R03", R03L,
+       ["Save the returned block as `.wave/reports/<PHASE>-lessons.md`, above any longer reasons that are "
+        "already there.",
+        "Blocks of agents that started in parallel stand one after the other in that file, each with its own "
+        "first line.",
+        "The block of a later agent that got the first line for a third subject is added the same way.",
+        "When a phase runs again and its file is written anew, the closing agent of that round copies the "
+        "saved block again.",
+        "Later roles get the ids of all blocks.",
+        "The first line of the file carries the wave id, and a block with another wave id is never copied or "
+        "counted.",
+        "Pass the ids on without the reasons.",
+        "The closing agent copies the block into the phase's file.",
+        "If it is also the reviewer, it opens the saved block only after its review, because it judges the "
+        "work and not the reasons for it.",
+        "`[CL]` writes its line into `.wave/cl.md`.",
+        "The version bump, the commit and a dispatch that reproduces a defect have no file, so they leave the "
+        "line in their return, and nothing is saved for them.",
+        "No hook checks the LESSONS block.",
+        "Where the row has a reviewer, the reviewer confirms each applied entry in the work.",
+        "A set-aside entry is not a defect."],
+       gone=["Blocks of agents that started in parallel become one block."])
+lesson("advice.R03", R03L,
+       ["A criterion, a gate, an invariant or a decision of the user wins over it. Report the conflict."])
+lesson("subjects.R03", R03L,
+       ["The brief of the first `[AC]` agent names `.wave/lesson-catalogue/topics.tsv` by its absolute path.",
+        "That agent answers its questions and returns `Subjects: <topic>, ...` with its block, at most three.",
+        "The closing agent makes it the last line of `.wave/ac.md`.",
+        "A name that is not in the map is ignored and reported.",
+        "The first readers of `[AC]`, `[DR]` and `[TDE-RED]` search two of the subjects.",
+        "If there are three, one later agent of the phase gets the first line as well, with the third subject "
+        "as its only topic.",
+        "Every other first reader searches one."],
+       gone=["names `framework/lessons/topics.tsv`"])
+lesson("push-deploy-check.R03", R03L,
+       ["`ci-parity`, `deploy` and `live-walk` never stand on the `Subjects:` line.",
+        "When this wave is about to push, to deploy or to check a running release, put the matching topic into "
+        "the first line for the agent that does it, or search it yourself if no agent does."])
+lesson("project-file.R03", R03L,
+       [FILE_RULE,
+        "The template is `.wave/lesson-catalogue/project-lessons-template.md`, and its header holds the format "
+        "and the upkeep rules.",
+        "An entry that matches always counts, beyond the limit of 8.",
+        "`[AC]`, `[ACB]` and `[DR]` cover each case on its `Siblings:` line or write why it does not apply; the "
+        "sentences of their phase entries say so.",
+        "The deferral check leaves out `.wave/lesson-catalogue/`, `.wave/lessons.md`, `.wave/lessons-brief.md`, "
+        "`.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`."],
+       gone=["in the main work tree otherwise", "`(create it from <template path>)`",
+             "The template is `framework/lessons/project-lessons-template.md`",
+             "The deferral check leaves out this file"])
+lesson("project-file-created.R03", R03L, FROM_TEMPLATE)
+lesson("shared-file.R03", R03L,
+       ["`[COMMIT]` includes `docs/wave-lessons.md` when the project uses it; the sentence of its phase entry "
+        "says so.",
+        "An entry added after the last passing test run is a change for \"Commit only what passed\".",
+        "Entries added at `[CL]` are committed first in the next wave."])
+lesson("record-a-miss.R03", R03L,
+       [MISS,
+        "The reviewer of each `[BF-*]` row gives every miss one answer: a new entry in the project lessons file, "
+        "an extended entry, `covered by <L-id>` when a catalogue lesson already says it, or `single` with a "
+        "reason.",
+        "The fourth line tells it so, and names the topics to search first: the topic of the phase that found "
+        "the defect, and the wave's subject topics.",
+        "`covered` and `new` are relative to those topics.",
+        "An entry describes the kind of defect, not the one case.",
+        "`.wave/bf-<X>.md` then carries `" + MISSES_LINE + "`.",
+        "`new` counts new entries and `known` counts extended ones. The last four add up to the first."])
+lesson("account-for-the-rest.R03", R03L,
+       ["Before you dispatch `[CL]`, list every miss that no bug-fix file counts, such as a defect the user "
+        "reported, and give each its answer.",
+        "The list goes into the fifth line.",
+        "The executor writes the entries and adds one `MISSES:` line for them at the end of `.wave/cl.md`, "
+        "whose first line is `CLEANUP wave=<id>`."])
+
+# ---- phase entries, and the same sentences in the skills -----------------
+SIBLINGS = ("Cover each case on the `Siblings:` line of a matching project entry, or write why it does not "
+            "apply.")
+LEAVE_OUT = "Leave out `ci-parity`, `deploy` and `live-walk`."
+BECOMES_AC = ["Turn each matching check into a criterion or a negative case.", SIBLINGS]
+BECOMES_DR = ["Change the design to meet a matching check, or put it under set-aside with the reason.",
+              "Write an OPEN item only when the choice belongs to the user.", SIBLINGS]
+BECOMES_RED = ["Each matching check that a test can express becomes a failing test."]
+BECOMES_GREEN = ["Apply the matching checks before you write code."]
+BECOMES_TEET = ["Add the matching checks to the walk."]
+BECOMES_BEN = ["Use the matching checks in the census."]
+lesson("becomes.R03-AC", tree("[AC]"), BECOMES_AC)
+lesson("becomes.R03-ACB", tree("[ACB]"), [SIBLINGS])
+lesson("becomes.R03-DR", tree("[DR]"), BECOMES_DR)
+lesson("becomes.R03-RED", tree("[TDE-RED]"), BECOMES_RED)
+lesson("becomes.R03-GREEN", tree("[TDE-GREEN]"), BECOMES_GREEN)
+lesson("becomes.R03-TEET", tree("[TEET]"), BECOMES_TEET)
+lesson("becomes.R03-BEN", tree("[BEN]"), BECOMES_BEN)
+lesson("shared-file.R03-COMMIT", tree("Git Commit"),
+       ["Include `docs/wave-lessons.md` when the project uses it.",
+        "An entry added after the last passing test run is a change for 'Commit only what passed'."])
+lesson("checkpoint-names-file.R03-CCP", tree("[CCP]"),
+       ["Name the project lessons file, and say so if it is shared and has uncommitted entries."])
+lesson("first-subjects.R03-AC", tree("[AC]"),
+       ["Answer the questions in `.wave/lesson-catalogue/topics.tsv` and return `Subjects: <topic>, ...` with "
+        "your block, at most three.",
+        LEAVE_OUT,
+        "If more than three answers are yes, take the three whose headings match the goal most often."])
+lesson("first-subjects.ac-writer", md(ACW, "Procedure"),
+       ["Answer the questions in `.wave/lesson-catalogue/topics.tsv` and end the file with "
+        "`Subjects: <topic>, ...`, at most three.",
+        LEAVE_OUT])
+
+# the two sentences below both tables of tools
+TOOLS = ["Every dispatch whose brief has a `Lessons` line also gets Read and Grep.",
+         "If that line names a file to write, it also gets Write."]
+lesson("tools.R03", md(R03, "3.4 Per-Phase Tool Scoping"), TOOLS, gone=["| Bash only |"])
+lesson("tools.R12", md(R12, "12.3 Per-phase MCP scoping"), TOOLS)
+
+# ---- the orchestrator skill, section "Lessons" ---------------------------
+lesson("start-prepares.orchestrator", OSL,
+       ["`scripts/wave-init.sh` prepares the lessons when the wave starts: it copies the catalogue to "
+        "`.wave/lesson-catalogue/`, archives the saved blocks of the last wave and writes "
+        "`.wave/lessons-brief.md` with four lines, `wave: <id>`, `topics: <absolute path>`, "
+        "`project lessons: <absolute path>` and `template: <absolute path>`.",
+        "Read that file whenever you start or resume."],
+       gone=["write `.wave/lessons-brief.md` with four lines", "`subjects: <at most three topics>`",
+             "with three lines", "if it is missing, write it"])
+lesson("not-prepared.orchestrator", OSL,
+       ["If it is missing, names another wave or says `topics: none`, tell the user once that lessons start "
+        "with the next wave, and go on without them; in a brief, name only the project lessons file then.",
+        "Never start a running wave again for this: that would discard the record of its finished phases."],
+       gone=["run `wave-init.sh` for it", "tell the user to start the wave again",
+             "A file with another wave id is an old one"])
+lesson("reads-the-copy.orchestrator", OSL,
+       ["Never read the installed catalogue during a wave: agents may not be allowed to."],
+       gone=["Ask for permission to read the catalogue folder", "copy what the briefs name",
+             "leave the checker sentence out", "send it the new path", "seen from this skill's folder"])
+lesson("subjects.orchestrator", OSL,
+       ["Choose at most three subjects by the questions in `.wave/lesson-catalogue/topics.tsv`;",
+        "leave out `ci-parity`, `deploy` and `live-walk`;",
+        "if more than three answers are yes, take the three whose headings match the goal most often.",
+        "Replace them with the `Subjects:` line of `.wave/ac.md` once the `LESSONS` block in that file says "
+        "`wave=<id>` of this wave."],
+       gone=["by the questions in `framework/lessons/topics.tsv`", "line of `.wave/ac.md` once it exists"])
+lesson("uncommitted-file.orchestrator", OSL,
+       ["If `docs/wave-lessons.md` has uncommitted entries, have them committed before the wave goes on; never "
+        "stash them."],
+       gone=["in the main work tree"])
+lesson("in-every-brief.orchestrator", OSL,
+       ["Put the matching line into the prompt, with the paths from that file and the wave id:",
+        "Square brackets mark a part that is left out where it does not apply.",
+        "The first dispatch of a phase gets the first line, whatever its role.",
+        "A dispatch that reproduces a reported defect gets it with the project lessons file only.",
+        "What a match becomes stands in the phase entry; in a demo wave the skill says it, so leave it out.",
+        "An agent in another worktree cannot resolve a relative path. Name entries by id; never paste them."])
+lesson("saved-block.orchestrator", OSL,
+       ["In a full wave, save each returned block of a row that has a file as "
+        "`.wave/reports/<PHASE>-lessons.md`;",
+        "the lines for the closing agent, for the recorder of misses and for `[CL]` are in the section "
+        "\"Lessons\" of reference 03.",
+        "In a demo wave the agent writes the block into its own artifact, so nothing is saved.",
+        "An agent that writes its artifact again writes the block again.",
+        "If a phase returns without its LESSONS block, note it for the close; ask only while the agent can "
+        "still be resumed."],
+       gone=["save each returned block as"])
+lesson("for-yourself.orchestrator", OSL,
+       ["Search the topic `dispatch` before the first brief of a wave.",
+        "Search another `orchestrator` topic when its question in `topics.tsv` describes what you are about to "
+        "do, once per wave each.",
+        "When this wave is about to push, to deploy or to check a running release, search `ci-parity`, `deploy` "
+        "or `live-walk` first, or put that topic into the first line for the agent that does it."])
+lesson("at-the-close.orchestrator", OSL,
+       ["Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>`, "
+        "or `single` with a reason.",
+        "In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`.",
+        "After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts",
+        "its Lessons section shows the rows without a block, and no hook runs it for you.",
+        "A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts."])
+# each is pinned together with the end of the rule it extends, so it cannot land in another rule
+lesson("part-of-the-need.orchestrator-rule1", md(OS, RULES),
+       ["Each Agent gets only what its phase needs. The `Lessons` line is part of what a phase needs."])
+lesson("own-lessons.orchestrator-rule5", md(OS, RULES),
+       ["No duplicates; enhance existing notes. Lessons about this project go into its project lessons file; "
+        "see Lessons."])
+
+# ---- the deferral check, in each of the three places that state it -------
+DEFERRAL_LEAVES_OUT = [
+    "Leave out `.wave/lesson-catalogue/`, `.wave/lessons.md`, `.wave/lessons-brief.md`, "
+    "`.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`."]
+lesson("deferral-leaves-out.orchestrator", md(OS, "Guidance for every wave"), DEFERRAL_LEAVES_OUT)
+lesson("deferral-leaves-out.R02-checkpoint", md(R02, "2.4 Checkpoint Team"), DEFERRAL_LEAVES_OUT)
+lesson("deferral-leaves-out.R03-CCP", tree("[CCP]"), DEFERRAL_LEAVES_OUT)
+
+# ---- the six phase skills ------------------------------------------------
+FILE_SHORT = ("the project lessons file (third line of `.wave/lessons-brief.md`; `.wave/lessons.md` if that "
+              "file is missing)")
+OLD_PATHS = ["if its first line is `# Project lessons`", "in the main work tree", "../../framework/lessons/",
+             "seen from this skill's folder"]
+
+
+def skill_lessons(name, loc, topic, artifact, becomes):
+    lesson("lookup." + name, loc,
+           ["Follow the `Lessons` line of your brief. If there is none, search "
+            "`.wave/lesson-catalogue/topics/" + topic + ".md` in the folder that holds `.wave/state.json`",
+            "and read only the entries whose trigger matches.",
+            "If the topic file does not exist, this wave has no catalogue lessons.",
+            "Unless you only return text, write the block `" + BLOCK_LINE + "`,",
+            "with the wave id of `.wave/state.json`, and one line of at most ten words per id in `"
+            + artifact + "`."],
+           gone=OLD_PATHS)
+    lesson("project-file." + name, loc, [FILE_SHORT])
+    lesson("becomes." + name, loc, becomes)
+
+
+skill_lessons("ac-writer", md(ACW, "Procedure"), "criteria", ".wave/ac.md", BECOMES_AC)
+skill_lessons("design-reviewer", md(DR, "Inputs"), "design", ".wave/dr.md", BECOMES_DR)
+skill_lessons("red-tests", md(RED, "Inputs"), "red-tests", ".wave/red.md", BECOMES_RED)
+skill_lessons("green-impl", md(GRN, "Inputs"), "implementation", ".wave/green.md", BECOMES_GREEN)
+skill_lessons("teet-verify", md(TEET, "Inputs"), "e2e-run", ".wave/teet.md", BECOMES_TEET)
+skill_lessons("benefit-contract", md(BEN, "Output"), "benefit", ".wave/ben.md", BECOMES_BEN)
+# the section of this paragraph is the writer's choice, so the whole skill is read
+lesson("record-a-miss.teet-verify", whole(TEET),
+       ["In a demo wave, record each miss in the project lessons file.",
+        MISS,
+        "Then write `" + MISSES_LINE + "` in `.wave/teet.md`.",
+        "`known` counts extended entries, and the last four add up to the first."] + FROM_TEMPLATE,
+       gone=["create it from the template named in your brief, or from"])
+
+# ---- the commands --------------------------------------------------------
+lesson("next-wave-id.wave-start", md(START, "Step 0"),
+       ["Pick `<next-wave-id>` as one past the highest id in `.wave/state.json` and in the archived states "
+        "(`.wave/archive/*-state.json`), or `1` if there is neither."],
+       gone=["one past the highest wave id already recorded under `.wave/archive/`"])
+lesson("uncommitted-file.wave-start", md(START, "Context"),
+       ["If the only uncommitted file is `docs/wave-lessons.md`, commit it; never stash it."])
+lesson("passes-the-brief-file.wave-start", md(START, "Step 2"),
+       ["The lessons for this wave: `.wave/lessons-brief.md`"],
+       gone=["The lesson catalogue, `${CLAUDE_PLUGIN_ROOT}/framework/lessons/`"])
+lesson("solo.wave-start", SOLO,
+       ["Before the first edit, choose the one or two topics that fit the task from "
+        "`.wave/lesson-catalogue/topics.tsv`.",
+        "Search those files and the project lessons file",
+        "for lines that start with `### `, and read the entries that match.",
+        "Do each matching check before you report the task as done.",
+        "A decision of the user or an invariant wins over a lesson: tell the user about the conflict.",
+        "When you fix a defect that your tests had not caught, add it",
+        "before you finish.",
+        "A solo dispatch gets no `Lessons` line."] + FROM_TEMPLATE,
+       gone=["${CLAUDE_PLUGIN_ROOT}/framework/lessons/"] + OLD_PATHS)
+lesson("project-file.solo", SOLO, [FILE_SHORT])
+# the item is pinned together with the one that follows it, so its place in the list is part of the row
+lesson("item.wave-checkpoint", md(CHECKPOINT_CMD, "Instructions"),
+       ["5. Lessons",
+        "the four lines of `.wave/lessons-brief.md`, the subjects chosen so far, every miss that has no answer "
+        "yet, and the project lessons file if it is shared and has uncommitted entries. 6. Resume instructions"],
+       gone=["5. Resume instructions", "the three lines of `.wave/lessons-brief.md`",
+             "`.wave/lessons-brief.md`, every miss"])
+
+# ---- the other references ------------------------------------------------
+lesson("two-dispatches.R01", md(R01, "B. Sequential-Dispatch Team"),
+       ["The orchestrator fires 2 dispatches in order:"],
+       gone=["2\u20133 dispatches", "2-3 dispatches", "Learning Recorder", "(Bug Fix Team only)"])
+lesson("fix-team.R02-table", whole(R02),
+       ["SDT-seq (Lead \u2192 user decision \u2192 Executor \u2192 Reviewer) | Opus / Sonnet / Opus |"],
+       gone=["Reviewer \u2192 Learner", "Opus / Sonnet / Opus / Sonnet"])
+lesson("misses-counted.R02-dashboard", md(R02, "2.3 Dashboard Team"),
+       ["Misses: 3 recorded this wave"], gone=["Learnings: 3 saved this session"])
+lesson("misses-counted.R02-checkpoint", md(R02, "2.4 Checkpoint Team"),
+       ["\"misses_recorded\": []"], gone=["learnings_saved"])
+lesson("fix-team.R02-bug-operations", md(R02, "2.5 Bug Operations Center"),
+       ["SDT-seq: Lead \u2192 user decision \u2192 Executor \u2192 Reviewer. Models: Opus / (user) / Sonnet / Opus.",
+        "Reviewer (Opus) also records the miss in the project lessons file (section \"Lessons\" of the pipeline "
+        "reference). No duplicates: an existing entry is extended first. A learning that helps other projects is "
+        "saved globally as well.",
+        "Fix team reviewer (Opus) verifies and records the miss."],
+       gone=["Learning Recorder", "Learning recorder saves the pattern", "Opus / (user) / Sonnet / Opus / Sonnet"])
+lesson("cleanup-keeps.R02-cleanup", md(R02, "2.6 Cleanup Team"),
+       ["Cleanup never removes the project lessons file or `.wave/lesson-catalogue/`."],
+       gone=["Cleanup never removes the project lessons file."])
+lesson("fix-team.R06", md(R06, "Standing Teams"),
+       ["Bug Fix Team | SA | 3 (Lead + Executor + Reviewer) | SDT-seq | Lead: Opus \u00b7 Executor: Sonnet "
+        "\u00b7 Reviewer: Opus |"],
+       gone=["Reviewer + Learner", "Learner: Sonnet"])
+lesson("where-a-miss-goes.R07-rule5", whole(R07),
+       ["Every bug fix \u2192 learning saved globally. No duplicates. Enhance existing. - Where: every miss is "
+        "recorded in the project lessons file (section \"Lessons\" of the pipeline reference). A learning that "
+        "helps other projects is saved globally as well. Where this line and the sentence above differ, this "
+        "line holds."])
+lesson("worktree-entries.R08", md(R08, "8.4 Cleanup Protocol"),
+       ["Before you delete a wave worktree, move new entries of its project lessons file to the main work tree, "
+        "giving each the next free id there; a new wave in a worktree starts with a copy of the main file."],
+       gone=["the default file lies in the main work tree",
+             "move new entries of its project lessons file to the main work tree."])
+lesson("own-misses.R09", md(R09, "9.6 Known gaps"), ["project lessons file"], once=False)
+lesson("approvals-belong-to-a-wave.R11", md(R11, "11.4 Rule ids and remedies"),
+       ["An approval belongs to the wave it was given in: `wave-init.sh` moves the approval files of the earlier "
+        "wave to `.wave/archive/` when a new wave starts."])
+lesson("paste-gate-skips-the-copy.R11", whole(R11),
+       [Together("`W-PASTE`", "`.wave/lesson-catalogue/`")], once=False)
+lesson("review-records.R12", md(R12, "12.2 CodeRabbit plugin"),
+       ["Reviewer verifies and records the miss"], gone=["Learner records"])
+
+# the lists of the invariants stay word for word; the pointer stands below them
+POINTER = "see section \"Lessons\" of the pipeline reference"
+INVARIANT_5 = "5. Save learnings globally after every bug fix (no duplicates, enhance existing). 6. Planning docs"
+lesson("invariant5-pointer.framework-skill", md(FSK, "The 10 Invariant Rules"), [INVARIANT_5, POINTER])
+lesson("invariant5-pointer.readme", md("README.md", "The 10 invariants"), [INVARIANT_5, POINTER])
+
+# ---- the four places that list what the scorecard shows ------------------
+lesson("scorecard-contents.orchestrator", md(OS, "Hook-enforced contract"),
+       [Together("`scripts/wave-scorecard.sh`", "`## Lessons`")], once=False)
+lesson("scorecard-contents.R11", md(R11, "11.5 Ledger, checkpoints and commit guard"),
+       [Together("`scripts/wave-scorecard.sh`", "Lessons")], once=False)
+lesson("scorecard-contents.readme", md("README.md", "Hook enforcement"),
+       [Together("`scripts/wave-scorecard.sh`", "Lessons")], once=False)
+lesson("scorecard-contents.script-header", whole(SCORECARD),
+       [Together("renders .wave/ledger.jsonl as a scorecard", "Lessons")], once=False)
+
+# ---- README, CONTRIBUTING and the texts of the catalogue folder ----------
+lesson("catalogue.readme", whole("README.md"),
+       ["`framework/lessons/`", "`.wave/lesson-catalogue/`", "0.6 MB", "written again at every start",
+        "project lessons file",
+        # "ptional": the word may open the sentence with a capital
+        Together("Python", "ptional")], once=False)
+lesson("catalogue.readme-structure", md("README.md", "Repository structure"),
+       ["\u2500\u2500 lessons/", "\u2500\u2500 generated/"])
+lesson("catalogue.contributing", whole(CONTRIB),
+       ["framework/lessons/README.md", "check.py words --write"], once=False)
+lesson("upkeep.lessons-readme", whole(LESSONS_README),
+       ["A topic file is never renamed or removed; entries leave it by moving or retiring.",
+        "An entry holds no detail of a particular project: no name of an organisation, product, person, machine "
+        "or place, no date and no event.",
+        "Several entries from one project, read side by side, can still describe that project; read your new "
+        "entries together before you propose them."])
+lesson("upkeep.project-template", whole(LESSONS_TEMPLATE),
+       ["Search before adding.",
+        "A repeat extends `Seen` and raises the entry to `must`.",
+        "An entry seen twice needs a guard that runs.",
+        "At most 50 entries.",
+        "`Siblings` and `Guard` are at most 200 characters each.",
+        "`Seen` keeps the first and the last four sightings",
+        "Covered by the catalogue",
+        "for the second time gets its own `P-` entry",
+        "Raise the next id with every new entry."])
+lesson("delivery.design-document", whole(LESSONS_DESIGN),
+       ["`.wave/lesson-catalogue/`", "not prepared for this wave"],
+       gone=["write `.wave/lessons-brief.md` with four lines",
+             "the orchestrator writes it when it reads the new text",
+             "The orchestrator moves the saved blocks",
+             "The orchestrator writes the brief file again",
+             "the orchestrator moves them to the same folder",
+             "The permission is requested with the others at the start",
+             "the orchestrator copies what the briefs name",
+             "a subagent can search the installed catalogue"], once=False)
+
+# ---- what holds for every guidance file at once --------------------------
+# (id, path beginnings that are read, texts, the only sentences that may hold them)
+# Each allowed sentence must stand in its section; the texts stand nowhere else.
+SWEEPS = [
+    ("installed-path", ("skills/", "commands/", R03), ["framework/lessons/"], [(R03L, WHERE)]),
+    ("old-copy-folder", ("",), [".wave/lessons/"], []),
+    ("deferral-places", ("",), ["Deferral check."],
+     [(whole(OS), "Deferral check."), (md(R02, "2.4 Checkpoint Team"), "Deferral check."),
+      (tree("[CCP]"), "Deferral check.")]),
+    ("one-file-rule", ("",), ["if its first line is `# Project lessons`"], [(R03L, FILE_RULE)]),
+    ("create-hint", ("",), ["(create it from"], []),
+    ("fourth-member", ("",), ["Learning Recorder", "Learning recorder", "Learner", "learnings_saved"], []),
+]
+
+
+# ---------------------------------------------------------------------------
 # reading
 # ---------------------------------------------------------------------------
 
@@ -402,11 +907,21 @@ def describe(loc):
     return "%s [pipeline entry: %s]" % (path, where)
 
 
+def holds(folded, needle):
+    if isinstance(needle, Together):
+        return any(all(w in sentence for w in needle.words)
+                   for sentence in re.split(r"(?<=[.!?])\s+", folded))
+    return fold([needle]) in folded
+
+
 def check(files, rows=None):
     """-> list of failure lines (empty when every row holds)."""
     bad = []
+    read = {}
     for rid, loc, needles, gone, new in (rows or ROWS):
-        folded, _ = section(files, loc)
+        if loc not in read:
+            read[loc] = section(files, loc)[0]
+        folded = read[loc]
         if folded is None:
             if loc[1] not in files:
                 bad.append("ROW %s FILE-MISSING %s" % (rid, loc[1]))
@@ -415,11 +930,63 @@ def check(files, rows=None):
                 bad.append("ROW %s SECTION-MISSING (%s) %s" % (rid, tag, describe(loc)))
             continue
         for n in needles:
-            if fold([n]) not in folded:
+            if not holds(folded, n):
                 bad.append("ROW %s MISSING %s :: %s" % (rid, describe(loc), json.dumps(n)))
+            elif rid in ONCE and folded.count(fold([n])) > 1:
+                bad.append("ROW %s TWICE %s :: %s" % (rid, describe(loc), json.dumps(n)))
         for g in gone:
             if fold([g]) in folded:
                 bad.append("ROW %s STILL-PRESENT %s :: %s" % (rid, describe(loc), json.dumps(g)))
+    return bad
+
+
+def guidance(root):
+    """-> ({path: text} of every guidance file, failure lines for a class without a file)."""
+    found, bad = {}, []
+
+    def take(what, paths):
+        here = [p for p in paths if os.path.isfile(os.path.join(root, p))]
+        if not here:
+            bad.append("ROW lessons.sweep.guidance FILE-MISSING %s" % what)
+        for p in here:
+            with open(os.path.join(root, p), encoding="utf-8") as f:
+                found[p] = f.read()
+
+    def names(folder):
+        full = os.path.join(root, folder)
+        return sorted(os.listdir(full)) if os.path.isdir(full) else []
+
+    take("skills/<name>/SKILL.md", ["skills/%s/SKILL.md" % n for n in names("skills")])
+    take("commands/<name>.md", ["commands/" + n for n in names("commands") if n.endswith(".md")])
+    take("framework/references/<name>.md",
+         ["framework/references/" + n for n in names("framework/references") if n.endswith(".md")])
+    for p in (FSK, "README.md", CONTRIB):
+        take(p, [p])
+    return found, bad
+
+
+def sweep(files):
+    """-> failure lines of SWEEPS over the given guidance files."""
+    bad = []
+    for sid, starts, texts, allowed in SWEEPS:
+        may = {}
+        for loc, sentence in allowed:
+            folded, _ = section(files, loc)
+            if folded is None or fold([sentence]) not in folded:
+                bad.append("ROW lessons.sweep.%s MISSING %s :: %s" % (sid, describe(loc), json.dumps(sentence)))
+                continue
+            for t in texts:
+                may[loc[1], t] = may.get((loc[1], t), 0) + sentence.count(t)
+        for path in sorted(files):
+            if not path.startswith(starts):
+                continue
+            # the margin of the pipeline tree is dropped, so a text wrapped there is seen too
+            flat = fold(files[path].split("\n"), tree_mode=True)
+            for t in texts:
+                n, most = flat.count(t), may.get((path, t), 0)
+                if n > most:
+                    bad.append("ROW lessons.sweep.%s STILL-PRESENT %s [found %d, allowed %d] :: %s"
+                               % (sid, path, n, most, json.dumps(t)))
     return bad
 
 
@@ -473,6 +1040,8 @@ def synth(rows, moved=None, dropped=None, readded=None):
         perfile.setdefault(key[0], []).append(key)
     files = {}
     for path, keys in perfile.items():
+        # a needle that is a fence marker opens a fence that nothing closes: such a section stands last
+        keys.sort(key=lambda k: any("```" in n for _, use in layout[k] for n in use))
         out = []
         for key in keys:
             _, kind, where = key
@@ -514,8 +1083,33 @@ def synth(rows, moved=None, dropped=None, readded=None):
     return files
 
 
-def selfproof():
+def selfproof_sweeps():
     errors = []
+    tree_files = {p: t for p, t in synth(ROWS).items() if p.startswith(("skills/", "commands/", "framework/"))}
+    base = sweep(tree_files)
+    if base:
+        return ["the sweeps do not pass on the synthetic tree: %s" % base[:3]]
+    for sid, starts, texts, allowed in SWEEPS:
+        name = "ROW lessons.sweep.%s " % sid
+        # a skill, the solo paragraph, one brief line, and a file that no row names
+        for path in (GRN, START, R03, "commands/planted.md"):
+            for t in texts:
+                planted = dict(tree_files)
+                planted[path] = planted.get(path, "# Planted\n") + "\nLook here first: " + t + "\n"
+                if not [b for b in sweep(planted) if b.startswith(name + "STILL-PRESENT " + path)]:
+                    errors.append("sweep %s does not notice %s in %s" % (sid, json.dumps(t), path))
+        for loc, sentence in allowed:
+            emptied = dict(tree_files)
+            emptied[loc[1]] = "# Emptied\n"
+            if not [b for b in sweep(emptied) if b.startswith(name + "MISSING " + describe(loc))]:
+                errors.append("sweep %s does not notice that %s lost its sentence" % (sid, describe(loc)))
+    if len(guidance(os.path.join(os.sep, "dev", "null"))[1]) != 6:
+        errors.append("a folder without guidance files is not reported for each of the six kinds")
+    return errors
+
+
+def selfproof():
+    errors = selfproof_sweeps()
     ids = [r[0] for r in ROWS]
     if len(set(ids)) != len(ids):
         errors.append("duplicate row ids in the table")
@@ -523,21 +1117,34 @@ def selfproof():
     if base:
         errors.append("the synthetic tree built from the table does not pass: %s" % base[:3])
         return errors
+    # a change to one file cannot reach a row of another file, so each proof builds one file
+    of_file = {}
+    for r in ROWS:
+        of_file.setdefault(r[1][1], []).append(r)
     for rid, loc, needles, gone, new in ROWS:
+        near = of_file[loc[1]]
         for n in needles:
-            bad = check(synth(ROWS, dropped=(rid, n)))
+            bad = check(synth(near, dropped=(rid, n)), near)
             hit = [b for b in bad if b.startswith("ROW %s " % rid) and json.dumps(n) in b]
             other = [b for b in bad if not b.startswith("ROW %s " % rid)]
             if not hit:
                 errors.append("removing %s from row %s was not detected" % (json.dumps(n), rid))
             if other:
                 errors.append("removing %s from row %s also failed other rows: %s" % (json.dumps(n), rid, other[:2]))
+            if rid in ONCE:
+                bad = check(synth(near, readded=(rid, n)), near)
+                if not [b for b in bad if b.startswith("ROW %s TWICE" % rid) and json.dumps(n) in b]:
+                    errors.append("row %s does not notice %s written twice" % (rid, json.dumps(n)))
+            if isinstance(n, Together):
+                bad = check(synth(near, dropped=(rid, n), readded=(rid, ". ".join(n.words) + ".")), near)
+                if not [b for b in bad if b.startswith("ROW %s MISSING" % rid) and json.dumps(n) in b]:
+                    errors.append("row %s passes with the words of %s in two sentences" % (rid, json.dumps(n)))
         if loc[0] != "whole":
-            bad = check(synth(ROWS, moved=rid))
+            bad = check(synth(near, moved=rid), near)
             if not [b for b in bad if b.startswith("ROW %s " % rid)]:
                 errors.append("row %s still passes with its text moved to another section" % rid)
         for g in gone:
-            bad = check(synth(ROWS, readded=(rid, g)))
+            bad = check(synth(near, readded=(rid, g)), near)
             if not [b for b in bad if b.startswith("ROW %s STILL-PRESENT" % rid)]:
                 errors.append("row %s does not notice the old sentence %s put back" % (rid, json.dumps(g)))
     return errors
@@ -602,20 +1209,22 @@ def sec_spans(files, loc):
 def spans(files, base=None):
     """Commands in the contracts: the table's own sentences, plus every backtick span and
     fenced-block line of a named section that the base release did not already carry
-    (text that was already there is not a contract of this release)."""
+    (text that was already there is not a contract of this release). A command that stands in
+    several places is returned once, with the first of them. The design document describes the
+    build and tells nobody to run anything, so only the table's own sentences are read for it."""
     found, seen = [], set()
 
     def add(src, s):
         s = s.strip()
-        if s and (src, s) not in seen:
-            seen.add((src, s))
+        if s and s not in seen:
+            seen.add(s)
             found.append({"src": src, "cmd": s})
 
     for rid, loc, needles, gone, new in ROWS:
         for n in needles:
             for m in re.finditer(r"`([^`]+)`", n):
                 add("table:" + rid, m.group(1))
-        if base is None:
+        if base is None or loc[1] == LESSONS_DESIGN:
             continue
         old = sec_spans(base, loc)
         for kind, cmd in sorted(sec_spans(files, loc) - old):
@@ -629,7 +1238,8 @@ def main(argv):
         return 2
     mode, root = argv[1], argv[2]
     if mode == "check":
-        bad = check(load(root))
+        texts, bad = guidance(root)
+        bad = check(load(root)) + bad + sweep(texts)
         for b in bad:
             print(b)
         print("rows=%d failing_lines=%d" % (len(ROWS), len(bad)))

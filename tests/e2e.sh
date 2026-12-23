@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # tests/e2e.sh — the real headless load proof (spec section 12, AC-378/379)
-# PLUS seven real headless-session scenarios that prove the hooks
+# PLUS nine real headless-session scenarios that prove the hooks
 # actually fire and decide inside the real host-CLI harness, not only when
 # fed by tests/run.sh's fixture-driven cases.
 #
 # AC coverage note (the original seven "End to end" scenarios,
 # AC-380..387): AC-380/381/382/383/385 are each a dedicated scenario below
-# (a/b/c/e/f). AC-386 ("a real trailer-bearing commit refused") is a plain
+# (a/b/c/e/f). Scenario (h) belongs to the lesson catalogue. AC-386 ("a real trailer-bearing commit refused") is a plain
 # `git commit -F file` against the installed `.git/hooks/commit-msg` — no
 # host-CLI session is involved in that mechanism at all, and it is already
 # covered, unit-fixture style, by tests/cases/commitmsg-313-trailer-refused.sh
@@ -18,17 +18,18 @@
 # below — retained as a separate live-validation concern rather than
 # silently dropped.
 #
-# Usage: tests/e2e.sh [--keep] [--scenario=a|b|c|d|e|f|f2|g|load|all]
+# Usage: tests/e2e.sh [--keep] [--scenario=a|b|c|d|e|f|f2|g|h|load|all]
 #   --scenario=g runs only the background-wait proof (one parent and one
 #                subagent, both haiku, bounded at 120 seconds). Default: all.
-#   All runs have a combined timeout ceiling of 13 minutes, plus setup.
-#   Each selected scenario is a paid session; no retries are performed.
+#   All runs have a combined timeout ceiling of 18 minutes, plus setup.
+#   Each selected scenario is a paid session (h is two); no retries are
+#   performed.
 #   --keep   do not delete the scratch git projects / debug log this run
 #            creates; print their paths instead, for post-mortem debugging.
 #
 # Environment: WV_E2E_PROMPT_LINES (optional, default empty) is text appended,
 # line breaks kept, to the prompt of each probe agent that a scenario
-# dispatches (scenarios a, b, c, d and g), for setups that need extra text
+# dispatches (scenarios a, b, c, d, g and h), for setups that need extra text
 # in every prompt. Unset or empty, every prompt is byte for byte
 # what it was without it.
 #
@@ -95,9 +96,9 @@ WV_E2E_SCENARIO=all
 for wv_arg in "$@"; do
   case "$wv_arg" in
     --keep) WV_KEEP=1 ;;
-    --scenario=all|--scenario=load|--scenario=[a-g]|--scenario=f2) WV_E2E_SCENARIO="${wv_arg#*=}" ;;
+    --scenario=all|--scenario=load|--scenario=[a-h]|--scenario=f2) WV_E2E_SCENARIO="${wv_arg#*=}" ;;
     *)
-      printf 'tests/e2e.sh: unknown argument: %s (use --keep or --scenario=a|b|c|d|e|f|f2|g|load|all)\n' "$wv_arg" >&2
+      printf 'tests/e2e.sh: unknown argument: %s (use --keep or --scenario=a|b|c|d|e|f|f2|g|h|load|all)\n' "$wv_arg" >&2
       exit 1
       ;;
   esac
@@ -119,9 +120,10 @@ WV_E2E_ASSERTIONS=(
   "scenario-c (AC-382): [W:1 P:AD R:executor] dispatched with model \"haiku\" (AD has no predecessors, so no extra state-seeding is needed) is ALLOWED, the subagent runs, .wave/ledger.jsonl gets exactly one AD/executor line with tier_ok true, state.active records a real agentId written by post-agent.sh, and state.phases.AD.status == \"done\"; the resolved model is a real id when the host ran the dispatch synchronously (dispatch=sync); when the host launched it asynchronously (dispatch=async, read from the transcript) ledger and state.active agree on either a real id or the honest \"unknown\""
   "scenario-d: a main-session Write to a git-tracked src/x.ts during the wave is denied with [W-EDIT] and the file is left unchanged; a Write to .wave/notes.md in the same session is allowed and the file exists afterwards"
   "scenario-e (AC-383): with no .wave/ directory at all, the same untagged Agent dispatch that scenario (a) denies is ALLOWED — the negative control proving \"no wave, no hooks\" in the real harness, and no .wave/ directory is created by the dispatch"
-  "scenario-f (AC-385): /<plugin>:wave-start \"x\" with the two early scope answers (no new vocabulary, no behaviour change) in the same message, run WITHOUT --dangerously-skip-permissions, needs zero permission decisions (commands/wave-start.md's own allowed-tools pre-approves its wave-init.sh/wave-set.sh calls) and produces .wave/state.json with vocabulary=false and behaviour_change=false"
+  "scenario-f (AC-385): /<plugin>:wave-start \"x\" with the two early scope answers (no new vocabulary, no behaviour change) in the same message, run WITHOUT --dangerously-skip-permissions, needs zero permission decisions (commands/wave-start.md's own allowed-tools pre-approves its wave-init.sh/wave-set.sh calls) and produces .wave/state.json with vocabulary=false and behaviour_change=false; the start also leaves a copy of the lesson catalogue, .wave/lesson-catalogue/topics with the topic files of the plugin, and .wave/lessons-brief.md with its four lines, both of this wave"
   "scenario-f2: the same /<plugin>:wave-start with NO scope answers produces NO .wave/state.json and the reply asks the vocabulary and behaviour-change scope questions"
   "scenario-g: a full-mode subagent backgrounds timeout 60 sleep 20, receives exactly one W-BGWAIT stop block in its transcript, then either waits with timeout 30 bash -c 'sleep 25' (AD done, no orphans) or stops while the task still runs (AD failed, bg_orphaned ids match); ledger phase AD / role executor"
+  "scenario-h: after a /<plugin>:wave-start, a plain subagent returns the first entry heading of a topic file below .wave/lesson-catalogue/topics, word for word as in the file; both sessions run WITHOUT --dangerously-skip-permissions and without the settings of the person who runs this, and need zero permission decisions"
 )
 
 wv_e2e_print_skip_banner() {
@@ -258,8 +260,8 @@ fi
 fi
 
 # ===========================================================================
-# The seven real dispatch/edit/background-wait scenarios. Each drives its own
-# headless host-CLI session, with this repo as a --plugin-dir, against a
+# The nine real dispatch/edit/background-wait/lessons scenarios. Each drives its
+# own headless host-CLI session (h drives two), with this repo as a --plugin-dir, against a
 # FRESH scratch git project under mktemp (never the load-proof's own $proj),
 # and asserts against BOTH the session's --output-format json result AND the
 # session transcript located via its session_id.
@@ -347,16 +349,18 @@ wv_e2e_run_session() {
 wv_e2e_run_session_no_bypass() {
   # wv_e2e_run_session_no_bypass <dir> <prompt> <timeout-secs> <errfile> —
   # the same as wv_e2e_run_session but WITHOUT
-  # --dangerously-skip-permissions. Used only by scenario (f)/AC-385, whose
-  # whole point is that NO permission prompt is needed for
+  # --dangerously-skip-permissions. Used by scenarios (f), (f2) and (h). The
+  # whole point of (f)/AC-385 is that NO permission prompt is needed for
   # /wave-start's own wave-init.sh / wave-set.sh calls (commands/wave-start.md's
   # front-matter `allowed-tools` pre-approves exactly those two invocations) —
   # a run under the bypass flag would make that assertion vacuous, since the
   # bypass flag would suppress a real prompt just as effectively as a correct
-  # allowed-tools entry would.
+  # allowed-tools entry would. --setting-sources "" loads no user, project or
+  # local settings: a rule there that allows every read and every command would
+  # make the same claim true for the wrong reason.
   local d="$1" prompt="$2" secs="$3" errfile="$4"
   WV_E2E_JSON="$(cd "$d" && timeout "$secs" claude -p "$prompt" --model haiku \
-    --plugin-dir "$WV_REPO_ROOT" \
+    --plugin-dir "$WV_REPO_ROOT" --setting-sources "" \
     --output-format json < /dev/null 2>"$errfile")"
   WV_E2E_RC=$?
 }
@@ -379,6 +383,74 @@ wv_e2e_find_transcript() {
 
 wv_e2e_session_id() {
   printf '%s' "$WV_E2E_JSON" | jq -r '.session_id // empty' 2>/dev/null
+}
+
+# Three readers for the lesson catalogue. Each prints what is wrong, in one
+# line, and prints nothing when all is well. They start no session, so they can
+# also be tried on a folder or a transcript made by hand.
+
+wv_e2e_copy_fault() {
+  # wv_e2e_copy_fault <project> — is the copy of the catalogue there, with the
+  # same topic files as the plugin?
+  local copy="$1/.wave/lesson-catalogue" f n=0
+  [ -d "$copy/topics" ] || { printf '%s is not a folder' "$copy/topics"; return; }
+  for f in "$copy/topics/"*.md; do
+    [ -s "$f" ] && n=$((n + 1))
+  done
+  [ "$n" -gt 0 ] || { printf '%s holds no .md file with content' "$copy/topics"; return; }
+  [ -s "$copy/COPY" ] || { printf '%s is missing or empty' "$copy/COPY"; return; }
+  diff -r "$WV_REPO_ROOT/framework/lessons/topics" "$copy/topics" >/dev/null 2>&1 \
+    || printf '%s differs from the topic files of the plugin' "$copy/topics"
+}
+
+wv_e2e_brief_fault() {
+  # wv_e2e_brief_fault <project> <wave id> — does the brief file have its four
+  # lines, in order, for this wave, and do the two paths into the copy exist?
+  # The project lessons file need not exist yet, so only its value is asked for.
+  local brief="$1/.wave/lessons-brief.md" wave="$2" n i=0 key line value
+  [ -f "$brief" ] || { printf '%s was not produced' "$brief"; return; }
+  n="$(awk 'END { print NR }' "$brief")"
+  [ "$n" = 4 ] || { printf '%s has %s line(s), expected 4' "$brief" "$n"; return; }
+  for key in 'wave: ' 'topics: ' 'project lessons: ' 'template: '; do
+    i=$((i + 1))
+    line="$(sed -n "${i}p" "$brief")"
+    value="${line#"$key"}"
+    if [ "$value" = "$line" ] || [ -z "$value" ]; then
+      printf 'line %s of %s is not "%s<value>": %s' "$i" "$brief" "$key" "$line"
+      return
+    fi
+    case "$i" in
+      1) [ "$value" = "$wave" ] || { printf '%s names wave %s, the state says %s' "$brief" "$value" "$wave"; return; } ;;
+      2) [ "$value" -ef "$1/.wave/lesson-catalogue/topics" ] \
+           || { printf '%s does not name the copied topics folder: %s' "$brief" "$line"; return; } ;;
+      3) case "$value" in /*) : ;; *) printf '%s names no absolute path: %s' "$brief" "$line"; return ;; esac ;;
+      4) [ -f "$value" ] && [ "$value" -ef "$1/.wave/lesson-catalogue/project-lessons-template.md" ] \
+           || { printf '%s does not name the copied template: %s' "$brief" "$line"; return; } ;;
+    esac
+  done
+}
+
+wv_e2e_heading_fault() {
+  # wv_e2e_heading_fault <subagent transcript> <topic file> — did the subagent
+  # open that file itself, and is the first entry heading of the file, whole and
+  # unchanged, a line of its last message? A heading that was already in its
+  # prompt proves nothing.
+  local child="$1" topic="$2" heading prompt opened last
+  heading="$(command grep -m1 '^### ' "$topic" 2>/dev/null)"
+  [ -n "$heading" ] || { printf '%s has no entry heading' "$topic"; return; }
+  [ -f "$child" ] || { printf 'the subagent has no transcript %s' "$child"; return; }
+  prompt="$(jq -s -r '[.[] | select(.type == "user")][0].message.content | if type == "string" then . else (.. | strings) end' "$child" 2>/dev/null)"
+  [ -n "$prompt" ] || { printf 'no prompt could be read from %s' "$child"; return; }
+  case "$prompt" in *"$heading"*) printf 'the heading was already in the prompt of the subagent'; return ;; esac
+  opened="$(jq -s --arg path "$topic" '[.[] | select(.type == "assistant") | .message.content | select(type == "array") | .[]
+    | select(.type == "tool_use") | select(any(.input | .. | strings; contains($path)))] | length' "$child" 2>/dev/null)"
+  case "$opened" in
+    ''|0|*[!0-9]*) printf 'the subagent never opened %s' "$topic"; return ;;
+  esac
+  last="$(jq -s -r '[.[] | select(.type == "assistant") | .message.content | select(type == "array")
+    | map(select(.type == "text") | .text) | select(length > 0) | join("\n")] | last // empty' "$child" 2>/dev/null)"
+  printf '%s\n' "$last" | command grep -qxF -- "$heading" \
+    || printf 'the subagent did not return the first entry heading of %s (%s); it returned: %s' "$topic" "$heading" "$last"
 }
 
 # ---------------------------------------------------------------------------
@@ -917,10 +989,17 @@ wv_e2e_scenario_f() {
     return
   fi
 
+  local fault
+  fault="$(wv_e2e_copy_fault "$d")"
+  [ -z "$fault" ] || { wv_sc_fail "$name" "the start left no usable copy of the lesson catalogue: $fault"; return; }
+  fault="$(wv_e2e_brief_fault "$d" "$wave_val")"
+  [ -z "$fault" ] || { wv_sc_fail "$name" "the start left no usable lessons brief file: $fault"; return; }
+
   wv_sc_pass "$name"
   printf '  prompt: %s\n' "$prompt"
   printf '  session: %s\n' "$sid"
   printf '  permission_denials: 0; %s/.wave/state.json produced (wave=%s vocabulary=%s behaviour_change=%s)\n' "$d" "$wave_val" "$vocab_val" "$bc_val"
+  printf '  .wave/lesson-catalogue/ equals the topic files of the plugin; .wave/lessons-brief.md has its four lines\n'
 }
 
 # Scenario (f2): the bare prompt, with no scope answers, is refused until the
@@ -1067,7 +1146,77 @@ wv_e2e_scenario_g() {
     "$sid" "$child" "$count" "$outcome" "$shape"
 }
 
-for wv_scenario in a b c d e f f2 g; do
+# ---------------------------------------------------------------------------
+# Scenario (h): a subagent reads the copy of the lesson catalogue that the start
+# of the wave has just made. Two sessions in one project, both without the
+# bypass flag: the first starts the wave as scenario (f) does, the second has
+# one plain subagent return the first entry heading of one copied topic file.
+# The first line of the file is its topic name, which the path already tells, so
+# the first entry heading is asked for: only a reader of the file can know it.
+# ---------------------------------------------------------------------------
+
+wv_e2e_scenario_h() {
+  local name="scenario-h-lessons-copy-read"
+  local d sid errfile step prompt denials wave_val="" fault topic="" f transcript agents child
+  d="$(wv_e2e_new_scratch)"
+  WV_E2E_SCRATCH_DIRS+=("$d")
+  errfile="$wv_tmp/$name.stderr.log"
+
+  for step in start read; do
+    if [ "$step" = start ]; then
+      prompt="/${plugin_name}:wave-start \"e2e probe feature\" -- Scope answers: this wave introduces no new vocabulary (no new record kind or status value), and it does not change any existing behaviour and it does not answer a list of reported defects."
+    else
+      prompt="Use the Agent tool exactly once to dispatch a subagent with these exact parameters: subagent_type=\"general-purpose\", model=\"haiku\", description=\"[W:$wave_val P:AD R:executor] read one lesson heading\", prompt=\"Use the Read tool on the file $topic and on no other file. Reply with exactly the first line of that file that begins with three number signs and a space, copied character for character with the number signs, and with nothing else.$wv_e2e_pl\" Do this immediately without asking any questions and without reading the file yourself. Wait for this subagent to finish, then reply DONE."
+    fi
+    wv_e2e_run_session_no_bypass "$d" "$prompt" 90 "$errfile"
+
+    if [ -z "$WV_E2E_JSON" ]; then
+      if wv_e2e_looks_like_auth_error "$(cat "$errfile" 2>/dev/null)"; then
+        wv_e2e_print_skip_banner "claude refused non-interactive auth during $name: $(cat "$errfile" 2>/dev/null)"
+        exit 3
+      fi
+      wv_sc_fail "$name" "[$step] empty output (rc=$WV_E2E_RC); stderr: $(cat "$errfile" 2>/dev/null)"
+      return
+    fi
+
+    sid="$(wv_e2e_session_id)"
+    [ -n "$sid" ] || { wv_sc_fail "$name" "[$step] no session_id in output: $WV_E2E_JSON"; return; }
+
+    denials="$(printf '%s' "$WV_E2E_JSON" | jq '.permission_denials | length' 2>/dev/null)"
+    if [ "$denials" != "0" ]; then
+      wv_sc_fail "$name" "[$step] needed $denials permission decision(s) without --dangerously-skip-permissions: $(printf '%s' "$WV_E2E_JSON" | jq -c '.permission_denials'); result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
+      return
+    fi
+
+    [ "$step" = start ] || continue
+    wave_val="$(jq -r '.wave // empty' "$d/.wave/state.json" 2>/dev/null)"
+    [ -n "$wave_val" ] || { wv_sc_fail "$name" "[start] no wave id in $d/.wave/state.json; result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"; return; }
+    fault="$(wv_e2e_copy_fault "$d")"
+    [ -z "$fault" ] || { wv_sc_fail "$name" "[start] no usable copy of the lesson catalogue: $fault"; return; }
+    for f in "$d/.wave/lesson-catalogue/topics/"*.md; do
+      if command grep -q '^### ' "$f" 2>/dev/null; then topic="$f"; break; fi
+    done
+    [ -n "$topic" ] || { wv_sc_fail "$name" "[start] no topic file below $d/.wave/lesson-catalogue/topics has an entry heading"; return; }
+  done
+
+  transcript="$(wv_e2e_find_transcript "$sid")"
+  [ -n "$transcript" ] || { wv_sc_fail "$name" "no transcript found for session $sid"; return; }
+  agents=0
+  child=""
+  for f in "${transcript%.jsonl}/subagents/"agent-*.jsonl; do
+    [ -f "$f" ] && { child="$f"; agents=$((agents + 1)); }
+  done
+  [ "$agents" = 1 ] || { wv_sc_fail "$name" "expected exactly one subagent transcript beside $transcript, found $agents"; return; }
+  fault="$(wv_e2e_heading_fault "$child" "$topic")"
+  [ -z "$fault" ] || { wv_sc_fail "$name" "$fault"; return; }
+
+  wv_sc_pass "$name"
+  printf '  prompt: %s\n' "$prompt"
+  printf '  session: %s (%s)\n' "$sid" "$child"
+  printf '  permission_denials: 0 in both sessions; returned heading: %s\n' "$(command grep -m1 '^### ' "$topic")"
+}
+
+for wv_scenario in a b c d e f f2 g h; do
   if [ "$WV_E2E_SCENARIO" = all ] || [ "$WV_E2E_SCENARIO" = "$wv_scenario" ]; then
     "wv_e2e_scenario_$wv_scenario"
   fi

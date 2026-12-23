@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# tests/cases/init-project-lessons-kept.sh -- what survives the end of a wave
+# and the start of the next.
+#
+#   Closing a wave and starting the next leaves the project lessons file byte
+#   for byte unchanged (.wave/lessons.md and docs/wave-lessons.md), and a
+#   refused start changes nothing in it. Closing a wave leaves the copy of the
+#   catalogue, the brief file, the saved blocks and .wave/cl.md as they are,
+#   and the next start leaves .wave/cl.md alone.
+#
+# The real scripts run from a small stand-in plugin tree. Every planted fault
+# is a wrapper with the same command line that calls the real script and then
+# spoils one thing; it must change the outcome and must be caught.
+set -u
+
+# shellcheck source=tests/lib/assert.sh
+source "$(dirname "$0")/../lib/assert.sh"
+
+name="$(basename "$0" .sh)"
+log="${WV_CASE_LOG:-$WV_RUN_TMP/logs/$name.log}"
+mkdir -p "$(dirname "$log")"
+rc=0
+fail() { printf 'ASSERT FAIL: %s\n' "$*" >&2; rc=1; }
+
+work="$(mktemp -d "$WV_RUN_TMP/$name.XXXXXX")" || { fail "no scratch folder"; exit 1; }
+wv_on_exit '[ "${WV_KEEP_TMP:-}" = "1" ] || rm -rf "$work"'
+
+fixture="$WV_TESTS_DIR/fixtures/state/full-all-done.json"
+
+# ---- the stand-in plugin ------------------------------------------------
+stand="$work/plugin"
+mkdir -p "$stand/scripts" "$stand/hooks" "$stand/.claude-plugin" "$stand/framework/lessons/topics"
+cp -R "$WV_REPO_ROOT/scripts/." "$stand/scripts/" || fail "could not copy scripts/"
+cp -R "$WV_REPO_ROOT/hooks/." "$stand/hooks/" || fail "could not copy hooks/"
+cp "$WV_REPO_ROOT/.claude-plugin/plugin.json" "$stand/.claude-plugin/" || fail "could not copy the manifest"
+cat="$stand/framework/lessons"
+printf '# shell\n\n### L-0001 Quote every expansion\n' > "$cat/topics/shell.md"
+printf 'shell\tDoes the task edit a script?\n' > "$cat/topics.tsv"
+printf 'L-0003\tmerged into L-0001\n' > "$cat/retired.tsv"
+printf '# Project lessons\nNext id: P-0001\n' > "$cat/project-lessons-template.md"
+
+# ---- helpers --------------------------------------------------------------
+TREE="$stand"
+PROB="$work/problems"
+OUT="$work/outcome"
+P=""
+START_RC=0
+START_ERR=""
+
+bad() { printf '%s %s\n' "$1" "$2" >> "$PROB"; }
+
+newproj() {
+  P="$(mktemp -d "$work/proj.XXXXXX")"
+  git -C "$P" init -q
+  git -C "$P" config user.email "wave-test@example.invalid"
+  git -C "$P" config user.name "Wave Test Harness"
+  : > "$P/README.md"
+  git -C "$P" add README.md
+  git -C "$P" commit -q -m init
+}
+
+start() {
+  # start <wave id> <extra arguments...> in $P with the scripts of $TREE.
+  local id="$1"; shift
+  local errf="$work/start.err"
+  ( cd "$P" && env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/wave-init.sh" --wave "$id" --feature sample "$@" \
+      > /dev/null 2> "$errf" )
+  START_RC=$?
+  START_ERR="$(cat "$errf")"
+  printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$START_RC" >> "$log"
+}
+
+ok_start() {
+  start "$@"
+  [ "$START_RC" = "0" ] || bad SETUP "start of wave $1 ended $START_RC: $START_ERR"
+  [ "$(jq -r '.wave + " " + .status' "$P/.wave/state.json" 2>/dev/null)" = "$1 active" ] \
+    || bad SETUP "wave $1 is not active after its start"
+}
+
+close_wave() {
+  # close_wave <hand|last-phase>
+  if [ "$1" = "hand" ]; then
+    ( cd "$P" && env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/wave-close.sh" > /dev/null 2>&1 )
+  else
+    jq --slurpfile f "$fixture" '.phases = $f[0].phases | .ui = $f[0].ui | .behaviour_change = $f[0].behaviour_change | .cr_enabled = $f[0].cr_enabled | .vocabulary = $f[0].vocabulary' \
+      "$P/.wave/state.json" > "$work/state.tmp" && mv "$work/state.tmp" "$P/.wave/state.json"
+    ( cd "$P" && env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/wave-close.sh" --if-complete > /dev/null 2>&1 )
+  fi
+  [ "$(jq -r .status "$P/.wave/state.json" 2>/dev/null)" = "closed" ] || bad SETUP "the wave did not close ($1)"
+}
+
+mark() {
+  # mark <file> -- "absent", or a checksum of its bytes.
+  if [ -f "$1" ]; then sha256sum < "$1" | cut -c1-16; else printf 'absent'; fi
+}
+
+lessons_marks() {
+  # lessons_marks <project folder>
+  printf 'own=%s shared=%s' "$(mark "$1/.wave/lessons.md")" "$(mark "$1/docs/wave-lessons.md")"
+}
+
+write_lessons() {
+  # write_lessons <absent|untouched|filled|both>
+  mkdir -p "$P/.wave" "$P/docs"
+  case "$1" in
+    absent) : ;;
+    untouched) cp "$TREE/framework/lessons/project-lessons-template.md" "$P/.wave/lessons.md" ;;
+    filled) printf '# Project lessons\nNext id: P-0002\n\n### P-0001 A miss of this project, no final newline' > "$P/.wave/lessons.md" ;;
+    both)
+      printf '# Project lessons\nNext id: P-0002\n\n### P-0001 Private entry\n' > "$P/.wave/lessons.md"
+      printf '# Project lessons\nNext id: P-0003\n\n### P-0002 Shared entry\n' > "$P/docs/wave-lessons.md" ;;
+  esac
+}
+
+same_lessons() {
+  # same_lessons <label> <before> <folder>
+  local now; now="$(lessons_marks "$3")"
+  [ "$2" = "$now" ] || bad KEPT "$1: the project lessons file changed ($2 -> $now)"
+  printf '%s %s\n' "$1" "$now" >> "$OUT"
+}
+
+# ---- the project lessons file ----------------------------------------------
+sc_kept() {
+  local spec state how before
+  for spec in absent:hand untouched:last-phase filled:force both:hand both:last-phase; do
+    state="${spec%%:*}"; how="${spec#*:}"
+    newproj
+    ok_start 1 --mode full
+    write_lessons "$state"
+    before="$(lessons_marks "$P")"
+    if [ "$how" = "force" ]; then
+      ok_start 2 --mode full --force
+    else
+      close_wave "$how"
+      same_lessons "$state, closed by $how" "$before" "$P"
+      ok_start 2 --mode full
+    fi
+    same_lessons "$state, next wave after $how" "$before" "$P"
+  done
+}
+
+sc_linked() {
+  # a linked work tree: neither its own file nor the one of the main tree changes.
+  local main wt before_main before_wt
+  newproj
+  main="$P"
+  wt="$main-tree"
+  git -C "$main" worktree add -q --detach "$wt" > /dev/null 2>&1 || { bad SETUP "could not add a linked work tree"; return; }
+  mkdir -p "$main/.wave"
+  printf '# Project lessons\nNext id: P-0002\n\n### P-0001 Entry of the main tree\n' > "$main/.wave/lessons.md"
+  P="$wt"
+  ok_start 1 --mode full
+  printf '# Project lessons\nNext id: P-0005\n\n### P-0004 Entry of the linked tree\n' > "$wt/.wave/lessons.md"
+  before_main="$(lessons_marks "$main")"
+  before_wt="$(lessons_marks "$wt")"
+  close_wave hand
+  ok_start 2 --mode full
+  same_lessons "linked work tree, own file" "$before_wt" "$wt"
+  same_lessons "linked work tree, main file" "$before_main" "$main"
+}
+
+sc_refused() {
+  local before label
+  newproj
+  ok_start 1 --mode full
+  write_lessons both
+  before="$(lessons_marks "$P")"
+  for label in active argument long-id broken-state; do
+    case "$label" in
+      active) start 2 --mode full ;;
+      argument) start 2 --mode full --no-such-flag ;;
+      long-id) start abcdefghijklmnopqrstuvwxy --mode full --force ;;
+      broken-state) printf 'no json\n' > "$P/.wave/state.json"; start 2 --mode full --force ;;
+    esac
+    [ "$START_RC" != "0" ] || bad SETUP "refusal ($label): the start was not refused"
+    [ "$before" = "$(lessons_marks "$P")" ] \
+      || bad REFUSED "$label: a refused start changed the project lessons file"
+    printf 'refused %s %s %s\n' "$label" "$START_RC" "$(lessons_marks "$P")" >> "$OUT"
+  done
+}
+
+# ---- what a close leaves in place -------------------------------------------
+copy_mark() {
+  local d="$P/.wave/lesson-catalogue" f
+  if [ ! -d "$d" ]; then printf 'absent'; return; fi
+  while IFS= read -r f; do
+    printf '%s:%s;' "${f#"$d"/}" "$(mark "$f")"
+  done < <(find "$d" -type f | LC_ALL=C sort)
+}
+
+blocks_mark() {
+  printf '%s/%s' "$(mark "$P/.wave/reports/AC-lessons.md")" "$(mark "$P/.wave/reports/BC-lessons.md")"
+}
+
+require_prepared() {
+  # The start of this wave has to have made the copy and the brief file.
+  [ -f "$P/.wave/lesson-catalogue/topics/shell.md" ] \
+    || bad MISSING-COPY "$1: missing .wave/lesson-catalogue/ (topics/shell.md) after the start"
+  [ -f "$P/.wave/lessons-brief.md" ] \
+    || bad MISSING-BRIEF "$1: missing file .wave/lessons-brief.md after the start"
+}
+
+leg() {
+  # leg <label> <hand|last-phase> <with|none> <next wave id>
+  local label="$1" how="$2" with="$3" next="$4" copy brief blocks cl v
+  require_prepared "$label"
+  rm -f "$P/.wave/reports/AC-lessons.md" "$P/.wave/reports/BC-lessons.md" "$P/.wave/cl.md"
+  if [ "$with" = "with" ]; then
+    printf 'LESSONS: %s first block\n' "$label" > "$P/.wave/reports/AC-lessons.md"
+    printf 'LESSONS: %s second block\n' "$label" > "$P/.wave/reports/BC-lessons.md"
+    printf 'CLEANUP %s\nMISSES: total=0 new=0 known=0 covered=0 single=0\n' "$label" > "$P/.wave/cl.md"
+  fi
+  copy="$(copy_mark)"; brief="$(mark "$P/.wave/lessons-brief.md")"
+  blocks="$(blocks_mark)"; cl="$(mark "$P/.wave/cl.md")"
+  close_wave "$how"
+  v="$(copy_mark)";                       [ "$v" = "$copy" ]   || bad CLOSE-COPY "$label: closing changed .wave/lesson-catalogue/"
+  printf '%s copy %s\n' "$label" "$v" >> "$OUT"
+  v="$(mark "$P/.wave/lessons-brief.md")"; [ "$v" = "$brief" ]  || bad CLOSE-BRIEF "$label: closing changed .wave/lessons-brief.md"
+  [ "$v" = "absent" ] || v="present"  # its bytes hold the path of the project
+  printf '%s brief %s\n' "$label" "$v" >> "$OUT"
+  v="$(blocks_mark)";                     [ "$v" = "$blocks" ] || bad CLOSE-BLOCKS "$label: closing changed the saved blocks in .wave/reports/"
+  printf '%s blocks %s\n' "$label" "$v" >> "$OUT"
+  v="$(mark "$P/.wave/cl.md")";           [ "$v" = "$cl" ]     || bad CLOSE-CL "$label: closing changed .wave/cl.md"
+  printf '%s cl %s\n' "$label" "$v" >> "$OUT"
+  ok_start "$next" --mode full
+  v="$(mark "$P/.wave/cl.md")";           [ "$v" = "$cl" ]     || bad START-CL "$label: the next start changed .wave/cl.md"
+  printf '%s cl-after-start %s\n' "$label" "$v" >> "$OUT"
+}
+
+sc_left() {
+  newproj
+  ok_start 1 --mode full
+  leg "first wave" hand with 2
+  leg "later wave with all of them" last-phase with 3
+  leg "later wave with none" hand none 4
+}
+
+# ---- the real scripts ------------------------------------------------------
+for sc in sc_kept sc_linked sc_refused sc_left; do
+  : > "$PROB"; : > "$OUT"
+  "$sc"
+  cp "$OUT" "$work/real-$sc.out"
+  while IFS= read -r line; do
+    fail "real scripts: $line"
+  done < "$PROB"
+done
+
+# ---- planted faults --------------------------------------------------------
+plant_tree() {
+  # plant_tree <id> <script name> ; the wrapper body on standard input.
+  local d="$work/plant-$1" s="$2"
+  rm -rf "$d"; cp -R "$stand" "$d" || return 1
+  mv "$d/scripts/$s.sh" "$d/scripts/$s.real.sh" || return 1
+  { printf '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/%s.real.sh"\n' "$s"; cat; } > "$d/scripts/$s.sh"
+  bash -n "$d/scripts/$s.sh" || { fail "plant $1: the wrapper does not parse"; return 1; }
+}
+
+judge() {
+  # judge <id> <scenario> <tag>
+  local id="$1" sc="$2" tag="$3"
+  : > "$PROB"; : > "$OUT"; TREE="$work/plant-$id"; "$sc"
+  TREE="$stand"
+  if command grep -q '^SETUP ' "$PROB"; then
+    fail "plant $id: the changed copy did not start and close a wave: $(command grep -m1 '^SETUP ' "$PROB")"
+  elif cmp -s "$work/real-$sc.out" "$OUT"; then
+    fail "plant $id: not planted -- the changed copy behaves like the real script (there is nothing for it to spoil)"
+  elif ! command grep -q "^$tag " "$PROB"; then
+    fail "plant $id: not caught by the $tag check"
+  fi
+}
+
+plant_close() {
+  # plant_close <id> <command run in the project after a successful close>
+  plant_tree "$1" wave-close <<EOF
+bash "\$real" "\$@"; rc=\$?
+[ "\$rc" = "0" ] && $2
+exit \$rc
+EOF
+}
+
+plant_close K1 'rm -f .wave/lessons.md'
+judge K1 sc_kept KEPT
+
+plant_tree K2 wave-init <<'EOF'
+bash "$real" "$@"; rc=$?
+[ "$rc" = "0" ] && rm -f .wave/lessons.md
+exit $rc
+EOF
+judge K2 sc_kept KEPT
+
+plant_tree K3 wave-init <<'EOF'
+bash "$real" "$@"; rc=$?
+[ "$rc" != "0" ] && printf 'changed by a refused start\n' >> .wave/lessons.md
+exit $rc
+EOF
+judge K3 sc_refused REFUSED
+
+plant_close N15 'rm -rf .wave/reports && mkdir .wave/reports'
+judge N15 sc_left CLOSE-BLOCKS
+
+plant_close N71 'rm -rf .wave/lesson-catalogue'
+judge N71 sc_left CLOSE-COPY
+
+plant_close brief-removed 'rm -f .wave/lessons-brief.md'
+judge brief-removed sc_left CLOSE-BRIEF
+
+plant_close cl-removed 'rm -f .wave/cl.md'
+judge cl-removed sc_left CLOSE-CL
+
+plant_tree cl-at-start wave-init <<'EOF'
+bash "$real" "$@"; rc=$?
+[ "$rc" = "0" ] && rm -f .wave/cl.md
+exit $rc
+EOF
+judge cl-at-start sc_left START-CL
+
+printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$rc" >> "$log"
+exit $rc
