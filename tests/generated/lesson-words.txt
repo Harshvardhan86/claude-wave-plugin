@@ -620,6 +620,7 @@ committed
 committer
 committing
 common
+comparable
 compare
 compared
 compares
@@ -791,6 +792,7 @@ criterion
 critical
 critics
 critique
+cross
 crosses
 cure
 current
@@ -1054,6 +1056,7 @@ duplicates
 durable
 durably
 duration
+durations
 during
 dying
 each
@@ -1722,6 +1725,7 @@ inverse
 inverted
 investigate
 investigated
+investigation
 investment
 invisible
 involved
@@ -2215,6 +2219,7 @@ on
 once
 one
 ones
+online
 only
 onto
 onward
@@ -2292,6 +2297,7 @@ overridden
 override
 overrides
 overrules
+overrun
 oversight
 oversized
 overstates
@@ -2738,6 +2744,7 @@ refutation
 refute
 refuted
 refutes
+refuting
 regenerate
 regenerated
 regenerating
@@ -2768,6 +2775,7 @@ released
 releases
 releasing
 relevant
+reliable
 reliably
 relied
 relies
@@ -3094,6 +3102,7 @@ sender
 senders
 sending
 sends
+sense
 sensitive
 sent
 sentence
@@ -3214,6 +3223,7 @@ slices
 slide
 slightly
 slip
+slips
 slot
 slow
 slowdown
@@ -3414,6 +3424,7 @@ supplies
 supply
 support
 supported
+supporting
 supports
 supposedly
 suppress
@@ -3430,6 +3441,7 @@ survived
 survives
 surviving
 survivor
+survivors
 suspect
 suspected
 suspended
@@ -3491,6 +3503,7 @@ teardown
 technical
 technology
 tell
+telling
 tells
 template
 temporarily
@@ -3709,6 +3722,7 @@ unique
 uniqueness
 unit
 units
+universal
 unknown
 unlabelled
 unlanded
@@ -3890,6 +3904,7 @@ weakest
 weakness
 wear
 web
+weekday
 weekly
 weeks
 weight
