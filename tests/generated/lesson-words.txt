@@ -32,6 +32,7 @@ act
 acted
 acting
 action
+actions
 active
 acts
 actual
@@ -193,6 +194,7 @@ asset's
 assets
 assign
 assigned
+assignee
 assistive
 assume
 assumed
@@ -216,6 +218,7 @@ authenticated
 author
 author's
 authoritative
+authorization
 authors
 automated
 automatic
@@ -393,6 +396,7 @@ cancelled
 cancels
 candidate
 cannot
+canonical
 cap
 capability
 capacity
@@ -412,6 +416,7 @@ cast
 catalogue
 catch
 catches
+categories
 caught
 cause
 caused
@@ -421,6 +426,7 @@ ceiling
 cell
 cells
 centre
+certain
 certainly
 certified
 certifies
@@ -665,6 +671,7 @@ corrections
 correctly
 corrects
 corrupt
+corrupts
 cost
 costs
 could
@@ -679,6 +686,7 @@ cover
 coverage
 covered
 covers
+crafted
 crash
 crashed
 crashes
@@ -718,6 +726,7 @@ dated
 dates
 day
 days
+deactivated
 dead
 deadline
 deadlock
@@ -895,8 +904,10 @@ doing
 dominates
 done
 dormant
+dot
 dotted
 double
+doubled
 doubt
 down
 download
@@ -958,6 +969,7 @@ emits
 emptied
 empties
 empty
+emptying
 enable
 enabled
 enables
@@ -1014,6 +1026,7 @@ events
 ever
 every
 everybody
+everyday
 everyone
 everything
 everywhere
@@ -1147,6 +1160,7 @@ finest
 finish
 finished
 finishes
+finite
 fire
 fires
 firing
@@ -1190,6 +1204,7 @@ for
 forbade
 forbid
 forbidden
+forbids
 force
 forced
 forces
@@ -1231,6 +1246,7 @@ function
 functional
 functions
 further
+future
 gains
 gap
 gaps
@@ -1275,6 +1291,7 @@ growing
 grows
 guarantee
 guard
+guard's
 guarded
 guards
 guessed
@@ -1394,6 +1411,7 @@ implied
 implies
 import
 important
+imported
 imports
 impossible
 in
@@ -1405,6 +1423,7 @@ include
 included
 includes
 including
+incoming
 incomplete
 indefinite
 indentation
@@ -1488,6 +1507,7 @@ isolate
 isolated
 isolation
 issue
+issued
 issues
 it
 item
@@ -1568,6 +1588,7 @@ leaving
 left
 leftover
 leftovers
+legal
 legitimate
 lends
 length
@@ -1646,6 +1667,7 @@ lookups
 loopback
 loops
 loose
+loosened
 lose
 loses
 losing
@@ -1656,6 +1678,7 @@ loud
 loudly
 low
 lower
+lowered
 lowering
 lucky
 lump
@@ -1759,6 +1782,7 @@ mismatch
 mismatches
 misnamed
 misplaces
+misread
 misreads
 miss
 missed
@@ -1851,6 +1875,7 @@ non
 none
 nor
 normal
+normalises
 normally
 not
 notations
@@ -2012,6 +2037,7 @@ parse
 parsed
 parser
 parses
+parsing
 part
 partial
 particular
@@ -2283,6 +2309,7 @@ reason
 reason's
 reasoning
 reasons
+reassign
 reassurance
 rebuild
 rebuildable
@@ -2329,6 +2356,7 @@ redeploy
 redirect
 redirects
 redraw
+reduce
 reduces
 redundant
 refactor
@@ -2552,6 +2580,7 @@ risk
 risky
 role
 role's
+roles
 roll
 rollback
 rolled
@@ -2646,11 +2675,13 @@ security
 see
 seed
 seeded
+seeds
 seeing
 seem
 seems
 seen
 sees
+segment
 select
 selectable
 selected
@@ -2671,6 +2702,7 @@ separate
 separated
 separately
 separation
+separators
 sequence
 sequences
 serial
@@ -2868,6 +2900,8 @@ step
 steps
 still
 stimulus
+stolen
+stood
 stop
 stopped
 stopping
@@ -2885,6 +2919,7 @@ stretching
 strict
 stricter
 strictest
+strictly
 string
 string's
 strips
@@ -2967,6 +3002,7 @@ switched
 switches
 switching
 symbol
+symbolic
 symptom
 sync
 synchronisation
@@ -3055,9 +3091,11 @@ throws
 tickets
 tidier
 tidy
+tidying
 tie
 tied
 tighten
+tightened
 tightening
 time
 timed
@@ -3227,6 +3265,7 @@ unsaved
 unseen
 unset
 unstable
+unsupported
 untestable
 untested
 until
@@ -3234,6 +3273,7 @@ untouched
 untracked
 untrue
 unused
+unusual
 unverifiable
 unverified
 up
@@ -3262,6 +3302,7 @@ usually
 vague
 vain
 valid
+validate
 validating
 validation
 validator
