@@ -646,7 +646,9 @@ p_no_map() {
   return $ok
 }
 
-# AC-L214, S14, and D-176: each reason has its own line.
+# AC-L214, S14, and D-176: each reason has its own line. After "none" and
+# "failed" a start leaves no copy. "no-copy" is the control beside them: no copy
+# and a brief file that gives no reason.
 NOT_PREPARED='- lessons: not prepared for this wave'
 MOVED="$WORK/moved/.wave/lesson-catalogue/topics/" # a folder that is never made
 np_line() { # np_line <kind> -> the one line of the section
@@ -672,8 +674,8 @@ not_prepared_state() { # not_prepared_state <kind>: one reason, in a fresh proje
     no-brief)  plant_remove .wave/lessons-brief.md ;;
     other)     plant_edit .wave/lessons-brief.md 's/^wave: 1$/wave: 0/' ;;
     longer)    plant_edit .wave/lessons-brief.md 's/^wave: 1$/wave: 10/' ;;
-    none)      plant_edit .wave/lessons-brief.md 's/^topics: .*/topics: none (no catalogue found)/' ;;
-    failed)    plant_edit .wave/lessons-brief.md 's/^topics: .*/topics: none (the copy failed)/' ;;
+    none)      plant_remove .wave/lesson-catalogue; plant_edit .wave/lessons-brief.md 's/^topics: .*/topics: none (no catalogue found)/' ;;
+    failed)    plant_remove .wave/lesson-catalogue; plant_edit .wave/lessons-brief.md 's/^topics: .*/topics: none (the copy failed)/' ;;
     old-start) plant_remove .wave/lesson-catalogue; plant_remove .wave/lessons-brief.md ;;
     moved)     plant_edit .wave/lessons-brief.md "s|^topics: .*|topics: $MOVED|" ;;
   esac
@@ -690,6 +692,50 @@ p_not_prepared() {
   return $ok
 }
 NP_KINDS=''
+
+# T2: the state as the real start script leaves it after a preparation that
+# failed, not a brief file written by hand. A plugin folder with the real
+# scripts and the real catalogue; one of the two lacks a topic file.
+mkrealplug() { # mkrealplug <name> -> the folder
+  local d="$WORK/plug-$1"
+  mkdir -p "$d/framework/lessons"
+  cp -a "$WV_REPO_ROOT/scripts" "$WV_REPO_ROOT/hooks" "$WV_REPO_ROOT/.claude-plugin" "$d/"
+  cp -a "$WV_REPO_ROOT/framework/lessons/." "$d/framework/lessons/"
+  rm -rf "$d/framework/lessons/__pycache__"
+  printf '%s' "$d"
+}
+real_start() { # real_start <plugin folder>: a new project in P with a started wave 1
+  local d
+  d="$(mkproj)"
+  P="$WORK/started-${d##*/}"
+  mv "$d" "$P" || { why "not planted: no scratch project"; return 1; }
+  (cd "$P" && env CLAUDE_PROJECT_DIR="$P" bash "$1/scripts/wave-init.sh" --wave 1 --mode full --feature sample) \
+    > "$WORK/start.out" 2>&1 || { why "not planted: the start failed: $(tr '\n' ' ' < "$WORK/start.out")"; return 1; }
+  # A scorecard needs one dispatch in the ledger.
+  printf '{"agent":"a1","phase":"AC","role":"lead","output":1}\n' > "$P/.wave/ledger.jsonl"
+}
+p_real_start() { # p_real_start <script>
+  local ok=0 whole gap got
+  whole="$(mkrealplug whole)"
+  gap="$(mkrealplug gap)"
+  [ -s "$gap/framework/lessons/topics/shell.md" ] || { why "not planted: the catalogue has no topics/shell.md"; return 1; }
+  rm -f "$gap/framework/lessons/topics/shell.md"
+
+  # The control: after a start from the whole catalogue the lessons are prepared.
+  real_start "$whole" || return 1
+  [ -d "$P/.wave/lesson-catalogue" ] || { why "not planted: the start from the whole catalogue left no copy"; return 1; }
+  run_sc "$1"
+  read_section || return 1
+  if command grep -q '^- lessons: not prepared' <<<"$SECTION"; then why "the control start is shown as not prepared: $SECTION"; ok=1; fi
+
+  real_start "$gap" || return 1
+  got="$(sed -n 's/^topics: //p' "$P/.wave/lessons-brief.md")"
+  [ "$got" = 'none (the installed catalogue is incomplete)' ] \
+    || { why "not planted: the topics: line of the brief file reads '$got'"; return 1; }
+  [ ! -e "$P/.wave/lesson-catalogue" ] || { why "not planted: the failed start left a copy"; return 1; }
+  expect_only "$1" "$NOT_PREPARED (the installed catalogue is incomplete)" || ok=1
+  return $ok
+}
 
 # AC-L197, S12: a file older than the start of the wave does not count.
 p_file_age() {
@@ -1024,6 +1070,37 @@ p_bad_state() {
   return $ok
 }
 
+# T3: a state file that is valid JSON but no object is no wave state.
+p_no_object() {
+  local ok=0 content earlier before
+  for content in '[]' '5' 'null' '"x"'; do
+    for earlier in with without; do
+      fix
+      if [ "$earlier" = with ]; then
+        run_sc "$1"
+        [ -s "$P/.wave/scorecard.md" ] || { why "no earlier scorecard could be made"; return 1; }
+        cp -p "$P/.wave/scorecard.md" "$WORK/scorecard.earlier"
+      fi
+      plant_write .wave/state.json "$content"
+      before="$(snapshot)"
+      run_sc "$1"
+      [ "$RC" != 0 ] || { why "state $content: the script ended with 0, standard error: '$ERR'"; ok=1; }
+      case "$ERR" in
+        *state.json*'not a valid wave state'*) : ;;
+        *) why "state $content: standard error does not say that state.json is not a valid wave state: '$ERR'"; ok=1 ;;
+      esac
+      if command grep -q '^# Wave ' <<<"$OUT"; then why "state $content: a scorecard is printed"; ok=1; fi
+      if [ "$earlier" = with ]; then
+        cmp -s "$WORK/scorecard.earlier" "$P/.wave/scorecard.md" || { why "state $content: the earlier scorecard was changed"; ok=1; }
+      else
+        [ ! -e "$P/.wave/scorecard.md" ] || { why "state $content: a scorecard file was written"; ok=1; }
+      fi
+      [ "$(snapshot)" = "$before" ] || { why "state $content: the script wrote something"; ok=1; }
+    done
+  done
+  return $ok
+}
+
 # The body is BASE and the last line is exactly "not checked (<reason>)".
 not_checked_as() { # not_checked_as <script> <reason>
   local line="- project lessons: not checked ($2)"
@@ -1215,6 +1292,7 @@ NP_KINDS='no-brief';                  prop 'S14 not prepared: no brief file' p_n
 NP_KINDS='other longer earlier-copy'; prop 'S14 not prepared: brief of another wave' p_not_prepared "$SC"
 NP_KINDS='none failed';               prop 'S14 not prepared: topics none' p_not_prepared "$SC"
 NP_KINDS='moved';                     prop 'S14 not prepared: brief folder missing' p_not_prepared "$SC"
+prop 'T2 reason after a real start' p_real_start "$SC"
 prop 'S12 file older than the wave' p_file_age "$SC"
 prop 'N74 start read east of UTC' p_file_age_east "$SC"
 prop 'L199 repeatable and read only' p_repeatable "$SC"
@@ -1233,6 +1311,7 @@ prop 'L216 no installed catalogue' p_no_installed "$PLUG_NONE/scripts/wave-score
 prop 'D-176 age without date -d' p_age_tool "$SC" "$NO_D" strict
 prop 'D-176 age without date -r' p_age_tool "$SC" "$NO_R" may-not-tell
 prop 'D-176 state file not JSON' p_bad_state "$SC"
+prop 'T3 state file no object' p_no_object "$SC"
 prop 'D-176 checker read no file' p_read_nothing "$PLUG_BLIND/scripts/wave-scorecard.sh"
 prop 'D-176 project file not readable' p_project_unreadable "$SC"
 prop 'D-176 project path is a folder' p_project_folder "$SC"
@@ -1244,6 +1323,7 @@ prop 'D-176 findings unknown' p_findings_unknown "$SC"
 
 spoiled 'D-176 age without date -d' "$N_AGE" 'section differs' p_age_tool "$NO_D" strict
 spoiled 'D-176 state file not JSON' "$N_STATE" 'scorecard' p_bad_state
+spoiled 'T3 state file no object' "$N_STATE" 'scorecard' p_no_object
 spoiled 'D-176 cl.md empty' "$N_EMPTY" 'section differs' p_cleanup_named empty
 spoiled 'D-176 findings unknown' "$N_UNKNOWN" 'section differs' p_findings_unknown
 spoiled 'L106 place and modes' "$N17" 'does not stand below' p_place

@@ -20,8 +20,8 @@
 # text, uses `set -u` (never `set -e`, Global Constraint 8), and exits 0
 # with a clear message when there is no project, no wave, or no ledger to
 # score -- a scorecard with nothing to show is not an error. A state.json that
-# cannot be read or parsed is one: the script says so, exits 1 and writes
-# nothing, so an earlier scorecard stays as it is.
+# cannot be read or parsed, or that holds no object, is one: the script says so,
+# exits 1 and writes nothing, so an earlier scorecard stays as it is.
 #
 # Design choices this script makes that spec section 9 leaves open (no AC
 # in ac-final.md governs the scorecard's exact rendering), recorded here
@@ -86,6 +86,8 @@ if [ -f "$state_file" ]; then
   # -s reads the whole file, so an empty one is not taken for a good one.
   jq -es 'length > 0' "$state_file" >/dev/null 2>&1 \
     || wv_die "$state_file is not valid JSON; repair or restore it, then run this again. Nothing was written."
+  jq -es 'all(.[]; type == "object")' "$state_file" >/dev/null 2>&1 \
+    || wv_die "$state_file is not a valid wave state; repair or restore it, then run this again. Nothing was written."
 fi
 
 wv_sc_delivery="$(jq -r 'if has("delivery") then (.delivery|tostring) else empty end' "$state_file" 2>/dev/null)"
@@ -487,7 +489,12 @@ wv_scorecard_lessons() {
   wv_sc_append ""
 
   topics="$(wv_sc_brief_value topics)"
-  if [ ! -d "$copy" ]; then
+  # A failed preparation leaves no copy, so its reason is read before the copy
+  # is looked for.
+  if [ -f "$brief" ] && [ -r "$brief" ] && [[ "$topics" == 'none ('* ]] \
+      && [ "$(wv_sc_brief_value wave)" = "$wv_wave_id" ]; then
+    reason="${topics#none }"
+  elif [ ! -d "$copy" ]; then
     reason="(there is no copy of the catalogue)"
   elif [ ! -f "$brief" ]; then
     reason="(there is no brief file)"
@@ -495,8 +502,6 @@ wv_scorecard_lessons() {
     reason="(the brief file cannot be read: $brief)"
   elif [ "$(wv_sc_brief_value wave)" != "$wv_wave_id" ]; then
     reason="(the brief file is of another wave)"
-  elif [[ "$topics" == 'none ('* ]]; then
-    reason="${topics#none }"
   elif [ -n "$topics" ] && [ ! -d "$topics" ]; then
     reason="(the brief file names a folder that does not exist: $topics)"
   fi
