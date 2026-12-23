@@ -23,6 +23,7 @@ abrupt
 absence
 absent
 absolute
+absorb
 accept
 acceptance
 accepted
@@ -81,6 +82,7 @@ advancing
 adversarial
 advice
 advise
+advising
 advisories
 affect
 affected
@@ -167,6 +169,7 @@ applies
 apply
 approach
 approval
+approvals
 approve
 approved
 approver
@@ -347,6 +350,7 @@ blocked
 blocker
 blocking
 blocks
+board
 bodies
 body
 boot
@@ -503,6 +507,7 @@ chased
 chat
 cheapest
 check
+checkable
 checkbox
 checked
 checking
@@ -627,6 +632,7 @@ compares
 comparing
 comparison
 comparisons
+compatible
 competing
 compile
 compiled
@@ -869,6 +875,7 @@ definition
 degraded
 delay
 delayed
+delays
 delegate
 delegated
 delete
@@ -1142,6 +1149,7 @@ erase
 erases
 error
 errors
+escalate
 escape
 escaped
 escapes
@@ -1455,6 +1463,7 @@ granted
 grants
 graph
 green
+grew
 grid
 ground
 group
@@ -2141,6 +2150,7 @@ net
 network
 network's
 networks
+neutral
 never
 new
 newcomer
@@ -2483,6 +2493,7 @@ prebuilt
 precedence
 precondition
 preconditions
+predictable
 predicting
 predicts
 prefix
@@ -2494,6 +2505,7 @@ prepare
 prepared
 prepares
 prerequisite
+prerequisites
 prescribes
 presence
 present
@@ -2666,6 +2678,7 @@ reasons
 reassign
 reassurance
 rebase
+rebased
 rebuild
 rebuildable
 rebuilds
@@ -2808,6 +2821,7 @@ rendered
 rendering
 renders
 renew
+renewals
 renews
 reopen
 reopened
@@ -3162,6 +3176,7 @@ shipped
 ships
 short
 shortcut
+shorten
 shortened
 shortens
 should
@@ -3499,6 +3514,7 @@ taught
 teach
 teaches
 team
+teams
 teardown
 technical
 technology
@@ -3862,6 +3878,7 @@ waited
 waiter
 waiting
 waits
+waive
 waived
 waiver
 waivers
