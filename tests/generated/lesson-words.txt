@@ -245,6 +245,8 @@ audited
 authenticated
 author
 author's
+authorised
+authorising
 authoritative
 authority
 authorization
@@ -278,6 +280,7 @@ backwards
 bad
 badge
 badly
+balanced
 ban
 bandwidth
 banner
@@ -406,6 +409,7 @@ bundled
 bundler
 bundles
 buried
+bury
 busiest
 business
 busy
@@ -518,6 +522,7 @@ choices
 choose
 chooses
 choosing
+chores
 chose
 chosen
 circle
@@ -573,6 +578,7 @@ closure
 cloud
 clue
 cluster
+clutter
 code
 code's
 codebase
@@ -608,6 +614,7 @@ commands
 comment
 comments
 commit
+commitments
 commits
 committed
 committer
@@ -682,6 +689,7 @@ connections
 connects
 consent
 consequence
+consequences
 consider
 considered
 consistent
@@ -782,6 +790,7 @@ criteria
 criterion
 critical
 critics
+critique
 crosses
 cure
 current
@@ -815,6 +824,7 @@ deadlock
 deadlocks
 death
 debounce
+debt
 debug
 decide
 decided
@@ -848,6 +858,7 @@ defer
 deferral
 deferrals
 deferred
+defers
 define
 defined
 defines
@@ -856,6 +867,7 @@ definition
 degraded
 delay
 delayed
+delegate
 delegated
 delete
 deleted
@@ -1104,6 +1116,7 @@ enlarge
 enough
 enter
 entered
+entering
 enters
 entities
 entitled
@@ -1558,8 +1571,10 @@ housekeeping
 how
 however
 huge
+human
 hung
 hunk
+hunting
 hurried
 icons
 id
@@ -1629,6 +1644,7 @@ infer
 inference
 inferred
 informal
+information
 informed
 infrastructure
 inherit
@@ -1705,6 +1721,7 @@ invents
 inverse
 inverted
 investigate
+investigated
 investment
 invisible
 involved
@@ -1722,6 +1739,7 @@ issues
 issuing
 it
 item
+item's
 items
 its
 itself
@@ -1957,6 +1975,7 @@ markup
 mask
 masked
 masking
+masks
 mass
 master
 match
@@ -2269,6 +2288,7 @@ overlays
 overload
 overloaded
 overprinted
+overridden
 override
 overrides
 overrules
@@ -2336,6 +2356,7 @@ partway
 party
 party's
 pass
+passage
 passed
 passes
 passing
@@ -2459,6 +2480,7 @@ preconditions
 predicting
 predicts
 prefix
+prefixes
 preflight
 premise
 preparation
@@ -2690,6 +2712,7 @@ redeploy
 redirect
 redirections
 redirects
+redone
 redraw
 reduce
 reduced
@@ -2779,6 +2802,7 @@ renders
 renew
 renews
 reopen
+reopened
 reorganised
 repair
 repaired
@@ -2909,6 +2933,8 @@ revalidation
 reveal
 reverse
 reversed
+reversibility
+reversible
 revert
 reverted
 reverting
@@ -3050,6 +3076,7 @@ seeds
 seeing
 seek
 seem
+seemed
 seems
 seen
 sees
@@ -3240,6 +3267,7 @@ speed
 spelling
 spellings
 spells
+spending
 spends
 spills
 split
@@ -3369,6 +3397,7 @@ successful
 such
 sufficient
 suffix
+suggested
 suggestion
 suggests
 suite
@@ -3379,6 +3408,7 @@ sum
 summarise
 summarises
 summary
+superseded
 supplied
 supplies
 supply
@@ -3660,6 +3690,7 @@ under
 underlying
 underneath
 understand
+understated
 understood
 undo
 undoes
@@ -3706,6 +3737,7 @@ unread
 unreadable
 unredirected
 unregistered
+unrehearsed
 unrelated
 unreleased
 unreported
@@ -3856,6 +3888,7 @@ weakens
 weaker
 weakest
 weakness
+wear
 web
 weekly
 weeks
