@@ -939,6 +939,8 @@ PATH_PARTS = ("/(?:" + "home|Users" + r")/\w+", "/" + "root/", r"(?<!\w)[~][/]\w
               r"\b[A-Za-z]:\\", "/(?:var/)?" + "tmp" + r"/\S*\d")
 MONTHS = "January|February|March|April|June|July|August|September|October|November|December"
 SHORT = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec"
+HOST_ENDINGS = ("com|org|net|edu|gov|io|dev|app|cloud|ai|co|us|uk|eu|de|fr|in|info|biz|internal"
+                "|intranet|corp|lan|local|home|example")
 # Tested in this order; a match that overlaps an earlier one is not reported.
 KIND_PATTERNS = [(name, re.compile(pattern)) for name, pattern in (
     ("link", r"(?i)\b[a-z][a-z0-9+.-]*://\S+|\bwww\.\w\S*|\]\([^)]+\)"),
@@ -947,8 +949,7 @@ KIND_PATTERNS = [(name, re.compile(pattern)) for name, pattern in (
                 r"|(?i:\b(?:[0-9a-f]{1,4}:){2,7}(?::|[0-9a-f]{1,4}\b))"),
     ("path", "|".join(PATH_PARTS)),
     ("host", r"(?i)(?<![\w./-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+"
-             r"(?:com|org|net|edu|gov|io|dev|app|cloud|ai|co|us|uk|eu|de|fr|in|info|biz|internal"
-             r"|intranet|corp|lan|local|home|example)(?![\w-])"
+             r"(?:" + HOST_ENDINGS + r")(?![\w-])"
              r"|\blocalhost\b|(?<![\w/])[a-z][a-z0-9.-]*:\d{2,5}\b"),
     ("handle", r"(?<![\w.])@[A-Za-z0-9][\w-]*"),
     ("date", r"\b\d{4}-\d{1,2}(?:-\d{1,2})?\b|\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b"
@@ -975,18 +976,84 @@ FIRST_PERSON = re.compile(r"\b(?:[Ww]e|us|Us|[Oo]urs?|[Oo]urselves|[Mm]y|[Mm]ine
 QUOTED_SPAN = re.compile(r"""(?<![A-Za-z0-9])(["'])(?:(?!\1(?![A-Za-z0-9])).)*\1(?![A-Za-z0-9])""")
 
 
+# Most fields cannot match most patterns, and finding that out by running the
+# pattern is slow. NEEDS holds, for a kind, something that every match of its
+# pattern holds: a field without it is not searched. Each condition is read off
+# the pattern, one alternative at a time, and may be true for a field with no
+# match but never false for a field with one. Change a pattern and its condition
+# together; a kind without a condition is searched in every field.
+DIGIT = re.compile(r"\d").search                  # the same \d as in the patterns
+WWW = "www."
+DOT_DIGIT = re.compile(r"\d\.\d").search
+HOME_FOLDERS = ("/" + "home/", "/" + "Users/", "/" + "root/", "tmp" + "/")
+TILDE, DRIVE = "~" + "/", ":\\"
+# Ignoring case as the host pattern does, so both take the same letters.
+DOT_ENDING = re.compile(r"(?i)\.(?:" + HOST_ENDINGS + ")").search
+LOCALHOST = re.compile(r"(?i)localhost").search
+PORT = re.compile(r":\d\d").search
+# MONTHS leaves May out: that month is found with a word before it or a number.
+MONTH_OR_DAY = re.compile(MONTHS + "|May|day").search
+VERSION_MARK = re.compile(r"\d\.\d|[vV]\d|[nNeE] \d").search
+HEX_RUN = re.compile(r"[0-9a-f]{7}").search
+TICKET_MARK = re.compile(r"[-#][A-Z]?\d").search
+LONG_MARK = re.compile(r"\d{5}|\d,\d{3}").search
+YEAR_MARK = re.compile(r"199|20[0-3]").search
+# Each is called with the field and with whether it holds a digit.
+NEEDS = {
+    # `x://`, `](` or `www.` in any case: one for each alternative.
+    "link": lambda f, digit: "://" in f or "](" in f or WWW in f.lower(),
+    # A mail address has `@`; an IPv4 address a digit, a dot and a digit; the
+    # two forms with colons two of them or more.
+    "address": lambda f, digit: "@" in f or f.count(":") >= 2 or bool(digit and DOT_DIGIT(f)),
+    # Each part of PATH_PARTS spells one of these; `/(?:var/)?` + `tmp/` ends in
+    # the last folder.
+    "path": lambda f, digit: (TILDE in f or DRIVE in f
+                              or ("/" in f and any(name in f for name in HOME_FOLDERS))),
+    # A dot before an ending of the list, `localhost`, or `:` and two digits.
+    "host": lambda f, digit: bool(("." in f and DOT_ENDING(f)) or LOCALHOST(f)
+                                  or (digit and PORT(f))),
+    # The pattern starts its match with `@`.
+    "handle": lambda f, digit: "@" in f,
+    # The numeric forms have a digit; the others name a month of MONTHS, hold
+    # `May` after a word such as `in`, or end in `day`.
+    "date": lambda f, digit: bool(digit or MONTH_OR_DAY(f)),
+    # `v1`; a digit, a dot and a digit; or `version 1` and `release 1`, which
+    # have the last letter, a space and a digit.
+    "version": lambda f, digit: bool(digit and VERSION_MARK(f)),
+    # Every alternative asks for a digit.
+    "money": lambda f, digit: digit,
+    # Seven or more hex characters, at least one of them a digit.
+    "commit": lambda f, digit: bool(digit and HEX_RUN(f)),
+    # `-` or `#`, then at most one capital, then a digit.
+    "ticket": lambda f, digit: bool(digit and TICKET_MARK(f)),
+    # Five digits in a row, or a comma between a digit and three digits.
+    "long-number": lambda f, digit: bool(digit and LONG_MARK(f)),
+    # The two alternatives start `199` and `20` with 0 to 3.
+    "year": lambda f, digit: bool(digit and YEAR_MARK(f)),
+}
+
+
 def private_matches(field):
     """(kind, matched text) for everything in a field that must not be public."""
     spans = []
+    digit = DIGIT(field) is not None
     for kind, pattern in KIND_PATTERNS:
+        need = NEEDS.get(kind)
+        if need and not need(field, digit):
+            continue
         for match in pattern.finditer(field):
             start, end = match.span()
             if not any(start < b and a < end for a, b in spans):
                 spans.append((start, end))
                 yield kind, match.group()
-    for match in QUOTATION.finditer(field):
-        yield "quotation", match.group()
-    for match in FIRST_PERSON.finditer(QUOTED_SPAN.sub('""', field)):
+    # A quotation and a quoted span open and close with the same mark.
+    if field.count('"') > 1 or field.count("'") > 1:
+        for match in QUOTATION.finditer(field):
+            yield "quotation", match.group()
+        rest = QUOTED_SPAN.sub('""', field)
+    else:
+        rest = field
+    for match in FIRST_PERSON.finditer(rest):
         yield "first-person", match.group()
 
 
