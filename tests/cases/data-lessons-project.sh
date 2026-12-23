@@ -5,7 +5,9 @@
 # framework/lessons/project-lessons-template.md. First the template as it is,
 # then a filled file built here and everything that must pass, then one planted
 # fault for every property, each in a fresh file that was clean before the
-# plant. The table of first lines says which file is a project lessons file.
+# plant, with the words the message must hold. The table of first lines says which
+# file is a project lessons file; it is the table of init-lessons-brief.sh, read
+# from there, so that the start script and the checker are held to one list.
 # One stand-in checker proves that the table can turn red.
 
 set -u
@@ -103,9 +105,13 @@ PY
 }
 
 verdict() {
-  # verdict <code> [line] -- exactly that one fault in $file
+  # verdict <code> <line> [text...] -- exactly that one fault in $file, and its
+  # message names each text
+  local code="$1" line="$2"
+  shift 2
   lessons_run "$repo" project "$file"
-  lessons_expect_fault project "$1" "$file" "${2:-}" || fail "$label: want one $1 at line ${2:-any}"
+  lessons_expect_fault project "$code" "$file" "$line" || { fail "$label: want one $code at line $line"; return 1; }
+  [ "$#" = 0 ] || lessons_expect_names "$@" || fail "$label: the message of $code does not name: $*"
 }
 
 line_of() { lessons_line "$file" "$1" "${2:-1}"; }
@@ -174,6 +180,18 @@ L.extend([""] + E("ADDED").split("\n") + [""])'; then
   fi
 fi
 
+# The other search: the indented heading of the sample section moved to the
+# first column. There is no ### line then, so only the search for ## sees it.
+template_copy 'N68 sample section at the first column'
+if edit 'found = [i for i, line in enumerate(L) if line != line.lstrip() and line.strip() == "## Covered by the catalogue"]
+assert len(found) == 1, "the template has no indented sample section"
+L[found[0]] = L[found[0]].lstrip()'; then
+  [ "$(search "$file" '### ')" = 0 ] || fail "$label: a ### line appeared"
+  if template_has_no_entry_lines "$file"; then
+    fail "$label: the search did not see the ## line"
+  fi
+fi
+
 # ---- everything that passes ---------------------------------------------------
 begin 'filled example with Windows line ends'
 if edit 'L[:] = [line + "\r" for line in L[:-1]] + L[-1:]'; then passes 1; fi
@@ -225,8 +243,8 @@ for n in 49 50; do
 done
 
 label='a catalogue id that is retired'
-retired_root="$(lessons_scratch)" || lessons_done 1
-if lessons_delete_entry "$retired_root" "$CAT2" && lessons_retire "$retired_root" "$CAT2" dropped; then
+retired_root="$(lessons_scratch "${LESSONS_DEFAULT[@]:-}" "${LESSONS_GUIDANCE[@]:-}")" || lessons_done 1
+if lessons_copy_clean "$retired_root" ids && lessons_delete_entry "$retired_root" "$CAT2" && lessons_retire "$retired_root" "$CAT2" dropped; then
   new_dir
   file="$dir/project.md"
   write_example "$file"
@@ -239,72 +257,92 @@ fi
 
 # ---- planted faults ------------------------------------------------------------
 begin 'F78 another first line'
-if edit 'L[0] = "# Team notes"'; then verdict prj-first-line 1; fi
+if edit 'L[0] = "# Team notes"'; then verdict prj-first-line 1 '# Project lessons'; fi
 
 begin 'N69 first line with one more word'
-if edit 'L[0] = "# Project lessons learned"'; then verdict prj-first-line 1; fi
+if edit 'L[0] = "# Project lessons learned"'; then verdict prj-first-line 1 '# Project lessons'; fi
 
 begin 'prj-next-form second line of a filled file'
 if edit 'L[1] = "Next id: P-8"'; then verdict prj-next-form 2; fi
 
-begin 'F79 no Siblings line'
-if edit 'del L[at("- Siblings:")]'; then verdict prj-line-missing "$(line_of '### ')"; fi
+for field in Check Why Siblings Seen Guard; do
+  begin "F79 no $field line"
+  export FIELD="- $field:"
+  if edit 'del L[at(E("FIELD"))]'; then verdict prj-line-missing "$(line_of '### ')" P-0007 "$field"; fi
+done
 
 begin 'F80 Guard before Seen'
-if edit 'a = at("- Seen:"); b = at("- Guard:"); L[a], L[b] = L[b], L[a]'; then verdict prj-line-order; fi
+if edit 'a = at("- Seen:"); b = at("- Guard:"); L[a], L[b] = L[b], L[a]'; then
+  verdict prj-line-order "$(line_of '- Guard:')" P-0007
+fi
 
 begin 'C25 heading without a trigger'
-if edit 'L[at("### ")] = "### P-0007 must"'; then verdict prj-heading "$(line_of '### ')"; fi
+if edit 'L[at("### ")] = "### P-0007 must"'; then verdict prj-heading "$(line_of '### ')" '### P-0007 must'; fi
 
 begin 'C26 weight may'
-if edit 'i = at("### "); L[i] = L[i].replace(" must ", " may ", 1)'; then verdict prj-weight "$(line_of '### ')"; fi
+if edit 'i = at("### "); L[i] = L[i].replace(" must ", " may ", 1)'; then verdict prj-weight "$(line_of '### ')" may; fi
 
 begin 'C27 empty Seen line'
-if edit 'L[at("- Seen:")] = "- Seen: "'; then verdict prj-line-empty "$(line_of '- Seen:')"; fi
+if edit 'L[at("- Seen:")] = "- Seen: "'; then verdict prj-line-empty "$(line_of '- Seen:')" Seen; fi
 
 begin 'C28 other text in an entry'
-if edit 'L.insert(at("- Siblings:"), "A note of no kind.")'; then verdict prj-stray "$(line_of 'A note')"; fi
+if edit 'L.insert(at("- Siblings:"), "A note of no kind.")'; then
+  verdict prj-stray "$(line_of 'A note')" 'A note of no kind.'
+fi
 
 begin 'prj-stray a repeated line'
 if edit 'i = at("- Why:"); L.insert(i + 1, L[i])'; then verdict prj-stray "$(line_of '- Why:' 2)"; fi
+
+begin 'prj-stray another section after an entry'
+if edit 'L.insert(at("- Guard:") + 1, "## Notes")'; then verdict prj-stray "$(line_of '## Notes')" '## Notes'; fi
 
 begin 'F81 an id used twice'
 printf '\n' >> "$file"
 passes 1
 export SECOND="$(entry 7)"
 if edit 'i = at("## Covered"); L[i:i] = E("SECOND").split("\n") + [""]'; then
-  verdict prj-id-twice "$(line_of '### ' 2)"
+  verdict prj-id-twice "$(line_of '### ' 2)" P-0007
 fi
 
 begin 'F82 next id set to an id in use'
-if edit 'L[1] = "Next id: P-0007"'; then verdict prj-next-wrong 2; fi
+if edit 'L[1] = "Next id: P-0007"'; then verdict prj-next-wrong 2 P-0007; fi
+
+# The higher id stands first: a next id has to be above all ids, not the last one.
+label='F82 next id below an earlier entry'
+new_dir
+file="$dir/project.md"
+{ head_lines 13; entry 12; printf '\n'; entry 7; } > "$file"
+passes 2
+if edit 'L[1] = "Next id: P-0009"'; then verdict prj-next-wrong 2 P-0012; fi
 
 begin 'F83 unknown catalogue id in the section'
-if edit 'i = at("- L-"); L[i] = "- L-9999: wave 9 BC"'; then verdict prj-lesson-unknown "$(line_of '- L-9999')"; fi
+if edit 'i = at("- L-"); L[i] = "- L-9999: wave 9 BC"'; then
+  verdict prj-lesson-unknown "$(line_of '- L-9999')" L-9999
+fi
 
 begin 'F83 unknown catalogue id in an entry'
 if edit 'L[at("- Check:")] = "- Check: Read L-9999 before the next step."'; then
-  verdict prj-lesson-unknown "$(line_of '- Check:')"
+  verdict prj-lesson-unknown "$(line_of '- Check:')" L-9999
 fi
 
 begin 'F84 two sightings and no guard'
-if edit 'L[at("- Guard:")] = "- Guard: none"'; then verdict prj-seen-guard "$(line_of '- Guard:')"; fi
+if edit 'L[at("- Guard:")] = "- Guard: none"'; then verdict prj-seen-guard "$(line_of '- Guard:')" P-0007; fi
 
 begin 'prj-seen-guard none with a capital and a full stop'
-if edit 'L[at("- Guard:")] = "- Guard: None."'; then verdict prj-seen-guard "$(line_of '- Guard:')"; fi
+if edit 'L[at("- Guard:")] = "- Guard: None."'; then verdict prj-seen-guard "$(line_of '- Guard:')" P-0007; fi
 
 wide="$(printf '%*s' 201 '' | tr ' ' x)"
 begin 'F85 Siblings of 201 characters'
 export WIDE="- Siblings: $wide"
-if edit 'L[at("- Siblings:")] = E("WIDE")'; then verdict prj-siblings-long "$(line_of '- Siblings:')"; fi
+if edit 'L[at("- Siblings:")] = E("WIDE")'; then verdict prj-siblings-long "$(line_of '- Siblings:')" 201 200; fi
 
 begin 'F86 Guard of 201 characters'
 export WIDE="- Guard: $wide"
-if edit 'L[at("- Guard:")] = E("WIDE")'; then verdict prj-guard-long "$(line_of '- Guard:')"; fi
+if edit 'L[at("- Guard:")] = E("WIDE")'; then verdict prj-guard-long "$(line_of '- Guard:')" 201 200; fi
 
 begin 'F87 six sightings'
 if edit 'L[at("- Seen:")] = "- Seen: wave 1 SEA; wave 2 SEA; wave 3 BC; wave 4 BC; wave 5 TEET; wave 6 TEET"'; then
-  verdict prj-seen-many "$(line_of '- Seen:')"
+  verdict prj-seen-many "$(line_of '- Seen:')" 6 5
 fi
 
 label='F88 a fifty-first entry'
@@ -314,11 +352,15 @@ write_many "$file" 50
 passes 50
 export SECOND="$(entry 51)"
 if edit 'L[1] = "Next id: P-0052"; L.extend(E("SECOND").split("\n") + [""])'; then
-  verdict prj-entries-many "$(line_of '### ' 51)"
+  verdict prj-entries-many "$(line_of '### ' 51)" 51 50
 fi
 
 begin 'C29 a covered line without an id'
-if edit 'i = at("- L-"); L[i] = "- wave 9 BC"'; then verdict prj-covered-form "$(line_of '- wave 9')"; fi
+if edit 'i = at("- L-"); L[i] = "- wave 9 BC"'; then verdict prj-covered-form "$(line_of '- wave 9')" '- wave 9 BC'; fi
+
+begin 'C29 a covered line without where the miss was seen'
+export BARE="- $CAT: "
+if edit 'L[at("- L-")] = E("BARE")'; then verdict prj-covered-form "$(line_of "- $CAT")" "$BARE"; fi
 
 # ---- the other place ------------------------------------------------------------
 two_places() {
@@ -352,13 +394,16 @@ second_file() {
 }
 
 add_file() {
-  # add_file <folder> <name> -- plants a project lessons file there
-  export ADD="$2" BODY
+  # add_file <folder> <name> [crlf] -- plants a project lessons file there
+  export ADD="$2" EOL="${3:-}" BODY
   BODY="$(head_lines 8; entry 7)"
   lessons_plant "$1" <<'PY' || { fail "$label: not planted"; return 1; }
 import os, sys
-with open(os.path.join(sys.argv[1], os.environ["ADD"]), "w") as handle:
-    handle.write(os.environ["BODY"] + "\n")
+data = (os.environ["BODY"] + "\n").encode()
+if os.environ["EOL"] == "crlf":
+    data = data.replace(b"\n", b"\r\n")
+with open(os.path.join(sys.argv[1], os.environ["ADD"]), "wb") as handle:
+    handle.write(data)
 PY
 }
 
@@ -367,15 +412,18 @@ write_example "$dir/docs/wave-lessons.md"
 passes 1 "$dir/docs/wave-lessons.md"
 if add_file "$dir/.wave" lessons.md; then second_file "$dir/docs/wave-lessons.md" .wave/lessons.md; fi
 
-two_places 'F89 given the local file'
+two_places 'F89 given the local file, the other with Windows line ends'
 write_example "$dir/.wave/lessons.md"
 passes 1 "$dir/.wave/lessons.md"
-if add_file "$dir/docs" wave-lessons.md; then second_file "$dir/.wave/lessons.md" docs/wave-lessons.md; fi
+if add_file "$dir/docs" wave-lessons.md crlf; then
+  [ "$(command grep -c $'\r$' "$dir/docs/wave-lessons.md")" != 0 ] || fail "$label: the other file has no Windows line ends"
+  second_file "$dir/.wave/lessons.md" docs/wave-lessons.md
+fi
 
 two_places 'F89 a relative path'
 write_example "$dir/.wave/lessons.md"
-write_example "$dir/docs/wave-lessons.md"
-second_file docs/wave-lessons.md .wave/lessons.md "$dir"
+passes 1 "$dir/.wave/lessons.md"
+if add_file "$dir/docs" wave-lessons.md; then second_file docs/wave-lessons.md .wave/lessons.md "$dir"; fi
 
 two_places 'another first line in the second file'
 write_example "$dir/.wave/lessons.md"
@@ -388,48 +436,58 @@ passes 1 "$dir/docs/wave-lessons.md"
 
 # ---- which file is a project lessons file: one table of first lines -------------
 #
-# name | what the file holds | what the checker must say:
-#   mine   a project lessons file: judged, here clean
-#   bare   a project lessons file with nothing else: judged, no second line
-#   other  somebody else's: one prj-first-line, though the rest holds a fault too
-#   folder a folder at the path: in-unreadable
-declare -a TABLE=(
-  'exact|mine' 'windows-end|mine' 'no-newline|bare'
-  'more-words|other' 'small-p|other' 'two-marks|other' 'space-before|other'
-  'space-after|other' 'empty-line|other' 'zero-bytes|other' 'folder|folder'
-)
-
-table_file() {
-  # table_file <row name> <path>
-  local bad
-  bad="$({ head_lines 8; entry 7; } | sed '1,2d;s/ must / may /')"
-  case "$1" in
-    exact) write_example "$2" ;;
-    windows-end) write_example "$2"; sed -i 's/$/\r/' "$2" ;;
-    no-newline) printf '# Project lessons' > "$2" ;;
-    more-words) printf '# Project lessons learned\nNext id: P-0001\n%s\n' "$bad" > "$2" ;;
-    small-p) printf '# project lessons\nNext id: P-0001\n%s\n' "$bad" > "$2" ;;
-    two-marks) printf '## Project lessons\nNext id: P-0001\n%s\n' "$bad" > "$2" ;;
-    space-before) printf ' # Project lessons\nNext id: P-0001\n%s\n' "$bad" > "$2" ;;
-    space-after) printf '# Project lessons \nNext id: P-0001\n%s\n' "$bad" > "$2" ;;
-    empty-line) printf '\n# Project lessons\nNext id: P-0001\n%s\n' "$bad" > "$2" ;;
-    zero-bytes) : > "$2" ;;
-    folder) mkdir "$2" ;;
-  esac
-}
+# The table is FIRST_LINES of init-lessons-brief.sh, read as text, never run.
+# A row there is name|bytes|yes or no:
+#   yes   a project lessons file: judged. With a second line it is filled up
+#         with a good entry here and is clean; without one it has only that fault
+#   no    somebody else's: one prj-first-line, though the rest holds a fault too
+# One row of this case on top: a folder at the path, which is in-unreadable.
+TABLE_FROM="$repo/tests/cases/init-lessons-brief.sh"
+declare -a TABLE=()
+reading=0
+quote="'"
+while IFS= read -r line; do
+  if [ "$reading" = 0 ]; then
+    [ "$line" != 'declare -a FIRST_LINES=(' ] || reading=1
+    continue
+  fi
+  [ "$line" != ')' ] || { reading=2; break; }
+  line="${line#*"$quote"}"
+  TABLE+=("${line%"$quote"}")
+done < "$TABLE_FROM"
+[ "$reading" = 2 ] && [ "${#TABLE[@]}" -ge 10 ] ||
+  fail "table of first lines: FIRST_LINES of $TABLE_FROM was not read, rows: ${#TABLE[@]}"
+TABLE+=('folder||folder')
 
 WHY=""
 table_holds() {
   # table_holds <checker> -- 0 when every row is judged as the table says. It
   # records no failure itself, so a stand-in can be judged with it too.
-  local script="$1" row nm want path got want_rc
+  local script="$1" row nm rest bytes verdict want path got want_rc bad
   WHY=""
+  bad="$({ head_lines 8; entry 7; } | sed '1,2d;s/ must / may /')"
   for row in "${TABLE[@]}"; do
-    nm="${row%|*}"
-    want="${row#*|}"
+    nm="${row%%|*}"
+    rest="${row#*|}"
+    bytes="${rest%|*}"
+    verdict="${rest##*|}"
     new_dir
     path="$dir/project.md"
-    table_file "$nm" "$path"
+    case "$verdict" in
+      folder) want=folder; mkdir "$path" ;;
+      yes)
+        case "$bytes" in
+          *'Next id:'*)
+            want=mine
+            { printf '%b' "${bytes%%Next id:*}"; printf 'Next id: P-0008\n\n'; entry 7; printf '\n'; covered; } > "$path"
+            case "$bytes" in *'\r\n'*) sed -i 's/\r*$/\r/' "$path" ;; esac ;;
+          *) want=bare; printf '%b' "$bytes" > "$path" ;;
+        esac ;;
+      no)
+        want=other
+        if [ -z "$bytes" ]; then : > "$path"; else { printf '%b' "$bytes"; printf 'Next id: P-0001\n%s\n' "$bad"; } > "$path"; fi ;;
+      *) WHY="row $nm has no verdict"; return 1 ;;
+    esac
     lessons_run_at "$script" --root "$repo" project "$path"
     got="$(command grep '^FAULT ' "$LESSONS_OUT" | sed 's/^FAULT \([^ ]*\) .*:\([0-9]*\): .*/\1:\2/')"
     want_rc=1
@@ -472,7 +530,7 @@ PY
 if table_holds "$LESSONS_TMP/beginning-only.py"; then
   fail 'fault N70: a checker that compares only the beginning passes the table'
 else
-  [ "$WHY" = 'row more-words' ] || fail "fault N70: the table went red for: $WHY"
+  [ "$WHY" = 'row longer-word' ] || fail "fault N70: the table went red for: $WHY"
 fi
 
 lessons_done "$rc"

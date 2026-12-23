@@ -231,7 +231,7 @@ usage 'C12 unknown option' --frobnicate --frobnicate format
 usage 'C12 one argument too many' surplusword format surplusword
 usage 'C12 a missing argument of project' - project
 usage 'C12 a missing argument of near' - near
-usage 'C12 a bad value of --serves' - --serves nonsense format
+usage 'C12 a bad value of --serves' nonsense --serves nonsense format
 usage 'C12 --write after another mode' --write format --write
 
 # ---- input that is missing, unreadable or not a catalogue (F91, F92, C11, N48) ---
@@ -352,36 +352,49 @@ catalogue_gone 'F94 no topics folder' in-no-topics \
 catalogue_gone 'F95 no entry in the catalogue' in-no-entries 's.all_empty(p, False)'
 
 root="$(full)" || lessons_done 1
-if shape "$root" 's.all_empty(p, True)'; then
-  for mode in format size hygiene; do
-    lessons_run "$root" "$mode"
+if lessons_copy_clean "$root" format && shape "$root" 's.all_empty(p, True)'; then
+  new_dir
+  project_text | sed '/^## Covered/,$d' > "$dir/project.md"
+  for mode in format topics size hygiene project; do
+    declare -a args=("$mode")
+    [ "$mode" != project ] || args+=("$dir/project.md")
+    lessons_run "$root" "${args[@]}"
     lessons_expect_clean "$mode" || fail "one topic with one entry among empty ones ($mode): not clean"
   done
+else
+  fail 'one topic with one entry among empty ones: could not be set up'
 fi
 
 # ---- one RESULT line, true figures, the same bytes (N3, N49) ----------------------
 two=""
 two_faults() {
-  # two_faults -- a copy with two faults in one topic file and one in a later
-  # one; EXPECT holds "code file:line" in the order the checker must print
-  local a="" b="" f n la1 la2 lb
+  # two_faults -- a copy with two faults in one topic file and one in another;
+  # EXPECT holds "code file:line" in the order the checker must print. A
+  # catalogue with entries in one topic only gets one invented entry in a second.
+  local a="" b="" f la1 la2 lb
   two="$(full)" || return 1
+  lessons_copy_clean "$two" format || return 1
   for f in "$two"/framework/lessons/topics/*.md; do
-    n="$(command grep -c '^### ' "$f")"
-    if [ -z "$a" ]; then
-      [ "$n" -lt 2 ] || a="$f"
-    elif [ "$n" -ge 1 ]; then
-      b="$f"
-      break
-    fi
+    [ "$(command grep -c '^### ' "$f")" -lt 2 ] || { a="$f"; break; }
   done
-  [ -n "$b" ] || { fail 'two faults: no two topic files with entries'; return 1; }
+  [ -n "$a" ] || { fail 'two faults: no topic file with two entries'; return 1; }
+  for f in "$two"/framework/lessons/topics/*.md; do
+    [ "$f" != "$a" ] && [ "$(command grep -c '^### ' "$f")" -ge 1 ] && { b="$f"; break; }
+  done
+  if [ -z "$b" ]; then
+    for f in "$two"/framework/lessons/topics/*.md; do
+      [ "$f" = "$a" ] || { b="$f"; break; }
+    done
+    [ -n "$b" ] || { fail 'two faults: only one topic file'; return 1; }
+    f="${b##*/}"
+    lessons_append_entry "$two" "${f%.md}" "$(lessons_next_id "$two")" should \
+      'When an invented sample waits for its second check' || return 1
+  fi
   la1="$(lessons_line "$a" '### ' 1)"
   la2="$(lessons_line "$a" '### ' 2)"
   lb="$(lessons_line "$b" '### ' 1)"
-  lessons_copy_clean "$two" format || return 1
   shape "$b" 's.may(p, 0)' && shape "$a" 's.may(p, 1)' && shape "$a" 's.may(p, 0)' || return 1
-  EXPECT="$(printf 'fmt-weight %s:%s\n' "${a#"$two"/}" "$la1" "${a#"$two"/}" "$la2" "${b#"$two"/}" "$lb")"
+  EXPECT="$({ printf 'fmt-weight %s:%s\n' "${a#"$two"/}" "$la1" "${a#"$two"/}" "$la2" "${b#"$two"/}" "$lb"; } | LC_ALL=C sort -t: -k1,1 -k2,2n)"
 }
 
 same_order_holds() {
@@ -404,6 +417,7 @@ if two_faults; then
   cp "$LESSONS_OUT" "$first_out"
   for language in C C.UTF-8 C POSIX; do
     LC_ALL="$language" lessons_run "$two" format
+    run_shape || fail "two faults with LC_ALL=$language: $WHY"
     cmp -s "$first_out" "$LESSONS_OUT" || fail "the same input gives other bytes with LC_ALL=$language"
   done
   if shape "$two" 'import shutil
@@ -413,6 +427,31 @@ s.recreated(p); open(os.path.join(p, "recreated"), "w").close()'; then
   fi
 else
   fail 'two faults: could not be set up'
+fi
+
+# The sample above is ASCII only. A weight outside ASCII must come out as a
+# backslash escape, with the same bytes in every language (AC-L26).
+new_dir
+foreign_file="$dir/project.md"
+project_text > "$foreign_file"
+escaped_holds() {
+  # escaped_holds <checker> <project file with the weight m, e acute>
+  local language first="$LESSONS_TMP/first-escaped"
+  for language in C C.UTF-8 POSIX; do
+    LC_ALL="$language" lessons_run_at "$1" --root "$repo" project "$2"
+    run_shape || return 1
+    [ "$(fault_codes)" = prj-weight ] || { WHY='not the one fault prj-weight'; return 1; }
+    ! LC_ALL=C command grep -q '[^ -~]' "$LESSONS_OUT" || { WHY="a byte outside ASCII with LC_ALL=$language"; return 1; }
+    command grep -qF '`m\xe9`' "$LESSONS_OUT" || { WHY='the weight is not printed as an escape'; return 1; }
+    if [ "$language" = C ]; then
+      cp "$LESSONS_OUT" "$first"
+    else
+      cmp -s "$first" "$LESSONS_OUT" || { WHY="other bytes with LC_ALL=$language"; return 1; }
+    fi
+  done
+}
+if shape "$foreign_file" 's.write(p, s.read(p).replace(b" must When", b" m\xc3\xa9 When", 1))'; then
+  escaped_holds "$LESSONS_CHECK" "$foreign_file" || fail "a character outside ASCII: $WHY"
 fi
 
 # ---- the default root (N4) --------------------------------------------------------
@@ -459,6 +498,7 @@ near_copy() {
   # near_copy <rows of "id|trigger|check"...> -- a copy whose first topic holds them
   local root row text="" id trigger check
   root="$(full)" || return 1
+  lessons_copy_clean "$root" format || return 1
   for row in "$@"; do
     IFS='|' read -r id trigger check <<< "$row"
     text+="$(printf '### %s should %s\n- Check: %s\n- Why: A sample.' "$id" "$trigger" "$check")"$'\n\n'
@@ -470,10 +510,12 @@ near_copy() {
 }
 
 near_clean() {
-  # near_clean <label> -- the latest near run ended well
+  # near_clean <label> <entries of the topic> -- the latest near run ended well,
+  # with the true figures: the one file and its entries
   run_shape || { fail "$1: $WHY"; return 1; }
   [ "$(lessons_exit_code)" = 0 ] || fail "$1: near does not end with 0"
-  command grep -q '^RESULT near faults=0 ' "$LESSONS_OUT" || fail "$1: no clean RESULT line of near"
+  [ "$(tail -n 1 "$LESSONS_OUT")" = "RESULT near faults=0 files=1 entries=$2" ] ||
+    fail "$1: want RESULT near faults=0 files=1 entries=$2, got: $(tail -n 1 "$LESSONS_OUT")"
 }
 
 declare -a PAIRS=(
@@ -502,19 +544,19 @@ pairs_hold() {
 near_root=""
 if near_copy; then
   lessons_run "$near_root" near "$first_topic"
-  near_clean 'near, an empty topic'
+  near_clean 'near, an empty topic' 0
   [ "$(command grep -c '^NEAR ' "$LESSONS_OUT")" = 0 ] || fail 'near, an empty topic: lists a pair'
 fi
 if near_copy "${PAIRS[0]}"; then
   lessons_run "$near_root" near "$first_topic"
-  near_clean 'near, one entry'
+  near_clean 'near, one entry' 1
   [ "$(command grep -c '^NEAR ' "$LESSONS_OUT")" = 0 ] || fail 'near, one entry: lists a pair'
 fi
 pairs_root=""
 if near_copy "${PAIRS[@]}"; then
   pairs_root="$near_root"
   pairs_hold "$LESSONS_CHECK" "$pairs_root" || fail "near: $WHY"
-  near_clean 'near, two almost equal entries'
+  near_clean 'near, two almost equal entries' 4
 else
   fail 'near: the pairs could not be set up'
 fi
@@ -524,7 +566,7 @@ for ((n = 1; n <= 60; n++)); do
 done
 if near_copy "${FULL_TOPIC[@]}"; then
   lessons_run "$near_root" near "$first_topic"
-  near_clean 'near, a full topic of equal entries'
+  near_clean 'near, a full topic of equal entries' 60
   [ "$(command grep -c '^NEAR ' "$LESSONS_OUT")" = 10 ] || fail 'near, a full topic: want the ten highest pairs'
   case "$(command grep -m1 '^NEAR ' "$LESSONS_OUT")" in
     'NEAR 100 L-0001 L-0002: '*) : ;;
@@ -546,35 +588,54 @@ unchanged() {
   [ "$(lessons_tree_state "$root")" = "$before_root" ] || { WHY='the plugin folder changed'; return 1; }
   [ "$(lessons_tree_state "$proj")" = "$before_proj" ] || { WHY='the project folder changed'; return 1; }
 }
-quiet() { WHY=""; unchanged "$@" || fail "$1: $WHY"; }
+quiet() {
+  # quiet <codes, sorted, or nothing for clean> <arguments of unchanged...> --
+  # nothing is written, and the run says what it must: a run that stops early
+  # writes nothing either
+  local want="$1" got
+  shift
+  WHY=""
+  unchanged "$@" || { fail "$1: $WHY"; return 1; }
+  got="$(fault_codes | LC_ALL=C sort | tr '\n' ' ')"
+  [ "${got% }" = "$want" ] || fail "$1: want the faults [$want], got [${got% }]"
+}
+wrong_next() {
+  # wrong_next <project lessons file> -- plants a next id that is in use
+  shape "$1" 's.write(p, s.read(p).replace(b"Next id: P-0008", b"Next id: P-0007"))'
+}
 
 new_dir
 proj="$dir/project"
 mkdir -p "$proj/.wave" "$proj/docs"
 clean_root="$(full)" || lessons_done 1
 stale_root="$(full)" || lessons_done 1
+lessons_copy_clean "$clean_root" all || fail 'writes nothing: the clean copy was not clean'
+lessons_copy_clean "$stale_root" words || fail 'writes nothing: the second copy was not clean'
 shape "$stale_root/tests/generated/lesson-words.txt" \
   'lines = s.read(p).split(b"\n"); del lines[0]; s.write(p, b"\n".join(lines))'
 
-quiet 'project file absent' "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
-command grep -q '^FAULT in-missing ' "$LESSONS_OUT" || fail 'project file absent: want in-missing'
+quiet in-missing 'project file absent' "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
 cp "$TEMPLATE" "$proj/.wave/lessons.md"
-quiet 'project file untouched' "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
+quiet '' 'project file untouched' "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
 project_text > "$proj/.wave/lessons.md"
-quiet 'project file filled' "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
+quiet '' 'project file filled' "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
 for root in "$clean_root" "$stale_root"; do
   for mode in "${ALL_MODES[@]}"; do
-    quiet "writes nothing, $mode" "$LESSONS_CHECK" "$root" "$proj" "$mode"
+    want=''
+    if [ "$root" = "$stale_root" ]; then
+      case "$mode" in words|all) want=wrd-new ;; esac
+    fi
+    quiet "$want" "writes nothing, $mode" "$LESSONS_CHECK" "$root" "$proj" "$mode"
   done
-  quiet 'writes nothing, near' "$LESSONS_CHECK" "$root" "$proj" near "$first_topic"
-  quiet 'writes nothing, unknown mode' "$LESSONS_CHECK" "$root" "$proj" bogusmode
-  quiet 'writes nothing, no mode' "$LESSONS_CHECK" "$root" "$proj"
+  quiet '' 'writes nothing, near' "$LESSONS_CHECK" "$root" "$proj" near "$first_topic"
+  quiet in-mode 'writes nothing, unknown mode' "$LESSONS_CHECK" "$root" "$proj" bogusmode
+  quiet in-mode 'writes nothing, no mode' "$LESSONS_CHECK" "$root" "$proj"
 done
-project_text 7 > "$proj/.wave/lessons.md"
-project_text > "$proj/docs/wave-lessons.md"
-quiet 'project files in both places, a wrong next id' "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
-command grep -q '^FAULT prj-next-wrong ' "$LESSONS_OUT" || fail 'both places: want prj-next-wrong'
-command grep -q '^FAULT prj-second-file ' "$LESSONS_OUT" || fail 'both places: want prj-second-file'
+if wrong_next "$proj/.wave/lessons.md" &&
+  shape "$proj/docs" 's.write(os.path.join(p, "wave-lessons.md"), s.read(os.path.join(os.path.dirname(p), ".wave", "lessons.md")))'; then
+  quiet 'prj-next-wrong prj-second-file' 'project files in both places, a wrong next id' \
+    "$LESSONS_CHECK" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
+fi
 
 # ---- a run from the plugin folder leaves a project alone (AC-L180, N53) -------------
 new_dir
@@ -624,14 +685,29 @@ new_dir
 windows_file="$dir/project.md"
 project_text > "$windows_file"
 lessons_copy_clean "$windows" all || fail 'Windows line ends: the copy was not clean'
-lessons_run "$windows" near "$first_topic"
-cp "$LESSONS_OUT" "$dir/near-before"
 if shape "$windows" 's.crlf(p)' && shape "$windows_file" 's.write(p, s.read(p).replace(b"\n", b"\r\n"))'; then
   lessons_run "$windows" all
   lessons_expect_clean all || fail 'Windows line ends: all is not clean'
   line_ends_hold "$LESSONS_CHECK" "$windows" "$windows_file" || fail "Windows line ends: $WHY"
-  lessons_run "$windows" near "$first_topic"
-  cmp -s "$dir/near-before" "$LESSONS_OUT" || fail 'Windows line ends change the result of near'
+fi
+
+# near, on a topic that has close pairs: two runs that fail alike would be equal
+near_ends() {
+  # near_ends <label> -- the latest near run ended well and lists a pair
+  near_clean "$1" 4
+  [ "$(command grep -c '^NEAR ' "$LESSONS_OUT")" != 0 ] || fail "$1: lists no pair"
+}
+if near_copy "${PAIRS[@]}"; then
+  lessons_run "$near_root" near "$first_topic"
+  near_ends 'near before Windows line ends'
+  cp "$LESSONS_OUT" "$dir/near-before"
+  if shape "$near_root" 's.crlf(p)'; then
+    lessons_run "$near_root" near "$first_topic"
+    near_ends 'near after Windows line ends'
+    cmp -s "$dir/near-before" "$LESSONS_OUT" || fail 'Windows line ends change the result of near'
+  fi
+else
+  fail 'near with Windows line ends: could not be set up'
 fi
 
 order="$(full)" || lessons_done 1
@@ -644,8 +720,10 @@ if shape "$order" 's.recreated(p); open(os.path.join(p, "recreated"), "w").close
   lessons_run "$order" all
   lessons_expect_clean all || fail 'topics created in another order: all is not clean'
 fi
-if shape "$order/framework/lessons/topics/$first_topic.md" 's.write(p, s.read(p).rstrip(b"\n"))'; then
-  lessons_run "$order" all
+unended="$(full)" || lessons_done 1
+if lessons_copy_clean "$unended" all &&
+  shape "$unended/framework/lessons/topics/$first_topic.md" 's.write(p, s.read(p).rstrip(b"\n"))'; then
+  lessons_run "$unended" all
   lessons_expect_fault all fmt-blank "$(lessons_topic_rel "$first_topic")" || fail 'a topic without a final newline: want exactly one fmt-blank'
 fi
 
@@ -679,7 +757,24 @@ if foreign:
     print("not in the standard library: " + " ".join(foreign))
     sys.exit(1)
 PY
-grammar() { python3 -I "$LESSONS_TMP/grammar.py" "$1" 2>&1; }
+# feature_version does not reject all that 3.8 rejects, and no grammar sees a name
+# that is newer than 3.8. Where a python3.8 exists it compiles the source and runs
+# mode all on the real files; elsewhere the leg says "grammar only".
+old_python="$(command -v python3.8)" || old_python=""
+grammar() {
+  if [ -n "$old_python" ]; then
+    "$old_python" -I -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' \
+      "$1" > /dev/null 2>&1 || { printf 'not the grammar of 3.8\n'; return 1; }
+  fi
+  python3 -I "$LESSONS_TMP/grammar.py" "$1" 2>&1
+}
+runs_on_old() {
+  # runs_on_old <script> <mode> -- under 3.8 the mode is clean on the real files
+  local last
+  "$old_python" -I "$1" --root "$repo" "$2" > "$LESSONS_TMP/old-out" 2>&1 < /dev/null || return 1
+  last="$(tail -n 1 "$LESSONS_TMP/old-out")"
+  case "$last" in "RESULT $2 faults=0 "*) : ;; *) return 1 ;; esac
+}
 
 said="$(grammar "$LESSONS_CHECK")" || fail "check.py: $said"
 new_dir
@@ -698,6 +793,22 @@ planted_source 'N51 a match statement' \
   's.write(p, s.read(p) + b"\nmatch 1:\n    case 1:\n        pass\n")' 'not the grammar of 3.8'
 planted_source 'N52 a module of nobody' \
   's.write(p, s.read(p) + b"\nimport sample_extra_module\n")' 'not in the standard library: sample_extra_module'
+if [ -n "$old_python" ]; then
+  planted_source 'N51 a quote inside the same quotes of an f-string' \
+    's.write(p, s.read(p) + b"""\nX = f"{"a"}"\n""")' 'not the grammar of 3.8'
+  runs_on_old "$LESSONS_CHECK" all ||
+    fail "check.py: mode all is not clean under 3.8: $(tail -n 3 "$LESSONS_TMP/old-out")"
+  cp "$LESSONS_CHECK" "$dir/check.py"
+  if shape "$dir/check.py" 's.write(p, s.read(p).replace(b"\ndef ", b"\n_newer = \"ab\".removeprefix(\"a\")\ndef ", 1))'; then
+    if runs_on_old "$dir/check.py" format; then
+      fail 'a name newer than 3.8: the changed copy runs under 3.8'
+    else
+      command grep -q 'removeprefix' "$LESSONS_TMP/old-out" || fail 'a name newer than 3.8: went red for another reason'
+    fi
+  fi
+else
+  printf 'tool: no python3.8 here: grammar only\n'
+fi
 
 # ---- stand-ins: the checks above can fail (N3, N49, N4, N5, N14, N50, N53) -----------------
 #
@@ -793,8 +904,9 @@ else
   fail 'fault N5: could not be set up'
 fi
 
-project_text 7 > "$proj/.wave/lessons.md"
+project_text > "$proj/.wave/lessons.md"
 rm -f "$proj/docs/wave-lessons.md"
+wrong_next "$proj/.wave/lessons.md"
 judged 'control, writes nothing' '' unchanged 'control' "$stands/pass-through.py" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
 judged 'fault N14' 'the project folder changed' unchanged 'N14' "$stands/mends.py" "$clean_root" "$proj" project "$proj/.wave/lessons.md"
 
