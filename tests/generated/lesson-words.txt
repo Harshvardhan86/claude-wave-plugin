@@ -19,6 +19,7 @@ accepting
 accepts
 access
 accessibility
+accessible
 account
 account's
 accounts
@@ -31,6 +32,7 @@ action
 active
 acts
 actual
+actually
 ad
 add
 added
@@ -43,6 +45,7 @@ addresses
 adds
 adjacent
 adjusting
+adjustment
 admin
 administrator
 administrator's
@@ -180,6 +183,7 @@ asset's
 assets
 assign
 assigned
+assistive
 assume
 assumed
 assumes
@@ -339,6 +343,7 @@ business
 busy
 but
 button
+button's
 buttons
 by
 bypass
@@ -410,6 +415,7 @@ channel
 charts
 chat
 check
+checkbox
 checked
 checking
 checklist
@@ -427,6 +433,7 @@ choice
 choices
 choose
 choosing
+chose
 chosen
 circle
 cite
@@ -450,6 +457,7 @@ cleaned
 cleaner
 cleaning
 cleanly
+cleans
 cleanup
 cleanups
 clear
@@ -771,6 +779,7 @@ destructive
 detached
 details
 detect
+detecting
 detector
 detectors
 deterministic
@@ -810,6 +819,7 @@ disappearing
 disappears
 discard
 discarded
+discarding
 discards
 disconnect
 disconnected
@@ -862,6 +872,7 @@ drive
 driver
 drives
 drop
+dropdown
 dropped
 dropping
 drops
@@ -981,6 +992,7 @@ excuse
 executed
 executes
 execution
+exempt
 exempts
 exercise
 exercised
@@ -1205,6 +1217,7 @@ growing
 grows
 guarantee
 guard
+guarded
 guards
 guessed
 guesses
@@ -1516,6 +1529,7 @@ lint
 list
 listed
 listener
+listeners
 listening
 listing
 listings
@@ -1537,6 +1551,7 @@ location
 locations
 locator
 lock
+locked
 lockfile
 locking
 locks
@@ -2211,7 +2226,9 @@ refactor
 refer
 reference
 references
+refills
 refresh
+refreshes
 refreshing
 refusal
 refusals
@@ -2367,6 +2384,7 @@ result
 resulting
 results
 resume
+resumed
 resumes
 retained
 retention
@@ -2593,6 +2611,7 @@ siblings
 side
 side's
 sides
+sighted
 sign
 signal
 signals
@@ -2637,6 +2656,7 @@ slowness
 small
 smallest
 smoke
+snaps
 snapshot
 snapshots
 snippet
@@ -2773,6 +2793,7 @@ success
 successes
 successful
 such
+suggestion
 suggests
 suite
 suites
@@ -2841,6 +2862,7 @@ teaches
 team
 teardown
 technical
+technology
 tell
 tells
 template
@@ -2989,6 +3011,7 @@ type
 typed
 types
 typical
+typing
 unable
 unannounced
 unapproved
