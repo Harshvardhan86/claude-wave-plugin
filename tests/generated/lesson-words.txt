@@ -205,6 +205,7 @@ backstop
 backup
 backups
 bad
+badly
 bare
 barrier
 base
@@ -426,6 +427,7 @@ closely
 closes
 closing
 closure
+clue
 code
 code's
 codebase
@@ -521,7 +523,10 @@ constants
 constraint
 consulted
 consumer
+consumer's
 consumers
+consumes
+consuming
 contacts
 contain
 container
@@ -688,6 +693,7 @@ details
 detect
 detector
 deterministic
+developer
 development
 deviation
 diagnose
@@ -721,6 +727,7 @@ disappears
 discard
 discarded
 discards
+disconnected
 disconnects
 discovered
 disk
@@ -770,6 +777,7 @@ dry
 duplicate
 duplicates
 durable
+durably
 duration
 during
 each
@@ -807,6 +815,7 @@ encodes
 end
 ended
 endpoint
+endpoints
 ends
 enforce
 enforces
@@ -901,6 +910,7 @@ exploratory
 export
 expose
 exposed
+exposes
 exposure
 expressions
 external
@@ -1030,6 +1040,7 @@ full
 function
 functions
 further
+gains
 gap
 gaps
 gate
@@ -1228,6 +1239,7 @@ integrated
 integration
 intended
 intent
+intentions
 interactions
 interface
 interfaces
@@ -1265,6 +1277,7 @@ itself
 job
 jobs
 join
+joins
 journey
 judge
 judges
@@ -1297,6 +1310,7 @@ land
 landed
 lands
 language
+languages
 lapses
 large
 larger
@@ -1410,6 +1424,7 @@ lowering
 lucky
 lump
 made
+magnitude
 mail
 mailbox
 main
@@ -1485,6 +1500,7 @@ method
 methods
 metric
 middle
+midway
 migrated
 migrates
 migration
@@ -1618,6 +1634,7 @@ older
 oldest
 omit
 omits
+omitted
 on
 once
 one
@@ -1642,6 +1659,7 @@ order
 ordered
 ordering
 orderings
+orders
 ordinary
 original
 originals
@@ -1840,6 +1858,7 @@ produce
 produced
 producer
 producer's
+producers
 produces
 producing
 product
@@ -2104,6 +2123,7 @@ rerun
 reruns
 resembles
 resend
+resent
 reservation
 reserve
 reset
@@ -2114,6 +2134,7 @@ resolve
 resolved
 resolves
 resource
+resources
 respect
 response
 responses
@@ -2154,6 +2175,7 @@ retyped
 reusable
 reuse
 reused
+reuses
 revalidation
 reveal
 reversed
@@ -2348,6 +2370,7 @@ shutdown
 sibling
 siblings
 side
+side's
 sides
 sign
 signal
@@ -2499,6 +2522,7 @@ submission
 submitted
 submitting
 submodule
+subscribes
 subset
 substitute
 subtract
@@ -2574,6 +2598,7 @@ technical
 tell
 tells
 template
+temporarily
 temporary
 tempting
 tend
@@ -2600,6 +2625,7 @@ there
 these
 they
 thing
+things
 think
 thinks
 third
@@ -2725,6 +2751,7 @@ unconfirmed
 uncovered
 uncovers
 undecided
+undefined
 under
 underlying
 understand
@@ -2751,6 +2778,7 @@ unmarked
 unmatched
 unmerged
 unmet
+unmocked
 unnecessary
 unneeded
 unnoticed
@@ -2764,6 +2792,7 @@ unread
 unreadable
 unregistered
 unrelated
+unreleased
 unresolved
 unreviewed
 unrun
