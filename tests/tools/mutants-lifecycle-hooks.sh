@@ -19,7 +19,7 @@
 # `--mutant <label>` runs only that row (used to re-check a single new
 # mutant without replaying the rest of the sweep).
 #
-# Fifty mutants. The first eight are the task-10-brief's own six plus the two properties the fix
+# Fifty-one mutants. The first eight are the task-10-brief's own six plus the two properties the fix
 # rounds added, which cases pinned and no mutant could break:
 #   1. the planning-path glob is unanchored (drops `^`/`$`)
 #   2. the trailer regex is loosened to the bare word "claude"
@@ -910,6 +910,18 @@ PY
 }
 WV_EXPECT[renderunchecked]=init-hook-render-fault
 wv_run_mutant renderunchecked scripts/wave-init.sh wv_body_renderunchecked 'init-hook-render-fault*'
+
+# The call of the step that moves the earlier wave's approvals, ledger and state
+# to the archive is gone, so a new wave inherits them. Killed by
+# init-earlier-wave-archived.
+wv_body_earlierwavekept() { cat <<'PY'
+old = '\nwv_archive_earlier_wave\n'
+assert old in s, "anchor missing: wave-init.sh's call of wv_archive_earlier_wave"
+s = s.replace(old, '\n', 1)
+PY
+}
+WV_EXPECT[earlierwavekept]=init-earlier-wave-archived
+wv_run_mutant earlierwavekept scripts/wave-init.sh wv_body_earlierwavekept 'init-earlier-wave-archived'
 
 # --- the table --------------------------------------------------------------
 

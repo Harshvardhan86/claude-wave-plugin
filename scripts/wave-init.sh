@@ -21,6 +21,11 @@
 # user's own at the path of the copy is moved to .wave/archive/, never deleted,
 # and a linked work tree without .wave/lessons.md gets a copy of the main one.
 #
+# A new wave starts clean: before the new state is built, the approval files
+# (all but scope.md), the token ledger and the state of the earlier wave are
+# moved to .wave/archive/. When that cannot be done as a whole, the start is
+# refused and they stay where they were.
+#
 # This is a lifecycle script, not a hook: it prints plain human-readable
 # lines (never the hook JSON shapes in scripts/hooks/lib.sh), uses `set -u`
 # (never `set -e`, Global Constraint 8), and exits non-zero on any rejected
@@ -187,10 +192,11 @@ WV_WAVE_DIR="$wave_dir"
 wv_lock_acquire || wv_die "could not take the wave lock $wave_dir/lock within 10s; another process is still writing state — retry once it finishes"
 
 # ---------------------------------------------------------------------------
-# 4. A pre-existing state.json: archive a closed one, refuse an active one
-#    unless --force, and archive whatever it was when replacing it. Held
-#    under the lock acquired above, so the read of `.status` and the
-#    subsequent archive/write cannot race a concurrent wv_state_update.
+# 4. A pre-existing state.json: replace a closed one, refuse an active one
+#    unless --force. Whatever it was, what belonged to that wave is moved to
+#    .wave/archive/ before the new state is built. Held under the lock acquired
+#    above, so the read of `.status` and the subsequent archive/write cannot
+#    race a concurrent wv_state_update.
 # ---------------------------------------------------------------------------
 
 if [ -e "$state_file" ]; then
@@ -204,12 +210,143 @@ if [ -e "$state_file" ]; then
     wv_lock_release
     wv_die "an active wave already exists at $state_file; run scripts/wave-close.sh first, or pass --force"
   fi
-  mkdir -p "$wave_dir/archive"
-  [ -n "$prior_started" ] || prior_started="unknown-$(date -u +%Y%m%dT%H%M%SZ)"
-  archive_target="$wave_dir/archive/${prior_started}-state.json"
-  mv -f "$state_file" "$archive_target"
-  printf 'wave-init.sh: archived the prior %s state to %s\n' "$prior_status" "$archive_target" >&2
+  # The start time names files of the archive, so it must be usable in a name.
+  case "$prior_started" in
+    ''|*[!A-Za-z0-9:._+-]*) prior_started="unknown-$(date -u +%Y%m%dT%H%M%SZ)" ;;
+  esac
 fi
+
+wv_archive_refuse() {
+  wv_lock_release
+  wv_die "$*"
+}
+
+wv_archive_move() {
+  # wv_archive_move <file> <full target name> -- one move of the step below,
+  # noted in moved_from and moved_to so that it can be put back. After a failure,
+  # which its `failed` and `failed_in` say, nothing more is moved.
+  local err
+  [ -z "$failed" ] || return 0
+  if err="$(mv -- "$1" "$2" 2>&1)"; then
+    moved_from+=("$1")
+    moved_to+=("$2")
+  else
+    failed="could not move $1 to $2: ${err%%$'\n'*}"
+    failed_in="${1%/*}"
+  fi
+}
+
+# What belongs to the earlier wave must not count for the new one: an approval
+# opens its gate by being there, and the budget gate adds up the whole ledger.
+# Its approval files, its ledger and its state go to the archive as a whole, or
+# the start is refused with all of them where they were. Everything that can be
+# checked is checked before anything is moved. scope.md stays: it is a dated log
+# of answers and no gate reads it.
+wv_archive_earlier_wave() {
+  local approvals="$wave_dir/approvals" ledger="$wave_dir/ledger.jsonl"
+  local spool="$wave_dir/ledger.pending" archive="$wave_dir/archive"
+  local entry stamp base n=1 i err="" made=0 failed="" failed_in="" left=""
+  local -a found=() pending=() moved_from=() moved_to=()
+
+  if [ -e "$approvals" ] || [ -L "$approvals" ]; then
+    if [ -L "$approvals" ] || [ ! -d "$approvals" ]; then
+      wv_archive_refuse "$approvals is a link or is not a folder: put a real folder there or move it away, then start again"
+    fi
+    if [ ! -r "$approvals" ] || [ ! -x "$approvals" ]; then
+      wv_archive_refuse "cannot list $approvals: make it readable and writable, then start again"
+    fi
+    [ -w "$approvals" ] || wv_archive_refuse "cannot move files out of $approvals: make it writable, then start again"
+    for entry in "$approvals"/* "$approvals"/.[!.]* "$approvals"/..?*; do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      [ "${entry##*/}" = "scope.md" ] || found+=("$entry")
+    done
+  fi
+
+  if { [ -e "$ledger" ] || [ -L "$ledger" ]; } && [ ! -f "$ledger" ]; then
+    wv_archive_refuse "$ledger is not a regular file: move it away, then start again"
+  fi
+
+  # Ledger lines that a hook could not write yet belong to the earlier ledger.
+  if [ -d "$spool" ]; then
+    if [ ! -r "$spool" ] || [ ! -x "$spool" ]; then
+      wv_archive_refuse "cannot list $spool: make it readable and writable, then start again"
+    fi
+    for entry in "$spool"/*.json; do
+      [ -f "$entry" ] || continue
+      [ -r "$entry" ] || wv_archive_refuse "cannot read $entry: make it readable, then start again"
+      pending+=("$entry")
+    done
+  fi
+  if [ "${#pending[@]}" -gt 0 ]; then
+    [ -w "$spool" ] || wv_archive_refuse "cannot remove files from $spool: make it writable, then start again"
+    [ ! -e "$ledger" ] || [ -w "$ledger" ] || wv_archive_refuse "cannot add to $ledger: make it writable, then start again"
+  fi
+
+  if [ "${#found[@]}" -eq 0 ] && [ "${#pending[@]}" -eq 0 ] && [ ! -e "$ledger" ] && [ ! -e "$state_file" ]; then
+    return 0
+  fi
+
+  if [ -e "$archive" ] || [ -L "$archive" ]; then
+    [ -d "$archive" ] || wv_archive_refuse "$archive is not a folder: move it away, then start again"
+    if [ ! -w "$archive" ] || [ ! -x "$archive" ]; then
+      wv_archive_refuse "cannot write into $archive: make it writable, then start again"
+    fi
+  elif err="$(mkdir -- "$archive" 2>&1)"; then
+    made=1
+  else
+    wv_archive_refuse "cannot make $archive: ${err%%$'\n'*}: make $wave_dir writable, then start again"
+  fi
+
+  # Drained the way the hooks drain them; the lock is already held.
+  if [ "${#pending[@]}" -gt 0 ]; then
+    wv_ledger_drain_locked
+    for entry in "${pending[@]}"; do
+      [ -e "$entry" ] || continue
+      [ "$made" = "0" ] || rmdir -- "$archive" 2>/dev/null
+      wv_archive_refuse "could not add the pending ledger line $entry to $ledger: make $ledger and $spool writable, then start again"
+    done
+  fi
+
+  # One name for the three parts of a wave; nothing that is there is replaced.
+  stamp="${prior_started:-unknown-$(date -u +%Y%m%dT%H%M%SZ)}"
+  base="$archive/$stamp"
+  while [ -e "$base-approvals" ] || [ -L "$base-approvals" ] \
+    || [ -e "$base-ledger.jsonl" ] || [ -L "$base-ledger.jsonl" ] \
+    || [ -e "$base-state.json" ] || [ -L "$base-state.json" ]; do
+    n=$((n + 1))
+    base="$archive/$stamp.$n"
+  done
+
+  if [ "${#found[@]}" -gt 0 ]; then
+    if ! err="$(mkdir -- "$base-approvals" 2>&1)"; then
+      failed="cannot make $base-approvals: ${err%%$'\n'*}"
+      failed_in="$approvals"
+    fi
+    for entry in "${found[@]}"; do
+      wv_archive_move "$entry" "$base-approvals/${entry##*/}"
+    done
+  fi
+  [ ! -e "$ledger" ] || wv_archive_move "$ledger" "$base-ledger.jsonl"
+  # The state goes last: a start that is stopped before this leaves it in place.
+  [ ! -e "$state_file" ] || wv_archive_move "$state_file" "$base-state.json"
+
+  if [ -n "$failed" ]; then
+    for ((i = ${#moved_from[@]} - 1; i >= 0; i--)); do
+      mv -- "${moved_to[i]}" "${moved_from[i]}" 2>/dev/null || left="$left ${moved_to[i]}"
+    done
+    rmdir -- "$base-approvals" 2>/dev/null
+    [ "$made" = "0" ] || rmdir -- "$archive" 2>/dev/null
+    if [ -n "$left" ]; then
+      wv_archive_refuse "$failed; could not put back:$left; move these back below $wave_dir by hand, make $failed_in and $archive writable, then start again"
+    fi
+    wv_archive_refuse "$failed; the files of the earlier wave are where they were: make $failed_in and $archive writable, then start again"
+  fi
+
+  [ "${#found[@]}" -eq 0 ] || printf 'wave-init.sh: archived the earlier approvals to %s/\n' "$base-approvals" >&2
+  [ ! -e "$base-ledger.jsonl" ] || printf 'wave-init.sh: archived the earlier token ledger to %s\n' "$base-ledger.jsonl" >&2
+  [ ! -e "$base-state.json" ] || printf 'wave-init.sh: archived the prior %s state to %s\n' "$prior_status" "$base-state.json" >&2
+}
+wv_archive_earlier_wave
 
 # ---------------------------------------------------------------------------
 # 5. The rest of the directory set (the lock already exists — step 3).

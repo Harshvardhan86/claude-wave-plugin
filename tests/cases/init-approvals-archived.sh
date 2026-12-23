@@ -8,7 +8,8 @@
 #   in scope.md as before. A refused start moves nothing, and no empty archive
 #   folder is made. The real dispatch hook, run on the new wave, refuses what
 #   an approval of the earlier wave had allowed. The call is a line that is
-#   exactly wv_archive_approvals.
+#   exactly wv_archive_earlier_wave; it also moves the ledger and the state,
+#   and init-earlier-wave-archived judges those and the refusals.
 #
 # The real scripts and the real hook run from a small stand-in plugin tree.
 # Every planted fault is a wrapper with the same command line that calls the
@@ -63,8 +64,8 @@ import sys
 path = sys.argv[1]
 with open(path, "rb") as handle:
     lines = handle.read().split(b"\n")
-assert lines.count(b"wv_archive_approvals") == 1
-lines.remove(b"wv_archive_approvals")
+assert lines.count(b"wv_archive_earlier_wave") == 1
+lines.remove(b"wv_archive_earlier_wave")
 with open(path, "wb") as handle:
     handle.write(b"\n".join(lines))
 PY
@@ -118,14 +119,16 @@ start() {
 }
 
 printed() {
-  # printed -- what the last start in $P wrote, without paths and times.
+  # printed -- what the last start in $P wrote, without paths and times, and
+  # without the lines that name what was moved to the archive.
   { printf 'stdout:\n'; cat "$work/start.out"; printf 'stderr:\n'; cat "$work/start.err"; } \
-    | sed "s|$P|<p>|g" | norm
+    | sed "s|$P|<p>|g" | sed '\|^wave-init\.sh: archived .*<p>/\.wave/archive/|d' | norm
 }
 
 quiet_start() {
   # quiet_start <label> <wave id> <arguments...> -- the start prints what the
-  # same start of the plugin without the archive step prints, and no line more.
+  # same start of the plugin without the archive step prints, and no line more
+  # than the ones that name what was moved to the archive.
   local label="$1" keep_p="$P" keep_tree="$TREE" want got; shift
   rm -rf "$work/twin"; cp -a "$keep_p" "$work/twin"
   P="$(realpath "$work/twin")"; TREE="$nostep"
@@ -388,17 +391,19 @@ sc_same() {
 
 # ---- the call in the script --------------------------------------------------
 init="$WV_REPO_ROOT/scripts/wave-init.sh"
-calls="$(command grep -cx 'wv_archive_approvals' "$init")"
+calls="$(command grep -cx 'wv_archive_earlier_wave' "$init")"
+old="$(command grep -cx 'wv_archive_approvals' "$init")"
+[ "$old" = "0" ] || fail "scripts/wave-init.sh: the line 'wv_archive_approvals' must be gone, found $old"
 if [ "$calls" != "1" ]; then
-  fail "scripts/wave-init.sh: missing call: want exactly one line that is 'wv_archive_approvals', found ${calls:-none}"
+  fail "scripts/wave-init.sh: missing call: want exactly one line that is 'wv_archive_earlier_wave', found ${calls:-none}"
 else
-  at_call="$(command grep -nx 'wv_archive_approvals' "$init" | cut -d: -f1)"
-  at_state="$(command grep -nxF 'mv -f "$state_tmp" "$state_file"' "$init" | cut -d: -f1)"
-  at_loop="$(command grep -n '^for wv_pair in ' "$init" | cut -d: -f1)"
-  if [ -z "$at_state" ] || [ -z "$at_loop" ]; then
-    fail "scripts/wave-init.sh: missing anchor: the line that installs the state, or the loop that records the scope answers"
-  elif [ "$at_call" -le "$at_state" ] || [ "$at_call" -ge "$at_loop" ]; then
-    fail "scripts/wave-init.sh: wv_archive_approvals (line $at_call) must stand after line $at_state and before line $at_loop"
+  at_call="$(command grep -nx 'wv_archive_earlier_wave' "$init" | cut -d: -f1)"
+  at_refusal="$(command grep -n 'an active wave already exists' "$init" | head -n 1 | cut -d: -f1)"
+  at_build="$(command grep -n '^state_tmp="\$(mktemp ' "$init" | cut -d: -f1)"
+  if [ -z "$at_refusal" ] || [ -z "$at_build" ]; then
+    fail "scripts/wave-init.sh: missing anchor: the refusal of an active wave, or the line that begins the new state (state_tmp=)"
+  elif [ "$at_call" -le "$at_refusal" ] || [ "$at_call" -ge "$at_build" ]; then
+    fail "scripts/wave-init.sh: wv_archive_earlier_wave (line $at_call) must stand after line $at_refusal and before line $at_build"
   fi
 fi
 

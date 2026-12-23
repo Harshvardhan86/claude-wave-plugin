@@ -882,8 +882,10 @@ lesson("worktree-entries.R08", md(R08, "8.4 Cleanup Protocol"),
              "delete worktree and its branch immediately"])
 lesson("own-misses.R09", md(R09, "9.6 Known gaps"), ["project lessons file"])
 lesson("approvals-belong-to-a-wave.R11", md(R11, "11.4 Rule ids and remedies"),
-       ["An approval belongs to the wave it was given in: `wave-init.sh` moves the approval files of the earlier "
-        "wave to `.wave/archive/` when a new wave starts."])
+       ["An approval and the token ledger belong to the wave they were made in: `wave-init.sh` moves the approval "
+        "files, the ledger and the state of the earlier wave to `.wave/archive/` when a new wave starts, and "
+        "refuses the start if it cannot."],
+       gone=["An approval belongs to the wave it was given in"])
 lesson("paste-gate-skips-the-copy.R11", md(R11, "11.4 Rule ids and remedies"),
        [Together("`W-PASTE`", " not ", "`.wave/lesson-catalogue/`")])
 lesson("review-records.R12", md(R12, "12.2 CodeRabbit plugin"),

@@ -1,0 +1,598 @@
+#!/usr/bin/env bash
+# tests/cases/init-earlier-wave-archived.sh -- a new wave starts clean.
+#
+#   A start that replaces an earlier wave first moves what belonged to it to
+#   .wave/archive/: every file of .wave/approvals/ except scope.md to
+#   <previous start>-approvals/, the token ledger (pending lines drained into
+#   it) to <previous start>-ledger.jsonl, the state to
+#   <previous start>-state.json (unknown-<time>-... without an earlier state).
+#   Nothing is made for a part that has nothing to move. When that cannot be
+#   done as a whole, the start is refused: exit code not 0, nothing changed, no
+#   line says "archived", and one line names the path and ends the advice with
+#   "then start again". The call is a line that is exactly
+#   wv_archive_earlier_wave.
+#
+# The real scripts and the real dispatch hook run from a small stand-in plugin
+# tree. A move is made to fail with a stand-in for mv on PATH that fails for
+# one named file. Planted faults are wrappers that call the real script and
+# spoil one thing; a plant is judged only when the real script passes its leg.
+set -u
+
+# shellcheck source=tests/lib/assert.sh
+source "$(dirname "$0")/../lib/assert.sh"
+# shellcheck source=tests/lib/lessons.sh
+source "$(dirname "$0")/../lib/lessons.sh"
+
+name="$(basename "$0" .sh)"
+log="${WV_CASE_LOG:-$WV_RUN_TMP/logs/$name.log}"
+mkdir -p "$(dirname "$log")"
+rc=0
+fail() { printf 'ASSERT FAIL: %s\n' "$*" >&2; rc=1; }
+note() { printf 'NOTE: %s\n' "$*" >&2; }
+
+work="$(mktemp -d "$WV_RUN_TMP/$name.XXXXXX")" || { fail "no scratch folder"; exit 1; }
+wv_on_exit 'chmod -R u+rwX "$work" 2>/dev/null; [ "${WV_KEEP_TMP:-}" = "1" ] || rm -rf "$work"'
+
+# No git setting and no variable of the user or of the machine reaches a start.
+GIT_CONFIG_GLOBAL="$work/gitconfig"
+: > "$GIT_CONFIG_GLOBAL"
+GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+unset GIT_DIR GIT_WORK_TREE CLAUDE_PROJECT_DIR WV_LOCK_TIMEOUT_OVERRIDE
+
+S1="2001-02-03T04:05:06Z"
+# One ledger line far above twice the budget of TDE-GREEN, and a second one.
+SPEND='{"agent":"agent-earlier-1","phase":"TDE-GREEN","role":"executor","output":999999}'
+LATE='{"agent":"agent-earlier-2","phase":"TDE-GREEN","role":"executor","output":888888}'
+
+# ---- the stand-in plugin ------------------------------------------------
+stand="$work/plugin"
+mkdir -p "$stand/scripts" "$stand/hooks" "$stand/.claude-plugin" "$stand/framework/lessons/topics"
+cp -R "$WV_REPO_ROOT/scripts/." "$stand/scripts/" || fail "could not copy scripts/"
+cp -R "$WV_REPO_ROOT/hooks/." "$stand/hooks/" || fail "could not copy hooks/"
+cp "$WV_REPO_ROOT/.claude-plugin/plugin.json" "$stand/.claude-plugin/" || fail "could not copy the manifest"
+catalogue="$stand/framework/lessons"
+printf '# shell\n\n### L-0001 Quote every expansion\n' > "$catalogue/topics/shell.md"
+printf 'shell\tDoes the task edit a script?\n' > "$catalogue/topics.tsv"
+printf 'L-0003\tmerged into L-0001\n' > "$catalogue/retired.tsv"
+printf '# Project lessons\nNext id: P-0001\n' > "$catalogue/project-lessons-template.md"
+
+# The stand-in for mv: it fails when one of its arguments matches the pattern.
+real_mv="$(command -v mv)"
+mkdir -p "$work/bin"
+cat > "$work/bin/mv" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do
+  # shellcheck disable=SC2254
+  case "\$a" in
+    \$WV_MV_FAIL)
+      printf 'hit\n' >> "\$WV_MV_MARK"
+      printf 'mv: cannot move: Permission denied\n' >&2
+      exit 1 ;;
+  esac
+done
+exec "$real_mv" "\$@"
+EOF
+chmod +x "$work/bin/mv"
+
+# ---- helpers --------------------------------------------------------------
+TREE="$stand"
+PROB="$work/problems"
+P=""
+START_RC=0
+MV_FAIL=""
+
+bad() { printf '%s %s\n' "$1" "$2" >> "$PROB"; }
+
+newproj() {
+  P="$(realpath "$(mktemp -d "$work/proj.XXXXXX")")"
+  git -C "$P" init -q
+  git -C "$P" config user.email "wave-test@example.invalid"
+  git -C "$P" config user.name "Wave Test Harness"
+  : > "$P/README.md"
+  git -C "$P" add README.md
+  git -C "$P" commit -q -m init || bad SETUP "could not make the first commit of a new project"
+}
+
+start() {
+  # start <wave id> <extra arguments...> in $P with the scripts of $TREE.
+  local id="$1" path="$PATH"; shift
+  [ -z "$MV_FAIL" ] || path="$work/bin:$PATH"
+  ( cd "$P" && env -u CLAUDE_PROJECT_DIR PATH="$path" WV_MV_FAIL="$MV_FAIL" WV_MV_MARK="$work/mv.hit" \
+      bash "$TREE/scripts/wave-init.sh" --wave "$id" --mode full \
+      --no-ui --no-cr --no-vocabulary --no-behaviour-change --feature sample "$@" \
+      > "$work/start.out" 2> "$work/start.err" )
+  START_RC=$?
+  printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$START_RC" >> "$log"
+}
+
+said() { cat "$work/start.out" "$work/start.err"; }
+
+# The scratch folder carries the name of this case, which holds the word the
+# checks look for, so it is written <w> before a line is searched.
+plain() { sed "s|$work|<w>|g"; }
+
+said_archived() { said | plain | command grep 'archived'; }
+
+must_start() {
+  # must_start <label> <wave id> <arguments...>
+  local label="$1"; shift
+  start "$@"
+  [ "$START_RC" = "0" ] || bad SETUP "$label: the start ended $START_RC: $(cat "$work/start.err")"
+}
+
+edit_state() {
+  jq "$1" "$P/.wave/state.json" > "$work/state.tmp" && cat "$work/state.tmp" > "$P/.wave/state.json" \
+    || bad SETUP "could not edit the state file"
+}
+
+DENIED=""
+
+dispatch() {
+  # dispatch <wave> -- runs the real pre-agent.sh for TDE-GREEN on the current
+  # state, its phases taken from the fixture of the budget cases. DENIED is the
+  # rule id of a refusal, "none" when the dispatch passed.
+  local wave="$1" out code
+  cp "$P/.wave/state.json" "$work/state.keep"
+  jq --slurpfile f "$WV_TESTS_DIR/fixtures/state/p2-red.json" '.phases = $f[0].phases' \
+    "$work/state.keep" > "$P/.wave/state.json" || bad SETUP "could not seed the phase map"
+  out="$(cd "$P" && jq -cn --arg d "[W:$wave P:TDE-GREEN R:executor] make the tests pass" '{
+      session_id: "s", transcript_path: "transcript.jsonl", cwd: ".",
+      hook_event_name: "PreToolUse", tool_name: "Agent", tool_use_id: "t",
+      permission_mode: "default",
+      tool_input: {description: $d, prompt: "Do the thing.", subagent_type: "general-purpose", model: "sonnet"}
+    }' | env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/hooks/pre-agent.sh" 2> "$work/hook.err")"
+  code=$?
+  printf 'RAN scripts/hooks/pre-agent.sh %s exit=%s\n' "$name" "$code" >> "$log"
+  cp "$work/state.keep" "$P/.wave/state.json"
+  [ "$code" = "0" ] || bad SETUP "the dispatch hook ended $code: $(cat "$work/hook.err")"
+  DENIED="$(printf '%s' "$out" | jq -r 'select(.hookSpecificOutput.permissionDecision == "deny") | .hookSpecificOutput.permissionDecisionReason' 2>/dev/null \
+    | command grep -oE '^\[W-[A-Z0-9-]+\]' | tr -d '[]')"
+  [ -n "$DENIED" ] || DENIED=none
+}
+
+expect_dispatch() {
+  # expect_dispatch <tag> <label> <wave> <rule or none>
+  dispatch "$3"
+  [ "$DENIED" = "$4" ] || bad "$1" "$2: dispatch of TDE-GREEN: want $4, got $DENIED"
+}
+
+earlier_wave() {
+  # wave 1, started at S1. The callers add what it leaves behind.
+  newproj
+  must_start "first wave" 1
+}
+
+close_wave() { edit_state ".status = \"closed\" | .started = \"$S1\""; }
+
+leave_all() {
+  # two approvals beside scope.md, and a ledger.
+  printf 'approved: fix the findings\n' > "$P/.wave/approvals/bf-BC.md"
+  printf 'RESOLVED: the open question\n' > "$P/.wave/approvals/dr-open.md"
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+}
+
+holds() { ls -A "$1" 2>/dev/null | LC_ALL=C sort | tr '\n' ' '; }
+
+same_file() {
+  # same_file <tag> <label> <copy taken before> <file in the archive>
+  if [ ! -f "$4" ]; then
+    bad "$1" "$2: missing ${4#"$P"/} (the earlier wave's $1 was not archived)"
+  elif ! cmp -s "$3" "$4"; then
+    bad "$1" "$2: ${4#"$P"/} differs from what the earlier wave left"
+  fi
+}
+
+check_lines() {
+  # check_lines <label> -- a line that says "archived" names, by its full
+  # path, an entry of .wave/archive/ that exists, and no two name the same one.
+  local line e n t seen=" "
+  while IFS= read -r line; do
+    n=""
+    for e in "$P"/.wave/archive/*; do
+      [ -e "$e" ] || continue
+      t="<w>${e#"$work"}"
+      case "$line " in *"$t "* | *"$t/ "*) n="$t" ;; esac
+    done
+    if [ -z "$n" ]; then
+      bad SAID "$1: a line says archived and names no existing entry of .wave/archive/: [$line]"
+    else
+      case "$seen" in *" $n "*) bad SAID "$1: two lines say that $n was archived" ;; esac
+      seen="$seen$n "
+    fi
+  done < <(said_archived)
+}
+
+# ---- what a refused start must leave alone ---------------------------------
+snap() {
+  (
+    cd "$P/.wave" || exit 1
+    local -a at=()
+    local f
+    for f in state.json approvals ledger.jsonl ledger.pending archive lessons-brief.md .scorecard-printed; do
+      if [ -e "$f" ] || [ -L "$f" ]; then at+=("$f"); fi
+    done
+    find "${at[@]}" -printf '%y %p %l\n' | LC_ALL=C sort
+    find "${at[@]}" -type f -exec sha256sum {} + | LC_ALL=C sort
+  )
+}
+
+check_refused() {
+  # check_refused <label> <snapshot before> <path the line must hold> <word>
+  local label="$1" before="$2" path="$3" word="$4" after
+  [ "$START_RC" != "0" ] || bad REFUSED "$label: the start was not refused (exit 0)"
+  after="$(snap)"
+  [ "$before" = "$after" ] \
+    || bad REFUSED "$label: something of the earlier wave changed: $(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | command grep '^[<>]' | head -n 4 | tr '\n' ' ')"
+  if said_archived >/dev/null; then
+    bad SAID "$label: a refused start says archived: [$(said_archived | head -n 1)]"
+  fi
+  command grep -F -- "$path" "$work/start.err" | command grep -F 'then start again' | command grep -qF -- "$word" \
+    || bad REMEDY "$label: no line on standard error holds '$path', '$word' and 'then start again': [$(tr '\n' ' ' < "$work/start.err")]"
+}
+
+prepared() {
+  # a closed earlier wave that left approvals and a ledger, and a marker.
+  earlier_wave
+  leave_all
+  : > "$P/.wave/.scorecard-printed"
+  close_wave
+}
+
+# ---- scenarios -------------------------------------------------------------
+
+sc_budget() {
+  # sc_budget [forced] -- the ledger and the state go to the archive, and the
+  # new wave is not refused for the tokens of the earlier one.
+  local label="closed wave" a="" forced="${1:-}"
+  [ -z "$forced" ] || { label="active wave replaced with --force"; a="--force"; }
+  earlier_wave
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+  expect_dispatch SETUP "$label, earlier wave" 1 W-BUDGET
+  if [ -z "$forced" ]; then close_wave; else edit_state ".started = \"$S1\""; fi
+  cp "$P/.wave/ledger.jsonl" "$work/ledger.old"
+  cp "$P/.wave/state.json" "$work/state.old"
+  # shellcheck disable=SC2086
+  must_start "$label" 2 $a
+  [ ! -e "$P/.wave/ledger.jsonl" ] || bad LEDGER "$label: the new wave still has .wave/ledger.jsonl of the earlier one"
+  same_file LEDGER "$label" "$work/ledger.old" "$P/.wave/archive/${S1}-ledger.jsonl"
+  same_file STATE "$label" "$work/state.old" "$P/.wave/archive/${S1}-state.json"
+  [ "$(jq -r .wave "$P/.wave/state.json")" = "2" ] || bad SETUP "$label: the state is not the one of wave 2"
+  check_lines "$label"
+  expect_dispatch HOOK "$label, first dispatch of the new wave" 2 none
+  # control: the budget gate still counts what the new wave spends
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+  expect_dispatch SETUP "$label, new wave with a spend of its own" 2 W-BUDGET
+}
+
+sc_forced() { sc_budget forced; }
+
+sc_pending() {
+  # pending ledger lines are drained before the ledger is archived.
+  local kind label
+  for kind in both pending-only; do
+    label="pending lines ($kind)"
+    earlier_wave
+    : > "$work/want"
+    if [ "$kind" = "both" ]; then
+      printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+      printf '%s\n' "$SPEND" >> "$work/want"
+    fi
+    mkdir -p "$P/.wave/ledger.pending"
+    printf '%s\n' "$LATE" > "$P/.wave/ledger.pending/agent-earlier-2.json"
+    printf '%s\n' "$LATE" >> "$work/want"
+    close_wave
+    must_start "$label" 2
+    same_file LEDGER "$label" "$work/want" "$P/.wave/archive/${S1}-ledger.jsonl"
+    [ -z "$(holds "$P/.wave/ledger.pending")" ] \
+      || bad PENDING "$label: a pending line of the earlier wave is still in .wave/ledger.pending/"
+    expect_dispatch HOOK "$label, first dispatch of the new wave" 2 none
+  done
+}
+
+sc_gates() {
+  # an approval of the earlier wave no longer opens its gate.
+  earlier_wave
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+  printf 'approved: one more budget\n' > "$P/.wave/approvals/budget-TDE-GREEN.md"
+  cp "$P/.wave/approvals/budget-TDE-GREEN.md" "$work/approval.old"
+  cp "$P/.wave/approvals/scope.md" "$work/scope.old" || bad SETUP "the first start wrote no scope.md"
+  expect_dispatch SETUP "earlier wave, approved" 1 none
+  close_wave
+  must_start "approvals" 2
+  [ "$(holds "$P/.wave/approvals")" = "scope.md " ] \
+    || bad ARCHIVE "approvals: want only scope.md in .wave/approvals/, got [$(holds "$P/.wave/approvals")]"
+  same_file ARCHIVE "approvals" "$work/approval.old" "$P/.wave/archive/${S1}-approvals/budget-TDE-GREEN.md"
+  [ "$(holds "$P/.wave/archive/${S1}-approvals")" = "budget-TDE-GREEN.md " ] \
+    || bad ARCHIVE "approvals: the archive folder holds [$(holds "$P/.wave/archive/${S1}-approvals")], want the one approval and no scope.md"
+  head -c "$(wc -c < "$work/scope.old")" "$P/.wave/approvals/scope.md" | cmp -s - "$work/scope.old" \
+    || bad ARCHIVE "approvals: scope.md lost or changed its old lines"
+  check_lines "approvals"
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+  expect_dispatch HOOK "new wave, the earlier approval" 2 W-BUDGET
+  printf 'approved in wave 2\n' > "$P/.wave/approvals/budget-TDE-GREEN.md"
+  expect_dispatch HOOK "new wave, approved anew" 2 none
+}
+
+sc_no_state() {
+  # leftovers without an earlier state are archived under unknown-<time>.
+  local label="no earlier state" got
+  newproj
+  mkdir -p "$P/.wave/approvals"
+  printf 'approved: fix the findings\n' > "$P/.wave/approvals/bf-BC.md"
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+  cp "$P/.wave/ledger.jsonl" "$work/ledger.old"
+  must_start "$label" 1
+  got="$(holds "$P/.wave/archive" | sed -E 's/[0-9]{8}T[0-9]{6}Z/<t>/g')"
+  [ "$got" = "unknown-<t>-approvals unknown-<t>-ledger.jsonl " ] \
+    || bad LEDGER "$label: want unknown-<time>-approvals and unknown-<time>-ledger.jsonl in .wave/archive/, got [$got]"
+  [ ! -e "$P/.wave/ledger.jsonl" ] || bad LEDGER "$label: the ledger left behind is still the new wave's ledger"
+  check_lines "$label"
+}
+
+sc_nothing() {
+  # nothing is made for a part that has nothing to move.
+  local label
+  label="nothing at all"
+  newproj
+  must_start "$label" 1
+  [ -z "$(holds "$P/.wave/archive")" ] \
+    || bad EMPTY "$label: .wave/archive/ holds [$(holds "$P/.wave/archive")]"
+  label="only scope.md beside the state"
+  close_wave
+  must_start "$label" 2
+  [ "$(holds "$P/.wave/archive")" = "${S1}-state.json " ] \
+    || bad EMPTY "$label: want only ${S1}-state.json in .wave/archive/, got [$(holds "$P/.wave/archive")]"
+  check_lines "$label"
+  label="a ledger and no approval"
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+  edit_state '.status = "closed" | .started = "2002-02-03T04:05:06Z"'
+  must_start "$label" 3
+  [ "$(holds "$P/.wave/archive")" = "${S1}-state.json 2002-02-03T04:05:06Z-ledger.jsonl 2002-02-03T04:05:06Z-state.json " ] \
+    || bad EMPTY "$label: want the ledger and the state of that wave added and no approvals folder, got [$(holds "$P/.wave/archive")]"
+}
+
+sc_same() {
+  # two earlier waves with the same start time: both records survive.
+  local t
+  earlier_wave
+  printf '{"agent":"first","phase":"AC","output":1}\n' > "$P/.wave/ledger.jsonl"
+  close_wave
+  must_start "same start time, second" 2
+  printf '{"agent":"second","phase":"AC","output":1}\n' > "$P/.wave/ledger.jsonl"
+  close_wave
+  must_start "same start time, third" 3
+  for t in first second; do
+    command grep -rqF -- "\"agent\":\"$t\"" "$P/.wave/archive" 2>/dev/null \
+      || bad SAME "the ledger of the $t of two waves is in no file of .wave/archive/"
+  done
+  for t in 1 2; do
+    command grep -rqE "\"wave\": *\"$t\"" "$P/.wave/archive" 2>/dev/null \
+      || bad SAME "the state of wave $t is in no file of .wave/archive/"
+  done
+}
+
+# may_write <folder> -- true when this user can still write there.
+may_write() { if ( : > "$1/.probe" ) 2>/dev/null; then rm -f "$1/.probe"; return 0; fi; return 1; }
+
+sc_arch_locked() {
+  local before
+  prepared
+  chmod a-w "$P/.wave/archive"
+  if may_write "$P/.wave/archive"; then
+    note "leg skipped (archive folder not writable): this user may write everywhere"
+    chmod u+w "$P/.wave/archive"; return
+  fi
+  before="$(snap)"
+  start 2
+  check_refused "archive folder not writable" "$before" "$P/.wave/archive" writable
+  # the lock was released and the advice works
+  chmod u+w "$P/.wave/archive"
+  must_start "archive folder writable again" 2
+  [ -f "$P/.wave/archive/${S1}-ledger.jsonl" ] \
+    || bad LEDGER "archive folder writable again: the ledger was not archived"
+}
+
+sc_arch_file() {
+  local before
+  prepared
+  rm -rf "$P/.wave/archive"
+  printf 'a file the user left\n' > "$P/.wave/archive"
+  before="$(snap)"
+  start 2
+  check_refused "archive is a file" "$before" "$P/.wave/archive" ""
+}
+
+sc_appr_mode() {
+  # sc_appr_mode <chmod mode> <label> <word of the line>
+  local mode="$1" label="$2" word="$3" before
+  prepared
+  before="$(snap)"
+  chmod "$mode" "$P/.wave/approvals"
+  if { [ "$mode" = "u-r" ] && ls "$P/.wave/approvals" >/dev/null 2>&1; } \
+    || { [ "$mode" = "u-w" ] && may_write "$P/.wave/approvals"; }; then
+    note "leg skipped ($label): this user may do everything"
+    chmod u+rwx "$P/.wave/approvals"; return
+  fi
+  start 2
+  chmod u+rwx "$P/.wave/approvals"
+  check_refused "$label" "$before" "$P/.wave/approvals" "$word"
+}
+
+sc_appr_unlisted() { sc_appr_mode u-r "approvals folder cannot be listed" ""; }
+sc_appr_locked() { sc_appr_mode u-w "approvals folder cannot be written" writable; }
+
+sc_appr_link() {
+  local before target there
+  prepared
+  target="$(mktemp -d "$work/elsewhere.XXXXXX")"
+  cp -a "$P/.wave/approvals/." "$target/"
+  rm -rf "$P/.wave/approvals"
+  ln -s "$target" "$P/.wave/approvals"
+  there="$(cd "$target" && sha256sum ./*)"
+  before="$(snap)"
+  start 2
+  check_refused "approvals folder is a link" "$before" "$P/.wave/approvals" ""
+  [ "$there" = "$(cd "$target" && sha256sum ./*)" ] \
+    || bad REFUSED "approvals folder is a link: a file behind the link changed"
+}
+
+sc_appr_file() {
+  local before
+  prepared
+  rm -rf "$P/.wave/approvals"
+  printf 'a file the user left\n' > "$P/.wave/approvals"
+  before="$(snap)"
+  start 2
+  check_refused "approvals is a file" "$before" "$P/.wave/approvals" ""
+}
+
+sc_ledger_folder() {
+  local before
+  prepared
+  rm -f "$P/.wave/ledger.jsonl"
+  mkdir "$P/.wave/ledger.jsonl"
+  before="$(snap)"
+  start 2
+  check_refused "ledger is not a regular file" "$before" "$P/.wave/ledger.jsonl" ""
+}
+
+sc_mv() {
+  # sc_mv <label> <pattern of the file whose move fails>
+  local label="$1" before
+  prepared
+  before="$(snap)"
+  rm -f "$work/mv.hit"
+  MV_FAIL="$2"
+  start 2
+  MV_FAIL=""
+  [ -s "$work/mv.hit" ] || bad MOVE "$label: the start never moved that file into the archive with mv"
+  check_refused "$label" "$before" "$P/.wave/" ""
+}
+
+sc_mv_state() { sc_mv "the last move fails (state)" '*/.wave/archive/*-state.json'; }
+sc_mv_ledger() { sc_mv "the second move fails (ledger)" '*/.wave/archive/*-ledger.jsonl'; }
+sc_mv_approval() { sc_mv "the move of the second approval fails" '*/.wave/approvals/dr-open.md'; }
+
+sc_refused() {
+  # the refusals the script already has come first: nothing is moved.
+  local label before
+  earlier_wave
+  leave_all
+  mkdir -p "$P/.wave/ledger.pending"
+  printf '%s\n' "$LATE" > "$P/.wave/ledger.pending/agent-earlier-2.json"
+  for label in "active wave without --force" "broken state file"; do
+    [ "$label" != "broken state file" ] || printf '{"wave": "1", ' > "$P/.wave/state.json"
+    before="$(snap)"
+    start 2
+    [ "$START_RC" != "0" ] || bad REFUSED "$label: the start was not refused"
+    [ "$before" = "$(snap)" ] || bad REFUSED "$label: a refused start moved or changed something"
+  done
+}
+
+# ---- the call in the script --------------------------------------------------
+init="$WV_REPO_ROOT/scripts/wave-init.sh"
+calls="$(command grep -cx 'wv_archive_earlier_wave' "$init")"
+old="$(command grep -cx 'wv_archive_approvals' "$init")"
+[ "$old" = "0" ] || fail "scripts/wave-init.sh: the line 'wv_archive_approvals' must be gone, found $old"
+if [ "$calls" != "1" ]; then
+  fail "scripts/wave-init.sh: missing call: want exactly one line that is 'wv_archive_earlier_wave', found ${calls:-none}"
+else
+  at_call="$(command grep -nx 'wv_archive_earlier_wave' "$init" | cut -d: -f1)"
+  at_refusal="$(command grep -n 'an active wave already exists' "$init" | head -n 1 | cut -d: -f1)"
+  at_build="$(command grep -n '^state_tmp="\$(mktemp ' "$init" | cut -d: -f1)"
+  if [ -z "$at_refusal" ] || [ -z "$at_build" ]; then
+    fail "scripts/wave-init.sh: missing anchor: the refusal of an active wave, or the line that begins the new state (state_tmp=)"
+  elif [ "$at_call" -le "$at_refusal" ] || [ "$at_call" -ge "$at_build" ]; then
+    fail "scripts/wave-init.sh: wv_archive_earlier_wave (line $at_call) must stand after line $at_refusal and before line $at_build"
+  fi
+fi
+
+# ---- the real scripts ------------------------------------------------------
+declare -A real_red=()
+for sc in sc_budget sc_forced sc_pending sc_gates sc_no_state sc_nothing sc_same sc_arch_locked sc_arch_file \
+  sc_appr_unlisted sc_appr_locked sc_appr_link sc_appr_file sc_ledger_folder sc_mv_state sc_mv_ledger \
+  sc_mv_approval sc_refused; do
+  : > "$PROB"
+  "$sc"
+  while IFS= read -r line; do
+    fail "$sc: $line"
+    real_red[$sc]=1
+  done < "$PROB"
+done
+
+# ---- planted faults --------------------------------------------------------
+plant_tree() {
+  # plant_tree <id> ; the wrapper body on standard input. $real is the script.
+  local d="$work/plant-$1"
+  rm -rf "$d"; cp -R "$stand" "$d" || return 1
+  cp "$d/scripts/wave-init.sh" "$d/scripts/wave-init.real.sh" || return 1
+  BODY="$(cat)" lessons_plant "$d/scripts/wave-init.sh" <<'PY' || { fail "plant $1: not planted"; return 1; }
+import os
+import sys
+head = '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/wave-init.real.sh"\n'
+with open(sys.argv[1], "w") as handle:
+    handle.write(head + os.environ["BODY"] + "\n")
+PY
+  bash -n "$d/scripts/wave-init.sh" || { fail "plant $1: the wrapper does not parse"; return 1; }
+}
+
+judge() {
+  # judge <id> <scenario> <tag>...  -- every tag must turn red.
+  local id="$1" sc="$2" tag; shift 2
+  if [ -n "${real_red[$sc]:-}" ]; then
+    note "plant $id not judged: the real script already fails $sc"
+    return
+  fi
+  : > "$PROB"; TREE="$work/plant-$id"; "$sc"; TREE="$stand"
+  for tag in "$@"; do
+    command grep -q "^$tag " "$PROB" || fail "plant $id: not caught by the $tag check"
+  done
+}
+
+plant_tree ledger-back <<'EOF'
+bash "$real" "$@"; rc=$?
+if [ "$rc" = "0" ]; then
+  for f in .wave/archive/*-ledger.jsonl; do [ -f "$f" ] && mv "$f" .wave/ledger.jsonl; done
+fi
+exit $rc
+EOF
+judge ledger-back sc_budget LEDGER HOOK
+
+plant_tree state-gone <<'EOF'
+bash "$real" "$@"; rc=$?
+rm -f .wave/archive/*-state.json
+exit $rc
+EOF
+judge state-gone sc_budget STATE
+
+plant_tree approvals-back <<'EOF'
+bash "$real" "$@"; rc=$?
+if [ "$rc" = "0" ]; then
+  for d in .wave/archive/*-approvals; do [ -d "$d" ] && mv "$d"/* .wave/approvals/ && rmdir "$d"; done
+fi
+exit $rc
+EOF
+judge approvals-back sc_gates ARCHIVE HOOK
+
+plant_tree said-on-refusal <<'EOF'
+printf 'wave-init.sh: archived the prior closed state to nowhere\n' >&2
+exec bash "$real" "$@"
+EOF
+judge said-on-refusal sc_arch_file SAID
+
+plant_tree moved-early <<'EOF'
+[ -f .wave/ledger.jsonl ] && mkdir -p .wave/archive && mv .wave/ledger.jsonl .wave/archive/early-ledger.jsonl
+exec bash "$real" "$@"
+EOF
+judge moved-early sc_refused REFUSED
+
+plant_tree not-put-back <<'EOF'
+bash "$real" "$@"; rc=$?
+[ "$rc" = "0" ] || mv .wave/ledger.jsonl .wave/archive/kept-ledger.jsonl
+exit $rc
+EOF
+judge not-put-back sc_mv_state REFUSED
+
+printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$rc" >> "$log"
+exit $rc
