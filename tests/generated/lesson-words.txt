@@ -26,6 +26,7 @@ account
 account's
 accounts
 achieved
+acknowledged
 across
 act
 acted
@@ -55,6 +56,8 @@ administrator's
 administrators
 admission
 adopted
+adopting
+adopts
 advance
 advances
 advancing
@@ -162,6 +165,7 @@ arrival
 arrive
 arrived
 arrives
+arriving
 artefact
 artefacts
 artificial
@@ -208,6 +212,7 @@ attributes
 audience
 audit
 audited
+authenticated
 author
 author's
 authoritative
@@ -281,6 +286,8 @@ best
 better
 between
 beyond
+bind
+binding
 bit
 blame
 blamed
@@ -298,6 +305,7 @@ body
 boot
 boots
 border
+borrowed
 borrows
 bot
 both
@@ -334,6 +342,7 @@ browsers
 bucket
 budget
 buffer
+buffered
 buffers
 bug
 bugs
@@ -380,11 +389,13 @@ came
 can
 cancel
 cancellation
+cancelled
 cancels
 candidate
 cannot
 cap
 capability
+capacity
 capped
 capture
 captured
@@ -498,6 +509,7 @@ clue
 code
 code's
 codebase
+coded
 codes
 cold
 collaborator
@@ -633,6 +645,7 @@ converging
 conversation
 conversion
 convert
+converter
 converts
 convincing
 cookie
@@ -650,6 +663,7 @@ corrected
 correction
 corrections
 correctly
+corrects
 corrupt
 cost
 costs
@@ -708,6 +722,7 @@ dead
 deadline
 deadlock
 deadlocks
+debounce
 debug
 decide
 decided
@@ -722,6 +737,7 @@ declarations
 declare
 declared
 declares
+declaring
 declined
 decoder
 decodes
@@ -730,6 +746,7 @@ decorative
 dedicated
 default
 defaults
+defeats
 defect
 defective
 defects
@@ -800,6 +817,7 @@ destroys
 destruction
 destructive
 detached
+detail
 details
 detect
 detecting
@@ -849,6 +867,7 @@ disconnected
 disconnecting
 disconnects
 discovered
+disguises
 disk
 dismissal
 dismissed
@@ -945,6 +964,7 @@ enables
 enabling
 encoder
 encodes
+encrypted
 end
 ended
 ending
@@ -998,6 +1018,7 @@ everyone
 everything
 everywhere
 evidence
+evidenced
 exact
 exactly
 examined
@@ -1024,6 +1045,7 @@ exempt
 exempts
 exercise
 exercised
+exhausted
 exhaustive
 exist
 existed
@@ -1121,6 +1143,7 @@ finding
 findings
 finds
 fine
+finest
 finish
 finished
 finishes
@@ -1197,6 +1220,7 @@ freed
 freeze
 frequency
 fresh
+freshness
 friction
 from
 front
@@ -1345,6 +1369,7 @@ ideal
 identical
 identifier
 identifiers
+identifies
 identity
 idle
 idles
@@ -1396,6 +1421,7 @@ infrastructure
 inherit
 initial
 initialisers
+injected
 injects
 inline
 inner
@@ -1422,6 +1448,7 @@ instead
 instruction
 instructions
 instrument
+intake
 integer
 integrated
 integration
@@ -1487,6 +1514,7 @@ kept
 key
 keyed
 keys
+keystroke
 kill
 killed
 kills
@@ -1543,9 +1571,11 @@ leftovers
 legitimate
 lends
 length
+lengths
 lens
 let
 lets
+letter
 letters
 level
 library
@@ -1770,6 +1800,7 @@ moved
 moves
 much
 multi
+multiplies
 must
 n
 name
@@ -1829,6 +1860,7 @@ nothing
 notice
 noticed
 notices
+notifies
 notify
 now
 nowhere
@@ -1847,6 +1879,7 @@ observer
 observes
 obtain
 obvious
+occasional
 occur
 occurrences
 odd
@@ -1856,6 +1889,7 @@ offer
 offered
 offering
 offers
+offline
 offs
 offset
 offsets
@@ -1958,6 +1992,7 @@ packed
 page
 paged
 pages
+paging
 pair
 paired
 pairs
@@ -1984,6 +2019,7 @@ partitioned
 partly
 parts
 party
+party's
 pass
 passed
 passes
@@ -2111,6 +2147,7 @@ private
 privileged
 probe
 probes
+probing
 problem
 problems
 process
@@ -2158,7 +2195,9 @@ proven
 proves
 provide
 provider
+provider's
 provides
+proving
 proxy
 prune
 public
@@ -2185,12 +2224,14 @@ question
 questions
 queue
 queued
+queueing
 queues
 quick
 quickly
 quiet
 quietly
 quirk
+quota
 quote
 quoted
 quotes
@@ -2248,6 +2289,7 @@ rebuildable
 rebuilds
 rebuilt
 recalled
+receipt
 receive
 received
 receiver
@@ -2266,7 +2308,9 @@ recompute
 recomputed
 recomputes
 reconcile
+reconnect
 reconnected
+reconnects
 reconstructed
 record
 recorded
@@ -2361,6 +2405,7 @@ rendered
 rendering
 renders
 renew
+renews
 reopen
 reorganised
 repair
@@ -2422,6 +2467,7 @@ reserved
 reset
 resets
 reshapes
+residue
 resize
 resized
 resolution
@@ -2495,6 +2541,7 @@ revisions
 revoke
 revoked
 reword
+reworked
 rewrite
 rewrites
 rewriting
@@ -2600,6 +2647,7 @@ see
 seed
 seeded
 seeing
+seem
 seems
 seen
 sees
@@ -2634,6 +2682,7 @@ server's
 servers
 serves
 service
+service's
 services
 serving
 session
@@ -2691,6 +2740,7 @@ signals
 signature
 signed
 signing
+signs
 silence
 silent
 silently
@@ -2752,6 +2802,7 @@ sorts
 sound
 sounds
 source
+source's
 sources
 space
 spacing
@@ -2763,6 +2814,7 @@ specific
 specification
 speculation
 speed
+spelling
 spills
 split
 splits
@@ -2810,6 +2862,7 @@ status
 stay
 stayed
 stays
+steal
 steers
 step
 steps
@@ -2920,6 +2973,7 @@ synchronisation
 syncs
 synthetic
 system
+system's
 systems
 tab
 table
@@ -2932,8 +2986,10 @@ tags
 take
 taken
 takes
+taking
 tally
 target
+target's
 targets
 task
 tasks
@@ -2965,6 +3021,7 @@ than
 that
 the
 their
+theirs
 them
 theme
 themes
@@ -3010,6 +3067,7 @@ timer
 timers
 times
 timestamp
+timestamps
 timing
 tiny
 tip
@@ -3035,6 +3093,7 @@ tooling
 tools
 tooltip
 top
+topic
 topmost
 torn
 total
@@ -3056,6 +3115,7 @@ transcripts
 transfer
 transforms
 transition
+translates
 traps
 travel
 travels
@@ -3103,6 +3163,7 @@ unattached
 unattended
 unauthorised
 unavailable
+uncertain
 unchanged
 unchecked
 unclear
@@ -3199,6 +3260,7 @@ using
 usual
 usually
 vague
+vain
 valid
 validating
 validation
@@ -3326,6 +3388,7 @@ worked
 worker
 worker's
 workers
+workflow
 working
 works
 workspace
