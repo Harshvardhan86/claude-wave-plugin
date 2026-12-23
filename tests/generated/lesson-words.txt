@@ -1,4 +1,5 @@
 AC
+API
 Benefit
 N
 OPEN
@@ -101,6 +102,7 @@ ancestors
 ancestry
 and
 animation
+animations
 announce
 announced
 announces
@@ -185,6 +187,7 @@ attribute
 attributes
 audience
 audit
+audited
 author
 author's
 authoritative
@@ -269,18 +272,22 @@ bodies
 body
 boot
 boots
+border
 borrows
 bot
 both
 bound
 boundary
 bounded
+box
+boxes
 branch
 branch's
 branches
 breach
 breadth
 break
+breaker
 breaking
 breaks
 brief
@@ -313,6 +320,7 @@ business
 busy
 but
 button
+buttons
 by
 bypass
 bypassed
@@ -428,9 +436,11 @@ clearing
 clearly
 clears
 click
+clicks
 client
 client's
 clients
+clipped
 clock
 clocks
 clone
@@ -455,6 +465,7 @@ collects
 collide
 collides
 colour
+coloured
 column
 columns
 combination
@@ -464,6 +475,7 @@ combined
 combines
 come
 comes
+comfortable
 coming
 command
 commands
@@ -473,6 +485,7 @@ commit
 commits
 committed
 committer
+committing
 common
 compare
 compared
@@ -497,6 +510,7 @@ compliance
 component
 component's
 components
+composed
 compute
 computed
 computer
@@ -560,6 +574,7 @@ contract
 contradict
 contradicted
 contradicts
+contrast
 control
 controlled
 controls
@@ -583,6 +598,7 @@ correct
 corrected
 correction
 correctly
+corrupt
 cost
 costs
 could
@@ -620,6 +636,8 @@ daemon
 damage
 damages
 dangling
+dark
+dashboard
 data
 database
 databases
@@ -663,6 +681,7 @@ deferred
 defined
 defines
 definition
+degraded
 delay
 delayed
 delegated
@@ -708,6 +727,7 @@ design
 designed
 designer's
 designs
+desktop
 destination
 destroy
 destroyed
@@ -724,6 +744,7 @@ development
 deviation
 diagnose
 diagnosis
+diagram
 dialog
 did
 diff
@@ -788,9 +809,11 @@ down
 download
 downstream
 draft
+drag
 drain
 draw
 drawing
+drawn
 draws
 drift
 drifts
@@ -921,6 +944,7 @@ existing
 exists
 exit
 exits
+expanded
 expect
 expectation
 expected
@@ -948,8 +972,11 @@ external
 extra
 extract
 extracting
+eye
+facing
 fact
 factor
+fading
 fail
 failed
 failing
@@ -996,6 +1023,7 @@ find
 finding
 findings
 finds
+fine
 finish
 finished
 finishes
@@ -1030,9 +1058,12 @@ folded
 folder
 folders
 follow
+followed
 following
 follows
 fonts
+foot
+footers
 for
 forbade
 forbid
@@ -1071,6 +1102,7 @@ front
 frozen
 full
 function
+functional
 functions
 further
 gains
@@ -1118,6 +1150,7 @@ guards
 guessed
 guesses
 guesswork
+guidance
 guide
 habit
 had
@@ -1262,6 +1295,7 @@ inserted
 inserts
 inside
 inspect
+inspection
 install
 installation
 installed
@@ -1280,6 +1314,7 @@ integration
 intended
 intent
 intentions
+interaction
 interactions
 interactive
 interface
@@ -1323,6 +1358,7 @@ jobs
 join
 joins
 journey
+journeys
 judge
 judges
 judging
@@ -1348,6 +1384,7 @@ known
 knows
 label
 labelled
+labels
 lack
 lacks
 land
@@ -1575,6 +1612,7 @@ mistaken
 mistyped
 misunderstanding
 mix
+mixed
 mixes
 mock
 mocked
@@ -1609,6 +1647,7 @@ narrow
 narrowed
 narrowest
 native
+navigate
 navigation
 near
 nearby
@@ -1665,6 +1704,7 @@ numerator
 numeric
 object
 objects
+observation
 observe
 observed
 observes
@@ -1696,6 +1736,7 @@ onto
 op
 open
 opened
+opener
 opening
 opens
 operate
@@ -1740,11 +1781,13 @@ outranks
 outside
 over
 overall
+overflow
 overlap
 overlapping
 overlaps
 overlay
 overlays
+overprinted
 override
 overrides
 overrules
@@ -1841,6 +1884,7 @@ piped
 pipeline
 pipeline's
 pipelines
+pixels
 place
 place's
 placed
@@ -1899,6 +1943,7 @@ presses
 pressure
 prevent
 prevents
+preview
 previous
 print
 prints
@@ -2016,6 +2061,7 @@ reacts
 read
 readable
 reader
+reader's
 readers
 readiness
 reading
@@ -2135,11 +2181,13 @@ removes
 removing
 renamed
 renames
+render
 rendered
 rendering
 renders
 renew
 reopen
+reorganised
 repair
 repaired
 repairing
@@ -2197,6 +2245,8 @@ reserved
 reset
 resets
 reshapes
+resize
+resized
 resolution
 resolve
 resolved
@@ -2347,6 +2397,7 @@ screenshots
 script
 scripted
 scripts
+scroll
 search
 searchable
 searched
@@ -2413,6 +2464,7 @@ setup
 several
 severe
 severity
+shade
 shape
 shaped
 shapes
@@ -2513,7 +2565,9 @@ spares
 special
 specific
 specification
+speculation
 speed
+spills
 split
 splits
 spoil
@@ -2522,6 +2576,7 @@ spots
 spreads
 spreadsheet
 squash
+squeezed
 stable
 stack
 stacks
@@ -2571,7 +2626,9 @@ stored
 stores
 straight
 strategy
+stray
 stream
+stretched
 stretching
 strict
 stricter
@@ -2596,6 +2653,7 @@ stylesheet
 subfolders
 subject
 submission
+submit
 submitted
 submitting
 submodule
@@ -2698,6 +2756,7 @@ the
 their
 them
 theme
+themes
 themselves
 then
 theory
@@ -2707,6 +2766,7 @@ they
 thing
 things
 think
+thinking
 thinks
 third
 this
@@ -2834,8 +2894,10 @@ uncovered
 uncovers
 undecided
 undefined
+undelivered
 under
 underlying
+underneath
 understand
 understood
 undo
@@ -3043,6 +3105,7 @@ wrap
 wrapper
 wrapper's
 wrappers
+wraps
 write
 writer
 writes
