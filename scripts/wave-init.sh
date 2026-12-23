@@ -932,9 +932,15 @@ wv_prepare_lessons() {
     [ ! -L "$left" ] && [ -d "$left" ] && [ -f "$left/$WV_LESSONS_SCRATCH_MARK" ] || continue
     wv_lessons_drop "$left"
   done
-  if ! scratch="$(mktemp -d "$wave_dir/.lesson-catalogue.XXXXXX" 2>&1)"; then
-    err="${scratch%%$'\n'*}"
+  # The path is read from standard output alone: a program may print a warning
+  # beside a good result.
+  if ! scratch="$(mktemp -d "$wave_dir/.lesson-catalogue.XXXXXX" 2>/dev/null)"; then
     scratch=""
+    # Asked once more, for the cause only; a folder made this time is removed.
+    if err="$(mktemp -d "$wave_dir/.lesson-catalogue.XXXXXX" 2>&1)"; then
+      rmdir -- "${err##*$'\n'}" 2>/dev/null
+      err="the first try failed and gave no cause"
+    fi
   elif ! err="$({ printf 'temporary folder of wave-init.sh\n' > "$scratch/$WV_LESSONS_SCRATCH_MARK"; } 2>&1)"; then
     rm -rf -- "$scratch"
     scratch=""

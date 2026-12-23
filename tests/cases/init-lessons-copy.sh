@@ -1022,6 +1022,55 @@ leg_no_folder() {
   done
 }
 
+# ---- leg: a warning beside a good result --------------------------------------
+
+# A mktemp that prints one line on standard error, as a program loader does for
+# every program, notes the call, and then does what the real one does.
+WARN_DIR="$LESSONS_TMP/warning"
+mkdir -p "$WARN_DIR"
+{
+  printf '#!/usr/bin/env bash\nset -u\nreal=%q\n' "$(command -v mktemp)"
+  printf '%s\n' 'printf "%s\n" "$*" >> "$WV_WARNED"' 'echo "loader: a harmless warning" >&2' 'exec "$real" "$@"'
+} > "$WARN_DIR/mktemp"
+chmod +x "$WARN_DIR/mktemp"
+
+own_lines() {
+  # The lines that the script itself wrote, of the text on standard input.
+  command grep '^wave-init\.sh: ' | LC_ALL=C sort
+}
+
+leg_warning() {
+  local tree="$1" p c warned ctl said left key want
+  p="$(proj)"
+  c="$(proj)"
+  warned="$(mktemp "$LESSONS_TMP/warned.XXXXXX")"
+  START_ENV=("PATH=$WARN_DIR:$PATH" "WV_WARNED=$LESSONS_TMP/warned.control")
+  go "$OFF" "$c" 1
+  ctl="$(norm_err "$c" "$OFF" | own_lines)"
+  START_ENV=("PATH=$WARN_DIR:$PATH" "WV_WARNED=$warned")
+  go "$tree" "$p" 1
+  START_ENV=()
+  started "warning beside a good result" "$p" 1
+  command grep -qF -- "-d $p/.wave/" "$warned" \
+    || bad "warning beside a good result: setup: the stand-in was not asked for a folder below the wave folder"
+  same_copy "warning beside a good result" "$tree" "$p"
+  for key in wave topics "project lessons" template; do
+    case "$key" in
+      wave) want=1 ;;
+      topics) want="$p/.wave/lesson-catalogue/topics/" ;;
+      "project lessons") want="$p/.wave/lessons.md" ;;
+      template) want="$p/.wave/lesson-catalogue/project-lessons-template.md" ;;
+    esac
+    [ "$(brief_value "$p" "$key")" = "$want" ] \
+      || bad "warning beside a good result: the $key: line of the brief file reads '$(brief_value "$p" "$key")'"
+  done
+  said="$(norm_err "$p" "$tree" | own_lines)"
+  [ "$said" = "$ctl" ] \
+    || bad "warning beside a good result: the script says of the lessons: $(diff <(printf '%s\n' "$ctl") <(printf '%s\n' "$said") | command grep '^[<>]' | tr '\n' ' ')"
+  left="$(find "$p/.wave" -name '.lesson-catalogue.*')"
+  [ -z "$left" ] || bad "warning beside a good result: a temporary folder is left: $left"
+}
+
 # ---- running the legs and the planted faults ----------------------------------
 
 declare -A CLEAN=()
@@ -1101,7 +1150,7 @@ PY
   judge "$1" "$2" "$3" "$4" "$t"
 }
 
-for leg in leg_fresh leg_modes leg_renew leg_update leg_refused leg_missing leg_readonly leg_other leg_stopped leg_moment leg_no_python leg_incomplete leg_causes leg_no_folder; do
+for leg in leg_fresh leg_modes leg_renew leg_update leg_refused leg_missing leg_readonly leg_other leg_stopped leg_moment leg_no_python leg_incomplete leg_causes leg_no_folder leg_warning; do
   real "$leg"
 done
 
@@ -1170,6 +1219,8 @@ wrap N5 "the earlier copy stays" leg_no_folder "an earlier copy is left behind" 
   '[ -d "$S/old" ] && [ ! -e "$C" ] && "$realcp" -R "$S/old" "$C"'
 wrap N6 "a second line for one failure" leg_no_folder "standard error differs" '' \
   '[ -f "$W/lessons-brief.md" ] || echo "wave-init.sh: and no brief file" >&2'
+wrap N11 "a temporary folder stays" leg_warning "a temporary folder is left" '' \
+  'mkdir -p "$W/.lesson-catalogue.left"'
 edit K39 "lessons prepared after the lock is released" leg_moment "the lock was not held" move-after-release
 edit E2 "the start needs Python" leg_no_python "without Python, wave 1: the start ended with 1" needs-python
 
