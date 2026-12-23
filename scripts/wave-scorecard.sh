@@ -19,7 +19,9 @@
 # This is a lifecycle script, not a hook: it prints plain human-readable
 # text, uses `set -u` (never `set -e`, Global Constraint 8), and exits 0
 # with a clear message when there is no project, no wave, or no ledger to
-# score -- a scorecard with nothing to show is not an error.
+# score -- a scorecard with nothing to show is not an error. A state.json that
+# cannot be read or parsed is one: the script says so, exits 1 and writes
+# nothing, so an earlier scorecard stays as it is.
 #
 # Design choices this script makes that spec section 9 leaves open (no AC
 # in ac-final.md governs the scorecard's exact rendering), recorded here
@@ -77,6 +79,14 @@ fi
 wave_dir="$WV_ROOT/.wave"
 ledger="$wave_dir/ledger.jsonl"
 state_file="$wave_dir/state.json"
+
+if [ -f "$state_file" ]; then
+  [ -r "$state_file" ] \
+    || wv_die "$state_file cannot be read; make it readable, then run this again. Nothing was written."
+  # -s reads the whole file, so an empty one is not taken for a good one.
+  jq -es 'length > 0' "$state_file" >/dev/null 2>&1 \
+    || wv_die "$state_file is not valid JSON; repair or restore it, then run this again. Nothing was written."
+fi
 
 wv_sc_delivery="$(jq -r 'if has("delivery") then (.delivery|tostring) else empty end' "$state_file" 2>/dev/null)"
 [ "$wv_sc_delivery" = "null" ] && wv_sc_delivery=""
@@ -312,7 +322,8 @@ fi
 # 6. Lessons. The rows and their topics come from the map of the wave's own
 #    copy of the catalogue, never from the installed one. A block, a MISSES line
 #    and .wave/cl.md count only when they name this wave and their file is not
-#    older than its start. Nothing here changes the exit code or writes a file.
+#    older than its start; .wave/cl.md counts only when the row CL is done.
+#    Nothing here changes the exit code or writes into the project.
 # ---------------------------------------------------------------------------
 
 wv_sc_brief_value() {
@@ -323,13 +334,27 @@ wv_sc_brief_value() {
     }' "$wave_dir/lessons-brief.md" 2>/dev/null
 }
 
+wv_sc_mtime() {
+  # wv_sc_mtime <file> -> the time of its last change in epoch seconds, or
+  # nothing. Each system has at least one of the three forms.
+  local t
+  t="$(date -r "$1" +%s 2>/dev/null)"
+  case "$t" in ''|*[!0-9]*) t="$(stat -L -c %Y "$1" 2>/dev/null)" ;; esac
+  case "$t" in ''|*[!0-9]*) t="$(stat -L -f %m "$1" 2>/dev/null)" ;; esac
+  case "$t" in ''|*[!0-9]*) return 1 ;; esac
+  printf '%s' "$t"
+}
+
 wv_sc_fresh() {
   # wv_sc_fresh <file> -> 0 when the file is not older than the start of the
-  # wave, or when the state holds no start that can be read.
+  # wave, or when the state holds no start that can be read. A file whose age
+  # cannot be told counts, and the section says that ages were not checked.
   [ -n "$wv_sc_start" ] || return 0
   local changed
-  changed="$(date -r "$1" +%s 2>/dev/null)"
-  case "$changed" in ''|*[!0-9]*) return 1 ;; esac
+  if ! changed="$(wv_sc_mtime "$1")"; then
+    wv_sc_age_unknown=1
+    return 0
+  fi
   [ "$changed" -ge "$wv_sc_start" ]
 }
 
@@ -386,12 +411,15 @@ wv_sc_read_misses() {
 }
 
 wv_sc_project_lessons() {
-  # The line on the project lessons file: the checker's RESULT line, or why
-  # there is none.
-  local file result checker="$WV_PLUGIN_DIR/framework/lessons/check.py" reason=""
+  # The line on the project lessons file: the checker's RESULT line (with the
+  # command that lists the faults), or why the file was not checked.
+  local file result out status=0 errfile cause reason="" list=""
+  local checker="$WV_PLUGIN_DIR/framework/lessons/check.py"
   file="$(wv_sc_brief_value 'project lessons')"
   if [ -z "$file" ]; then
     reason="the brief file names no project lessons file"
+  elif { [ -e "$file" ] || [ -L "$file" ]; } && [ ! -f "$file" ]; then
+    reason="not a regular file: $file"
   elif [ ! -f "$file" ]; then
     reason="there is no project lessons file"
   elif ! command -v python3 >/dev/null 2>&1; then
@@ -399,32 +427,86 @@ wv_sc_project_lessons() {
   elif [ ! -f "$checker" ]; then
     reason="the plugin folder has no check.py"
   else
-    result="$(python3 -I "$checker" project "$file" 2>/dev/null | tail -n 1)"
+    errfile="$(mktemp 2>/dev/null)" || errfile=/dev/null
+    out="$(python3 -I "$checker" project "$file" 2>"$errfile")" || status=$?
+    cause="$(tail -n 1 "$errfile" 2>/dev/null)"
+    cause="${cause%$'\r'}"
+    [ "$errfile" = /dev/null ] || rm -f "$errfile"
+    result="${out##*$'\n'}"
+    # The checker ends 0 or 1; any other code is no result, whatever it printed.
+    [ "$status" -le 1 ] || result=""
     case "$result" in
-      'RESULT project faults='*) wv_sc_append "- project lessons: $result"; return 0 ;;
+      'RESULT project faults='*' files=0 '*)
+        # It read no file, so the figures say nothing about this one.
+        reason="$(printf '%s\n' "$out" | sed -n 's/^FAULT [^ ]* .*:[0-9][0-9]*: //p' | head -n 1)"
+        [ -n "$reason" ] || reason="the checker read no file" ;;
+      'RESULT project faults='*)
+        case "$result" in
+          *' faults=0 '*) : ;;
+          *) printf -v list '; to list them: python3 -I %q project %q' "$checker" "$file" ;;
+        esac
+        wv_sc_append "- project lessons: $result$list"
+        return 0 ;;
+      *)
+        reason="the checker gave no result${cause:+: $cause}" ;;
     esac
-    reason="the checker gave no result"
   fi
   wv_sc_append "- project lessons: not checked ($reason)"
 }
 
+wv_sc_cleanup_file() {
+  # For a done row CL: sets wv_sc_cl to the verdict on .wave/cl.md, and adds its
+  # MISSES lines when its first line names this wave.
+  local f="$wave_dir/cl.md" line
+  if [ ! -e "$f" ] && [ ! -L "$f" ]; then
+    wv_sc_cl="no file"
+  elif [ ! -f "$f" ] || [ ! -r "$f" ]; then
+    wv_sc_cl="file not readable"
+    wv_sc_miss_faults+=("- misses not readable: ${f#"$WV_ROOT"/}")
+  elif [ ! -s "$f" ]; then
+    wv_sc_cl="empty file"
+  else
+    line="$(head -n 1 "$f" 2>/dev/null)"
+    if [ "${line%$'\r'}" != "CLEANUP wave=$wv_wave_id" ]; then
+      wv_sc_cl="no CLEANUP wave=$wv_wave_id first line"
+      return 0
+    fi
+    wv_sc_cl="no block"
+    if wv_sc_fresh "$f" && wv_sc_has_block "$f"; then wv_sc_cl="block"; fi
+    wv_sc_read_misses "$f"
+  fi
+}
+
 wv_scorecard_lessons() {
-  local copy="$wave_dir/lesson-catalogue" topics rows done_codes code artifact f
-  local files found verdict started findings line
+  local copy="$wave_dir/lesson-catalogue" brief="$wave_dir/lessons-brief.md"
+  local topics rows="" done_codes code artifact f files found verdict started findings line reason=""
 
   wv_sc_append ""
   wv_sc_append "## Lessons"
   wv_sc_append ""
 
   topics="$(wv_sc_brief_value topics)"
-  if [ ! -d "$copy" ] || [ "$(wv_sc_brief_value wave)" != "$wv_wave_id" ] \
-    || [[ "$topics" == 'none ('* ]]; then
-    wv_sc_append "- lessons: not prepared for this wave"
+  if [ ! -d "$copy" ]; then
+    reason="(there is no copy of the catalogue)"
+  elif [ ! -f "$brief" ]; then
+    reason="(there is no brief file)"
+  elif [ ! -r "$brief" ]; then
+    reason="(the brief file cannot be read: $brief)"
+  elif [ "$(wv_sc_brief_value wave)" != "$wv_wave_id" ]; then
+    reason="(the brief file is of another wave)"
+  elif [[ "$topics" == 'none ('* ]]; then
+    reason="${topics#none }"
+  elif [ -n "$topics" ] && [ ! -d "$topics" ]; then
+    reason="(the brief file names a folder that does not exist: $topics)"
+  fi
+  if [ -n "$reason" ]; then
+    wv_sc_append "- lessons: not prepared for this wave $reason"
     return 0
   fi
 
   # The codes of every row that has a topic.
-  rows="$(awk -F'\t' '
+  # Only a regular file is read: a pipe at this path would never end.
+  [ ! -f "$copy/topics.tsv" ] || rows="$(awk -F'\t' '
     { sub(/\r$/, "") }
     NR > 1 && $1 != "-" && $1 !~ /^#/ && $3 != "-" && $3 != "" {
       n = split($3, code, ",")
@@ -435,11 +517,16 @@ wv_scorecard_lessons() {
     return 0
   fi
 
-  wv_sc_start=""
+  # The start is read by jq: not every date can parse a time it is given.
+  wv_sc_start="" wv_sc_age_unknown=0
   started="$(jq -r '.started // empty' "$state_file" 2>/dev/null)"
   if [ -n "$started" ]; then
-    wv_sc_start="$(date -u -d "$started" +%s 2>/dev/null)"
+    wv_sc_start="$(jq -r '.started | fromdateiso8601 | floor' "$state_file" 2>/dev/null)"
     case "$wv_sc_start" in *[!0-9]*) wv_sc_start="" ;; esac
+    # A time in another form than the start script writes is said, not dropped.
+    if [ -z "$wv_sc_start" ] && [[ "$started" == [0-9][0-9][0-9][0-9]-* ]]; then
+      wv_sc_age_unknown=1
+    fi
   fi
   done_codes="$(jq -r '.phases // {} | to_entries[] | select(.value.status? == "done") | .key' "$state_file" 2>/dev/null)"
 
@@ -450,24 +537,20 @@ wv_scorecard_lessons() {
   # row's artifact in hooks/phases.tsv; CL has none there and writes cl.md.
   while IFS=$'\037' read -r code artifact; do
     command grep -qxF -- "$code" <<<"$done_codes" || continue
-    [ "$code" != CL ] || artifact=".wave/cl.md"
+    if [ "$code" = CL ]; then
+      wv_sc_cleanup_file
+      ! command grep -qxF -- "$code" <<<"$rows" || wv_sc_append "- $code: $wv_sc_cl"
+      continue
+    fi
     case "$artifact" in ''|-) continue ;; esac
     files=()
     # The last part of an artifact may be a pattern (the checkpoint files).
     for f in "$WV_ROOT/${artifact%/*}"/${artifact##*/}; do
       [ -f "$f" ] || continue
-      # .wave/cl.md is this wave's only when its first line says so.
-      if [ "$code" = CL ]; then
-        line="$(head -n 1 "$f" 2>/dev/null)"
-        [ "${line%$'\r'}" = "CLEANUP wave=$wv_wave_id" ] || continue
-      fi
       files+=("$f")
     done
 
-    # cl.md is read for MISSES below, whether or not the CL row is done.
-    if [ "$code" != CL ]; then
-      for f in ${files[@]+"${files[@]}"}; do wv_sc_read_misses "$f"; done
-    fi
+    for f in ${files[@]+"${files[@]}"}; do wv_sc_read_misses "$f"; done
 
     command grep -qxF -- "$code" <<<"$rows" || continue
     verdict="no file"
@@ -483,16 +566,14 @@ wv_scorecard_lessons() {
   done < <(awk -F'\t' '$1 !~ /^#/ && $1 != "code" && $1 != "" { printf "%s\037%s\n", $1, $10 }' \
     "$WV_PLUGIN_DIR/hooks/phases.tsv" 2>/dev/null)
 
-  line="$(head -n 1 "$wave_dir/cl.md" 2>/dev/null)"
-  [ "${line%$'\r'}" != "CLEANUP wave=$wv_wave_id" ] || wv_sc_read_misses "$wave_dir/cl.md"
-
   if [ "$wv_sc_miss_lines" -gt 0 ]; then
     wv_sc_append "- misses: total=$wv_sc_total new=$wv_sc_new known=$wv_sc_known covered=$wv_sc_covered single=$wv_sc_single"
   elif [ "${#wv_sc_miss_faults[@]}" -eq 0 ]; then
-    findings="$(jq -r '[.phases // {} | .[] | .findings? | numbers] | add // 0' "$state_file" 2>/dev/null)"
+    findings="$(jq -r '[.phases // {} | .[] | .findings? | numbers] | if length == 0 then "unknown" else add end' "$state_file" 2>/dev/null)"
     wv_sc_append "- misses: not recorded (findings: ${findings:-unknown})"
   fi
   for line in ${wv_sc_miss_faults[@]+"${wv_sc_miss_faults[@]}"}; do wv_sc_append "$line"; done
+  [ "$wv_sc_age_unknown" = 0 ] || wv_sc_append "- lessons: age of the files not checked"
 
   wv_sc_project_lessons
 }

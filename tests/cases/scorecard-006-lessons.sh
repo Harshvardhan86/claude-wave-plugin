@@ -372,14 +372,12 @@ p_id_is_text() {
   return $ok
 }
 
-# A cl.md that is not this wave's: CL has no block and only bf-BC.md is counted.
-# Whether CL is then "no block" or "no file" is not ruled: both pass.
+# A cl.md without the first line of this wave: the line says what it lacks, and
+# only bf-BC.md is counted.
+cl_no_first_line() { printf -- '- CL: no CLEANUP wave=%s first line' "$WAVE_ID"; }
 expect_cl_not_counted() { # expect_cl_not_counted <script>
-  want="$BASE"; w '- CL: block' '- CL: no block'; w "$MB" "$M_BF_ONLY"
-  run_sc "$1"
-  read_section || return 1
-  body || return 1
-  same "$(printf '%s\n' "$BODY" | sed 's/^- CL: no file$/- CL: no block/')" "$want"
+  want="$BASE"; w '- CL: block' "$(cl_no_first_line)"; w "$MB" "$M_BF_ONLY"
+  expect_body "$1" "$want"
 }
 
 # AC-L111: the id in the CLEANUP line is not a pattern either.
@@ -396,7 +394,7 @@ p_id_text_brief() {
   local ok=0
   fix 1.2; clean "$1" || ok=1
   plant_edit .wave/lessons-brief.md 's/^wave: 1\.2$/wave: 1x2/'
-  expect_only "$1" "$NOT_PREPARED" || ok=1
+  expect_only "$1" "$(np_line other)" || ok=1
   return $ok
 }
 
@@ -456,7 +454,7 @@ p_checkpoints() {
 }
 
 # AC-L111, S3: .wave/cl.md counts only with CLEANUP wave=<id> as its first line.
-# Whether such a file is "no block" or "no file" is not ruled: both pass.
+# Such a file is there, so it is never shown as "no file" (D-176).
 p_cleanup_file() {
   local ok=0 kind
   for kind in earlier longer lower; do
@@ -466,11 +464,7 @@ p_cleanup_file() {
       longer)  plant_edit .wave/cl.md '1s/^CLEANUP wave=1$/CLEANUP wave=10/' ;;
       lower)   plant_edit .wave/cl.md '1s/^/Cleanup report\n/' ;;
     esac
-    want="$BASE"; w '- CL: block' '- CL: no block'; w "$MB" "$M_BF_ONLY"
-    run_sc "$1"
-    if read_section && body; then
-      same "$(printf '%s\n' "$BODY" | sed 's/^- CL: no file$/- CL: no block/')" "$want" || { why "cl.md, $kind"; ok=1; }
-    else ok=1; fi
+    expect_cl_not_counted "$1" || { why "cl.md, $kind"; ok=1; }
   done
   fix; plant_remove .wave/cl.md
   want="$BASE"; w '- CL: block' '- CL: no file'; w "$MB" "$M_BF_ONLY"
@@ -621,8 +615,22 @@ p_no_map() {
   return $ok
 }
 
-# AC-L214, S14.
+# AC-L214, S14, and D-176: each reason has its own line.
 NOT_PREPARED='- lessons: not prepared for this wave'
+MOVED="$WORK/moved/.wave/lesson-catalogue/topics/" # a folder that is never made
+np_line() { # np_line <kind> -> the one line of the section
+  local reason
+  case "$1" in
+    no-copy|old-start)         reason='there is no copy of the catalogue' ;;
+    no-brief)                  reason='there is no brief file' ;;
+    other|longer|earlier-copy) reason='the brief file is of another wave' ;;
+    none)                      reason='no catalogue found' ;;
+    failed)                    reason='the copy failed' ;;
+    moved)                     reason="the brief file names a folder that does not exist: $MOVED" ;;
+    *)                         reason="test error: no line for $1" ;;
+  esac
+  printf '%s (%s)' "$NOT_PREPARED" "$reason"
+}
 not_prepared_state() { # not_prepared_state <kind>: one reason, in a fresh project
   case "$1" in
     earlier-copy) fix; state_edit '.wave = "2"' ;;   # copy, brief and blocks of wave 1
@@ -636,6 +644,7 @@ not_prepared_state() { # not_prepared_state <kind>: one reason, in a fresh proje
     none)      plant_edit .wave/lessons-brief.md 's/^topics: .*/topics: none (no catalogue found)/' ;;
     failed)    plant_edit .wave/lessons-brief.md 's/^topics: .*/topics: none (the copy failed)/' ;;
     old-start) plant_remove .wave/lesson-catalogue; plant_remove .wave/lessons-brief.md ;;
+    moved)     plant_edit .wave/lessons-brief.md "s|^topics: .*|topics: $MOVED|" ;;
   esac
 }
 p_not_prepared() {
@@ -643,14 +652,13 @@ p_not_prepared() {
   fix; clean "$1" || ok=1
   for kind in ${NP_KINDS}; do
     not_prepared_state "$kind"
-    expect_only "$1" "$NOT_PREPARED" || { why "$kind"; ok=1; }
+    expect_only "$1" "$(np_line "$kind")" || { why "$kind"; ok=1; }
     { command grep -qx '## Passing tests' <<<"$OUT" && command grep -qx '## TDE-GREEN' <<<"$OUT"; } \
       || { why "$kind: the other sections are gone"; ok=1; }
   done
   return $ok
 }
-NP_ALL='no-copy no-brief other longer none failed old-start earlier-copy'
-NP_KINDS="$NP_ALL"
+NP_KINDS=''
 
 # AC-L197, S12: a file older than the start of the wave does not count.
 p_file_age() {
@@ -666,10 +674,7 @@ p_file_age() {
 
   fix; stamp "$P/.wave/cl.md" -1
   want="$BASE"; w '- CL: block' '- CL: no block'; w "$MB" "$M_BF_ONLY"
-  run_sc "$1"
-  if read_section && body; then
-    same "$(printf '%s\n' "$BODY" | sed 's/^- CL: no file$/- CL: no block/')" "$want" || { why "a cl.md older than the start"; ok=1; }
-  else ok=1; fi
+  expect_body "$1" "$want" || { why "a cl.md older than the start"; ok=1; }
 
   fix; stamp "$P/.wave/checkpoints/one-ccp.md" -1
   want="$BASE"; w '- CCP: block' '- CCP: no block'
@@ -740,6 +745,21 @@ checker_line() { # checker_line <file> -> the line the real checker gives for it
   python3 -I "$CHECKER" project "$1" 2>/dev/null | tail -n 1
 }
 
+# "- project lessons: <result>; to list them: <command>". The quoting of the
+# command is not ruled: it is run as printed and must end with the same result.
+faults_line() { # faults_line <result line>
+  local line head cmd got
+  line="$(project_line)"
+  head="- project lessons: $1; to list them: "
+  case "$line" in
+    "$head"'python3 -I '*) : ;;
+    *) why "section differs: want '${head}python3 -I <check.py> project <file>' as the last line, got '$line'"; return 1 ;;
+  esac
+  cmd="${line#"$head"}"
+  got="$(cd "$WORK" && bash -c "$cmd" 2>/dev/null | tail -n 1)"
+  [ "$got" = "$1" ] || why "section differs: the command '$cmd' does not end with '$1' but with '$got'"
+}
+
 p_project_real() { # p_project_real <script> <clean|fault>
   local ok=0 result faults=0
   fix
@@ -763,6 +783,7 @@ Next id: P-0002
     *) why "the checker does not give faults=$faults for the $2 fixture: '$result'"; return 1 ;;
   esac
   [ "$ok" = 0 ] || return 1
+  if [ "$faults" != 0 ]; then faults_line "$result"; return; fi
   [ "$(project_line)" = "- project lessons: $result" ] || why "section differs: want '- project lessons: $result' as the last line, got '$(project_line)'"
 }
 
@@ -820,7 +841,7 @@ PY
   printf '%s' "$d"
 }
 PLUG="$(mkplug stand-in)"
-STAND_IN_LINE='- project lessons: RESULT project faults=7 files=1 entries=3'
+STAND_IN_RESULT='RESULT project faults=7 files=1 entries=3'
 
 p_no_checker() { # p_no_checker <script of a plugin folder that lacks only check.py>
   fix
@@ -851,10 +872,11 @@ Next id: P-0001'
     esac
     rm -f "$PLUG/framework/lessons/check.py.args"
     run_sc "$1"
-    if read_section; then
-      [ "$(project_line)" = "$STAND_IN_LINE" ] || { why "section differs: $kind: want '$STAND_IN_LINE' last, got '$(project_line)'"; ok=1; }
-    else ok=1; fi
+    # Read before the printed command is run: that run records its own arguments.
     args="$(cat "$PLUG/framework/lessons/check.py.args" 2>/dev/null)"
+    if read_section; then
+      faults_line "$STAND_IN_RESULT" || { why "$kind"; ok=1; }
+    else ok=1; fi
     [ "$args" = "1
 project
 $path" ] || { why "$kind: want the checker run with -I and the arguments 'project $path', got '$(printf '%s' "$args" | tr '\n' ' ')'"; ok=1; }
@@ -893,6 +915,173 @@ p_no_installed() { # <script of a plugin folder without a catalogue>
   run_sc "$1"; not_checked
 }
 
+# ---- the fixes of the product scans (D-176) --------------------------------
+
+# SE-03: stand-ins for date, each refusing one option that not every system has.
+REAL_DATE="$(command -v date)"
+mkdate() { # mkdate <name> <case pattern of the refused arguments> -> the folder
+  local d="$WORK/date-$1"
+  mkdir -p "$d"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'for a in "$@"; do case "$a" in %s) echo "date: invalid option" >&2; exit 1 ;; esac; done\n' "$2"
+    printf 'exec %q "$@"\n' "$REAL_DATE"
+  } > "$d/date"
+  chmod +x "$d/date"
+  printf '%s' "$d"
+}
+NO_D="$(mkdate no-d '-d*|-u*d*|--date*')"
+NO_R="$(mkdate no-r '-r*|-u*r*|--reference*')"
+( PATH="$NO_D:$PATH"; date -d @0 >/dev/null 2>&1 ) && fail "not planted: the stand-in date takes -d"
+( PATH="$NO_R:$PATH"; date -r "$SC" >/dev/null 2>&1 ) && fail "not planted: the stand-in date takes -r"
+( PATH="$NO_D:$PATH"; date +%s >/dev/null 2>&1 ) && ( PATH="$NO_R:$PATH"; date +%s >/dev/null 2>&1 ) \
+  || fail "test error: a stand-in date does not run"
+AGE_UNKNOWN='- lessons: age of the files not checked'
+
+# Two old files and the rest fresh. With "may-not-tell", the script may instead
+# say that it cannot tell an age, and then counts the files as they are.
+p_age_tool() { # p_age_tool <script> <stand-in folder> <strict|may-not-tell>
+  local ok=0
+  ENVX=("PATH=$2:$PATH")
+  fix; stamp "$P/.wave/ac.md" -1; stamp "$P/.wave/bf-BC.md" -1
+  want="$BASE"; w '- AC: block' '- AC: no block'; w '- BF-BC: block' '- BF-BC: no block'; w "$MB" "$M_CL_ONLY"
+  run_sc "$1"
+  if read_section && body; then
+    if [ "$3" = strict ] || ! command grep -qxF -- "$AGE_UNKNOWN" <<<"$BODY"; then
+      same "$BODY" "$want" || { why "two files older than the start"; ok=1; }
+    else
+      same "$BODY" "$BASE
+$AGE_UNKNOWN" || { why "age not told"; ok=1; }
+    fi
+  else ok=1; fi
+  ENVX=()
+  return $ok
+}
+
+# SE2-05: a state file that cannot be parsed. Nothing is scored and nothing is
+# written.
+p_bad_state() {
+  local ok=0 kind earlier before
+  for kind in cut-off empty; do
+    for earlier in with without; do
+      fix
+      if [ "$earlier" = with ]; then
+        run_sc "$1"
+        [ -s "$P/.wave/scorecard.md" ] || { why "no earlier scorecard could be made"; return 1; }
+        cp -p "$P/.wave/scorecard.md" "$WORK/scorecard.earlier"
+      fi
+      case "$kind" in
+        cut-off) printf '{"wave": "1", "phases": {' > "$P/.wave/state.json" ;;
+        empty)   : > "$P/.wave/state.json" ;;
+      esac
+      before="$(snapshot)"
+      run_sc "$1"
+      [ "$RC" != 0 ] || { why "$kind state: the script ended with 0"; ok=1; }
+      case "$ERR" in
+        *state.json*'not valid JSON'*) : ;;
+        *) why "$kind state: standard error does not say that state.json is not valid JSON: '$ERR'"; ok=1 ;;
+      esac
+      if command grep -q '^# Wave ' <<<"$OUT"; then why "$kind state: a scorecard is printed"; ok=1; fi
+      if [ "$earlier" = with ]; then
+        cmp -s "$WORK/scorecard.earlier" "$P/.wave/scorecard.md" || { why "$kind state: the earlier scorecard was changed"; ok=1; }
+      else
+        [ ! -e "$P/.wave/scorecard.md" ] || { why "$kind state: a scorecard file was written"; ok=1; }
+      fi
+      [ "$(snapshot)" = "$before" ] || { why "$kind state: the script wrote something"; ok=1; }
+    done
+  done
+  return $ok
+}
+
+# The body is BASE and the last line is exactly "not checked (<reason>)".
+not_checked_as() { # not_checked_as <script> <reason>
+  local line="- project lessons: not checked ($2)"
+  run_sc "$1"
+  read_section || return 1
+  body || return 1
+  [ "$(project_line)" = "$line" ] || { why "section differs: want '$line' as the last line, got '$(project_line)'"; return 1; }
+  same "$BODY" "$BASE"
+}
+
+# SE2-06, SE-14, ES-05: a result with files=0 is no result on the project file.
+p_read_nothing() { # p_read_nothing <script of the plugin whose checker reads no file>
+  fix; not_checked_as "$1" 'no topic file'
+}
+# The same with the real checker and a project file that may not be read.
+p_project_unreadable() {
+  local ok=0 first
+  fix; clean "$1" || ok=1
+  chmod 000 "$P/.wave/lessons.md"
+  if [ -r "$P/.wave/lessons.md" ]; then why "not planted: the file can still be read"; return 1; fi
+  first="$(python3 -I "$CHECKER" project "$P/.wave/lessons.md" 2>/dev/null | sed -n 's/^FAULT [^ ]* .*:[0-9][0-9]*: //p' | head -n 1)"
+  [ -n "$first" ] || { why "the checker gives no fault for a file that cannot be read"; return 1; }
+  not_checked_as "$1" "$first" || ok=1
+  chmod 600 "$P/.wave/lessons.md"
+  return $ok
+}
+# SE2-08: something that is not a file stands where the file belongs.
+p_project_folder() {
+  local ok=0
+  fix; clean "$1" || ok=1
+  plant_remove .wave/lessons.md; mkdir "$P/.wave/lessons.md"
+  not_checked_as "$1" "not a regular file: $P/.wave/lessons.md" || ok=1
+  return $ok
+}
+# SE2-14: an exit code above 1 is no result; a crash keeps its cause.
+p_checker_exit() { # p_checker_exit <script of the plugin whose checker ends 3>
+  fix; not_checked_as "$1" 'the checker gave no result'
+}
+p_checker_crash() { # p_checker_crash <script of the plugin whose checker raises>
+  fix; not_checked_as "$1" 'the checker gave no result: ValueError: sample cause'
+}
+
+# SE-11, BS-8, ES-09: a cl.md that is there is never "no file".
+p_cleanup_named() { # p_cleanup_named <script> <empty|unreadable>
+  local ok=0 status line
+  for status in done running; do
+    fix; clean "$1" || ok=1
+    [ "$status" = done ] || state_edit '.phases.CL = {status: "running"}'
+    case "$2" in
+      empty) : > "$P/.wave/cl.md"; stamp "$P/.wave/cl.md"; line='- CL: empty file' ;;
+      unreadable)
+        chmod 000 "$P/.wave/cl.md"
+        if [ -r "$P/.wave/cl.md" ]; then why "not planted: cl.md can still be read"; return 1; fi
+        line='- CL: file not readable' ;;
+    esac
+    want="$BASE"; w "$MB" "$M_BF_ONLY"
+    if [ "$status" = done ]; then
+      w '- CL: block' "$line"
+      [ "$2" != unreadable ] || want="$want
+- misses not readable: cl.md"
+    else
+      w '- CL: block' ''
+    fi
+    run_sc "$1"
+    if read_section && body; then
+      # Beside a report on a file that cannot be read the totals are not ruled.
+      if [ "$status.$2" = done.unreadable ]; then
+        same "$(reports | sed '/^- misses: total=/d')" "$(printf '%s\n' "$want" | sed '/^- misses: total=/d')" \
+          || { why "$2 cl.md, CL $status"; ok=1; }
+      else
+        same "$BODY" "$want" || { why "$2 cl.md, CL $status"; ok=1; }
+      fi
+    else ok=1; fi
+    chmod 600 "$P/.wave/cl.md"
+  done
+  return $ok
+}
+
+# SE-13: no row recorded a count, so no number is known.
+p_findings_unknown() {
+  local ok=0
+  fix; clean "$1" || ok=1
+  plant_edit .wave/bf-BC.md '/^MISSES: /d'; plant_edit .wave/cl.md '/^MISSES: /d'
+  state_edit 'del(.phases[].findings)'
+  want="$BASE"; w "$MB" '- misses: not recorded (findings: unknown)'
+  expect_body "$1" "$want" || ok=1
+  return $ok
+}
+
 # ---- changed copies --------------------------------------------------------
 
 # mkwrap <name> <real script> <code before> <code after>: the same command line;
@@ -921,6 +1110,25 @@ N84="$(mkwrap n84 "$PLUG_LESS/scripts/wave-scorecard.sh" "cp $(printf '%q' "$PLU
 
 # N17: the section printed above the rest.
 N17="$(mkwrap n17 "$SC" '' 'out="$(printf "%s\n" "$out" | awk '\''$0 == "## Lessons" { on = 1 } on { moved = moved $0 "\n"; next } { rest = rest $0 "\n" } END { printf "%s%s", moved, rest }'\'')"')"
+
+# The copies for the fixes of D-176.
+N_AGE="$(mkwrap age "$SC" 'jq "del(.started)" .wave/state.json > .wave/state.n && cat .wave/state.n > .wave/state.json; rm -f .wave/state.n' '')"
+N_STATE="$(mkwrap state "$SC" '' 'printf "x\n" >> .wave/scorecard.md')"
+N_EMPTY="$(mkwrap empty-cl "$SC" '' 'out="$(printf "%s\n" "$out" | sed "s/^- CL: empty file$/- CL: no file/")"')"
+N_UNKNOWN="$(mkwrap unknown "$SC" '' 'out="$(printf "%s\n" "$out" | sed "s/findings: unknown/findings: 0/")"')"
+
+# Stand-in checkers: one reads no file, one ends 3 after a result, one raises.
+PLUG_BLIND="$(mkplug blind)"
+cat > "$PLUG_BLIND/framework/lessons/check.py" <<'PY'
+print("FAULT in-no-topics topics:0: no topic file")
+print("FAULT in-no-entries topics:0: no entry in the catalogue")
+print("RESULT project faults=2 files=0 entries=0")
+raise SystemExit(1)
+PY
+PLUG_EXIT3="$(mkplug exit3)"
+printf 'print("RESULT project faults=0 files=1 entries=0")\nraise SystemExit(3)\n' > "$PLUG_EXIT3/framework/lessons/check.py"
+PLUG_CRASH="$(mkplug crash)"
+printf 'raise ValueError("sample cause")\n' > "$PLUG_CRASH/framework/lessons/check.py"
 
 # ---- run -------------------------------------------------------------------
 
@@ -970,8 +1178,11 @@ prop 'L113 no record' p_no_record "$SC"
 prop 'S7 misses not recorded' p_not_recorded "$SC"
 prop 'S13 block of another wave beside MISSES' p_block_decides_misses "$SC"
 prop 'S8 S11 no topic map' p_no_map "$SC"
-NP_KINDS="$NP_ALL"
-prop 'S14 not prepared' p_not_prepared "$SC"
+NP_KINDS='no-copy old-start';         prop 'S14 not prepared: no copy' p_not_prepared "$SC"
+NP_KINDS='no-brief';                  prop 'S14 not prepared: no brief file' p_not_prepared "$SC"
+NP_KINDS='other longer earlier-copy'; prop 'S14 not prepared: brief of another wave' p_not_prepared "$SC"
+NP_KINDS='none failed';               prop 'S14 not prepared: topics none' p_not_prepared "$SC"
+NP_KINDS='moved';                     prop 'S14 not prepared: brief folder missing' p_not_prepared "$SC"
 prop 'S12 file older than the wave' p_file_age "$SC"
 prop 'N74 start read east of UTC' p_file_age_east "$SC"
 prop 'L199 repeatable and read only' p_repeatable "$SC"
@@ -987,7 +1198,22 @@ prop 'L215 call of the checker' p_call "$PLUG/scripts/wave-scorecard.sh"
 prop 'L216 plugin updated after the start' p_map_updated "$PLUG_LESS/scripts/wave-scorecard.sh"
 prop 'L216 map of the copy' p_map_of_copy "$SC"
 prop 'L216 no installed catalogue' p_no_installed "$PLUG_NONE/scripts/wave-scorecard.sh"
+prop 'D-176 age without date -d' p_age_tool "$SC" "$NO_D" strict
+prop 'D-176 age without date -r' p_age_tool "$SC" "$NO_R" may-not-tell
+prop 'D-176 state file not JSON' p_bad_state "$SC"
+prop 'D-176 checker read no file' p_read_nothing "$PLUG_BLIND/scripts/wave-scorecard.sh"
+prop 'D-176 project file not readable' p_project_unreadable "$SC"
+prop 'D-176 project path is a folder' p_project_folder "$SC"
+prop 'D-176 checker ends 3' p_checker_exit "$PLUG_EXIT3/scripts/wave-scorecard.sh"
+prop 'D-176 checker crashes' p_checker_crash "$PLUG_CRASH/scripts/wave-scorecard.sh"
+prop 'D-176 cl.md empty' p_cleanup_named "$SC" empty
+prop 'D-176 cl.md not readable' p_cleanup_named "$SC" unreadable
+prop 'D-176 findings unknown' p_findings_unknown "$SC"
 
+spoiled 'D-176 age without date -d' "$N_AGE" 'section differs' p_age_tool "$NO_D" strict
+spoiled 'D-176 state file not JSON' "$N_STATE" 'scorecard' p_bad_state
+spoiled 'D-176 cl.md empty' "$N_EMPTY" 'section differs' p_cleanup_named empty
+spoiled 'D-176 findings unknown' "$N_UNKNOWN" 'section differs' p_findings_unknown
 spoiled 'L106 place and modes' "$N17" 'does not stand below' p_place
 spoiled 'S4 block of an earlier wave' "$N19" 'section differs' p_earlier_block
 spoiled 'L112 several blocks' "$N20" 'section differs' p_many_blocks
@@ -995,8 +1221,7 @@ spoiled 'N73 id is text, not a pattern' "$N73" 'section differs' p_id_is_text
 spoiled 'N74 start read east of UTC' "$N74" 'section differs' p_file_age_east
 spoiled 'L199 repeatable and read only' "$N75" 'wrote something besides' p_repeatable
 NP_KINDS='earlier-copy'
-spoiled 'S14 not prepared' "$N81" 'section differs' p_not_prepared
-NP_KINDS="$NP_ALL"
+spoiled 'S14 not prepared: brief of another wave' "$N81" 'section differs' p_not_prepared
 spoiled 'L215 no Python' "$N82" 'section differs' p_no_python
 spoiled 'S15 project file with a fault' "$N83" 'ended with 1' p_project_real fault
 spoiled 'L216 plugin updated after the start' "$N84" 'section differs' p_map_updated
