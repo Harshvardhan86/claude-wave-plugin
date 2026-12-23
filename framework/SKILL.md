@@ -89,6 +89,8 @@ v2 preserves every phase, invariant, and cardinal rule from v1 and adds three ch
 9. No hanging the system — teams must not deadlock or block indefinitely.
 10. The orchestrator is the single throat to choke — all decisions and user interactions flow through it.
 
+For where the learnings of invariant 5 go, see section "Lessons" of the pipeline reference.
+
 Invariants 6, 7 are now **hook-enforced** in v2; see [`references/11-hooks-and-automation.md`](references/11-hooks-and-automation.md).
 
 ## Reference index (load on demand)

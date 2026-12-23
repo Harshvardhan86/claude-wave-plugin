@@ -54,11 +54,11 @@ In `--demo` mode you:
 
 These come from `framework/references/07-invariant-rules.md` and override anything else:
 
-1. **Lean context per dispatch.** No "just in case" dumps. Each Agent gets only what its phase needs.
+1. **Lean context per dispatch.** No "just in case" dumps. Each Agent gets only what its phase needs. The `Lessons` line is part of what a phase needs.
 2. **Strict TDD.** Tests first, watch them fail, then implement. No exceptions.
 3. **Strict build order.** build → app startup → tests. Never claim a feature works on `tsc passes` alone.
 4. **Never assume on bugs.** Present options, user decides. No auto-resolution.
-5. **Save learnings globally** after each bug fix. No duplicates; enhance existing notes.
+5. **Save learnings globally** after each bug fix. No duplicates; enhance existing notes. Lessons about this project go into its project lessons file; see Lessons.
 6. **Planning docs never committed** to the code repo. Use `.wave/` (gitignored) or external paths.
 7. **Auto-compact = STOP.** Tell the user, fresh terminal, resume from `.wave/checkpoints/<latest>.md`.
 8. **No team self-declares success** — internal reviewer signs off first.
@@ -75,7 +75,7 @@ Plus the rules baked into the demo on-ramps:
 
 ## Guidance for every wave
 
-**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
+**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Leave out `.wave/lesson-catalogue/`, `.wave/lessons.md`, `.wave/lessons-brief.md`, `.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
 
 **Long test runs are scarce.** Before a run longer than about ten minutes, dispatch the quick checks first and confirm that the machine is idle, the disk has room and every download the run needs still works. If the long run fails, let it finish, collect every failure and fix them in one round. Then start it again once; a second failure goes to the user. Start no fix while it runs, and if the code under test changes anyway, stop it and count what it did not reach as unproven.
 
@@ -92,6 +92,23 @@ Plus the rules baked into the demo on-ramps:
 **Long briefs.** Write a long brief to a file under `.wave/` and pass its path. In a shell, quote the heredoc delimiter so that nothing in the text is expanded.
 
 **A check's remedy is safe.** A check can be wrong in both directions, so its message never tells the reader to delete or revert work. Prove a new check against one correct example and one deliberately broken one.
+
+## Lessons
+
+**At the start.** `scripts/wave-init.sh` prepares the lessons when the wave starts: it copies the catalogue to `.wave/lesson-catalogue/`, archives the saved blocks of the last wave and writes `.wave/lessons-brief.md` with four lines, `wave: <id>`, `topics: <absolute path>`, `project lessons: <absolute path>` and `template: <absolute path>`. Read that file whenever you start or resume. If it is missing, names another wave or says `topics: none`, tell the user once that lessons start with the next wave, and go on without them; in a brief, name only the project lessons file then. Never start a running wave again for this: that would discard the record of its finished phases. Never read the installed catalogue during a wave: agents may not be allowed to. Choose at most three subjects by the questions in `.wave/lesson-catalogue/topics.tsv`; leave out `ci-parity`, `deploy` and `live-walk`; if more than three answers are yes, take the three whose headings match the goal most often. Replace them with the `Subjects:` line of `.wave/ac.md` once the `LESSONS` block in that file says `wave=<id>` of this wave. If `docs/wave-lessons.md` has uncommitted entries, have them committed before the wave goes on; never stash them.
+
+**In every brief.** Put the matching line into the prompt, with the paths from that file and the wave id:
+
+```text
+Lessons, first reader: search <topic file> [<topic file>] [<topic file>] <project lessons file> for lines that start with "### ", each file separately or without file names. Read only the entries whose trigger matches this work, must first, at most 8 from the catalogue. <Sentences of the phase entry.> Return `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`[, then one line `<id>: <at most ten words>` for each applied entry and each matching must entry you set aside]. Write `none` for an empty list. `unread` counts matching entries beyond the 8. A criterion, a gate, an invariant or a decision of the user wins over a lesson: report the conflict. Keep your whole message within 2,000 characters[; longer reasons go into <saved block file>].
+Lessons, later role: read entries <applied ids>[, and <set-aside ids>, which were set aside,] in <topics folder> and <project lessons file>; give that folder as the path of your search. Look up an id that is not found in retired.tsv beside that folder. If its last column says `lesson:<id>`, read that entry instead, and follow further retired ids the same way; any other target needs no check from you: name the id and the target in your report. Check the work against each applied entry. A set-aside entry is not a defect; name it only if you find that it applies.
+```
+
+Square brackets mark a part that is left out where it does not apply. The first dispatch of a phase gets the first line, whatever its role. A dispatch that reproduces a reported defect gets it with the project lessons file only. What a match becomes stands in the phase entry; in a demo wave the skill says it, so leave it out. An agent in another worktree cannot resolve a relative path. Name entries by id; never paste them. In a full wave, save each returned block of a row that has a file as `.wave/reports/<PHASE>-lessons.md`; the lines for the closing agent, for the recorder of misses and for `[CL]` are in the section "Lessons" of reference 03. In a demo wave the agent writes the block into its own artifact, so nothing is saved. An agent that writes its artifact again writes the block again. If a phase returns without its LESSONS block, note it for the close; ask only while the agent can still be resumed.
+
+**For yourself.** Search the topic `dispatch` before the first brief of a wave. Search another `orchestrator` topic when its question in `topics.tsv` describes what you are about to do, once per wave each. When this wave is about to push, to deploy or to check a running release, search `ci-parity`, `deploy` or `live-walk` first, or put that topic into the first line for the agent that does it.
+
+**At the close.** Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>`, or `single` with a reason. In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`. After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts: its Lessons section shows the rows without a block, and no hook runs it for you. A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts.
 
 ## Long-running work
 
@@ -300,8 +317,10 @@ approval. Unreadable accounting cannot justify a deny.
 
 `scripts/wave-scorecard.sh` writes `.wave/scorecard.md` with phase/role/model spend,
 budget ratios and rework, plus GREEN output tokens per changed line and its
-passing-test count, and a `## Delivery` section under the title whenever the wave
-recorded a verdict.
+passing-test count, a `## Delivery` section under the title whenever the wave
+recorded a verdict, and a `## Lessons` section: which done rows with a lessons
+topic and a file hold a lessons block of this wave, the misses recorded, and the
+checker's result for the project lessons file.
 The scorecard pointer appears once, from the call that closes the wave (in solo,
 the first `Stop` with a ledger), not on every turn. If a `Stop` reports the wave
 complete but not closed, close it with `scripts/wave-close.sh`; that bare form

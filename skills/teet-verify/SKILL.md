@@ -22,6 +22,10 @@ The orchestrator only invokes you **after the user typed approval of the GREEN s
 - `.wave/green.md`
 - `.wave/screenshots/green-*.png`
 
+**Lessons.** Follow the `Lessons` line of your brief. If there is none, search `.wave/lesson-catalogue/topics/e2e-run.md` in the folder that holds `.wave/state.json`, and the project lessons file (third line of `.wave/lessons-brief.md`; `.wave/lessons.md` if that file is missing), for lines that start with `### `, and read only the entries whose trigger matches. If the topic file does not exist, this wave has no catalogue lessons. Add the matching checks to the walk. Unless you only return text, write the block `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`, with the wave id of `.wave/state.json`, and one line of at most ten words per id in `.wave/teet.md`.
+
+In a demo wave, record each miss in the project lessons file. A miss is a confirmed defect that the wave's own failing-first tests did not catch. If the file does not exist, create it from the template named in `.wave/lessons-brief.md`; its header holds the format. With `template: none`, create it with the first line `# Project lessons` and the second line `Next id: P-0001`. Describe the kind of defect as far as it is known. Then write `MISSES: total=<n> new=<n> known=<n> covered=<n> single=<n>` in `.wave/teet.md`. `known` counts extended entries, and the last four add up to the first.
+
 ## Procedure
 
 ### 1. Bring up the entire stack

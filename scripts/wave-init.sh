@@ -542,6 +542,159 @@ if [ -n "$hook_rel" ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# The lessons of the wave. Agents may not be allowed to read the plugin folder,
+# so what they read during a wave is put below .wave/ here: a copy of the
+# catalogue, and a brief file with the paths. Saved blocks of the last wave are
+# archived. Nothing here ever changes the exit code: a lesson never stops a
+# wave. What cannot be done is said on standard error.
+# ---------------------------------------------------------------------------
+
+wv_lessons_note() {
+  printf 'wave-init.sh: %s\n' "$*" >&2
+}
+
+wv_lessons_archive_blocks() {
+  # wv_lessons_archive_blocks <scratch folder> -- the saved blocks in reports/
+  # are joined into one file of the archive, each under its file name. A block
+  # leaves reports/ only after that file has been written.
+  local block target joined="$1/blocks" ok=1
+  local -a blocks=()
+  for block in "$wave_dir"/reports/*-lessons.md; do
+    if [ -f "$block" ] && [ ! -L "$block" ]; then
+      blocks+=("$block")
+    elif [ -e "$block" ] || [ -L "$block" ]; then
+      wv_lessons_note "$block is not a plain file and was left where it is"
+    fi
+  done
+  [ "${#blocks[@]}" -gt 0 ] || return 0
+  target="$wave_dir/archive/${prior_started:-unknown-$(date -u +%Y%m%dT%H%M%SZ)}-lessons.md"
+  for block in "${blocks[@]}"; do
+    { printf '## %s\n' "${block##*/}" && cat -- "$block"; } >> "$joined" 2>/dev/null || { ok=0; break; }
+    # The next heading must start on its own line.
+    [ -z "$(tail -c 1 "$joined")" ] || printf '\n' >> "$joined"
+  done
+  # Appended, so that a file of the same name keeps what it holds.
+  if [ "$ok" = "1" ] && [ ! -L "$target" ] && { cat -- "$joined" >> "$target"; } 2>/dev/null; then
+    rm -f -- "${blocks[@]}" 2>/dev/null \
+      || wv_lessons_note "the saved blocks are in $target but could not all be removed from $wave_dir/reports"
+  else
+    wv_lessons_note "could not archive the saved blocks to $target; they stay in $wave_dir/reports"
+  fi
+}
+
+wv_lessons_move_aside() {
+  # wv_lessons_move_aside <path> -- something that is not this script's own copy
+  # goes to the archive under a name nothing has yet. A link is moved as a link.
+  local stamp target n=1
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  target="$wave_dir/archive/${stamp}-lesson-catalogue"
+  while [ -e "$target" ] || [ -L "$target" ]; do
+    n=$((n + 1))
+    target="$wave_dir/archive/${stamp}.${n}-lesson-catalogue"
+  done
+  mv -- "$1" "$target" 2>/dev/null || return 1
+  wv_lessons_note "$1 was not a copy made by this script; moved it to $target"
+}
+
+wv_lessons_copy() {
+  # wv_lessons_copy <scratch folder> -- replaces .wave/lesson-catalogue/ as a
+  # whole: the new copy is made in the scratch folder and moved into place, so a
+  # stopped or failed copy leaves no half-written folder. Sets lessons_topics
+  # and lessons_template for the brief file.
+  local source="$WV_SCRIPT_DIR/../framework/lessons" new="$1/new"
+  local dest="$wave_dir/lesson-catalogue" reason=""
+  local -a topics
+  topics=("$source"/topics/*.md)
+  if [ ! -e "${topics[0]}" ] || [ ! -e "$source/topics.tsv" ]; then
+    reason="no catalogue found"
+  elif ! { mkdir -p "$new/topics" \
+      && cp -- "${topics[@]}" "$new/topics/" \
+      && cp -- "$source/topics.tsv" "$source/retired.tsv" "$source/project-lessons-template.md" "$new/" \
+      && printf '%s\n' 'Copied from the plugin by wave-init.sh. This folder is replaced at every wave start. Write your own lessons to the project lessons file, never here.' > "$new/COPY" \
+      && chmod -R u+rwX "$new"; } 2>/dev/null; then
+    reason="the copy failed"
+  fi
+  if [ ! -L "$dest" ] && [ -d "$dest" ] && [ -f "$dest/COPY" ]; then
+    chmod -R u+rwX "$dest" 2>/dev/null
+    mv -- "$dest" "$1/old" 2>/dev/null
+  elif [ -e "$dest" ] || [ -L "$dest" ]; then
+    wv_lessons_move_aside "$dest"
+  fi
+  # mv onto a folder that is still there would put the copy inside it.
+  if [ -z "$reason" ]; then
+    if [ -e "$dest" ] || [ -L "$dest" ] || ! mv -- "$new" "$dest" 2>/dev/null; then
+      reason="the copy failed"
+    fi
+  fi
+  if [ -n "$reason" ]; then
+    lessons_topics="none ($reason)"
+    lessons_template="none"
+    wv_lessons_note "no lesson catalogue for this wave: $reason (from $source)"
+  else
+    lessons_topics="$dest/topics/"
+    lessons_template="$dest/project-lessons-template.md"
+  fi
+}
+
+wv_lessons_seed() {
+  # wv_lessons_seed <scratch folder> -- a linked work tree without a project
+  # lessons file of its own starts with a copy of the main work tree's file.
+  local main top
+  [ ! -e "$wave_dir/lessons.md" ] && [ ! -L "$wave_dir/lessons.md" ] || return 0
+  top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)"
+  [ -n "$top" ] && [ "$(realpath "$top" 2>/dev/null)" = "$root" ] || return 0
+  main="$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+  [ -n "$main" ] && [ "$(realpath "$main" 2>/dev/null)" != "$root" ] || return 0
+  # A bare repository is listed first too, and is no work tree.
+  [ "$(git -C "$main" rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] || return 0
+  [ -f "$main/.wave/lessons.md" ] || return 0
+  { cp -- "$main/.wave/lessons.md" "$1/seed" && chmod u+w "$1/seed" && mv -- "$1/seed" "$wave_dir/lessons.md"; } 2>/dev/null \
+    || wv_lessons_note "could not copy $main/.wave/lessons.md to $wave_dir/lessons.md"
+}
+
+wv_prepare_lessons() {
+  local scratch left first="" shared="$root/docs/wave-lessons.md"
+  local project="$wave_dir/lessons.md" brief="$wave_dir/lessons-brief.md"
+  local lessons_topics="none (the copy failed)" lessons_template="none"
+  # What a stopped earlier start left behind.
+  for left in "$wave_dir"/.lesson-catalogue.*; do
+    [ -e "$left" ] || [ -L "$left" ] || continue
+    [ -L "$left" ] || chmod -R u+rwX "$left" 2>/dev/null
+    rm -rf -- "$left"
+  done
+  if ! scratch="$(mktemp -d "$wave_dir/.lesson-catalogue.XXXXXX" 2>/dev/null)" || [ -z "$scratch" ]; then
+    wv_lessons_note "no lessons were prepared: cannot create a folder in $wave_dir"
+    rm -f -- "$brief" 2>/dev/null
+    return 0
+  fi
+  wv_lessons_archive_blocks "$scratch"
+  wv_lessons_copy "$scratch"
+
+  if [ -f "$shared" ]; then
+    if [ -r "$shared" ]; then
+      IFS= read -r first < "$shared"
+    else
+      wv_lessons_note "cannot read $shared; the project lessons file is $project"
+    fi
+  fi
+  if [ "${first%$'\r'}" = "# Project lessons" ]; then
+    project="$shared"
+  else
+    wv_lessons_seed "$scratch"
+  fi
+
+  # A brief file of an earlier wave must not stay when the new one fails.
+  if ! { printf 'wave: %s\ntopics: %s\nproject lessons: %s\ntemplate: %s\n' \
+        "$wave_id" "$lessons_topics" "$project" "$lessons_template" > "$scratch/brief" \
+      && [ ! -d "$brief" ] && mv -f -- "$scratch/brief" "$brief"; } 2>/dev/null; then
+    rm -f -- "$brief" 2>/dev/null
+    wv_lessons_note "could not write $brief"
+  fi
+  rm -rf -- "$scratch"
+  return 0
+}
+
+# ---------------------------------------------------------------------------
 # 7. Write the whole state.json in one shot (spec section 4), still under the
 #    lock taken in step 3.
 # ---------------------------------------------------------------------------
@@ -616,6 +769,7 @@ for wv_pair in "ui=$ui" "cr=$cr" "vocabulary=$vocabulary" "behaviour-change=$beh
   [ "${wv_pair#*=}" = "unknown" ] && continue
   printf '%s %s\n' "$started" "$wv_pair" >> "$wave_dir/approvals/scope.md"
 done
+wv_prepare_lessons
 wv_lock_release
 
 printf 'wave-init.sh: wave %s started in %s mode at %s\n' "$wave_id" "$mode" "$state_file"

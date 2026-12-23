@@ -64,6 +64,7 @@ This plugin packages that workflow.
   Missing hook prerequisites warn and allow; install them for the gates to operate.
 - For UI waves: a browser-driving setup such as Playwright. The framework's TEET phase uses Playwright via the official MCP.
 - Optional but recommended: the [CodeRabbit plugin](https://www.coderabbit.ai/) if you want the `[CR]` Code Review gate at Phase 3.5.
+- Optional: Python 3.8 or later, for the checker of the lessons catalogue (`framework/lessons/check.py`). Looking up and recording lessons works without it.
 
 ## Install
 
@@ -129,6 +130,12 @@ If context fills before completion, `/wave-orchestrator:wave-checkpoint` writes 
 ### The full v2 framework (`framework/`)
 
 This plugin **vendors the complete Wave Execution Framework v2** — refined over months of production engineering work where bugs cost real money. A table of 31 phase rows: 18 run in every full wave, 7 are the `[BF-*]` fix rows that run only when the scan before them reported findings, and 6 depend on the wave's scope — `[UIA]` at 0.5 and `[ES]` at 4.2 (new vocabulary), `[BEN]` at 0.8 and `[BEN-CLOSE]` at 12.5 (changed behaviour), `[DR]` Design Review at 1.5 (UI **or** changed behaviour) and `[CR]` Code Review at 3.5 (optional, opt-in). Maximum surface per wave: 31 phases; the smallest full wave runs 18. Model-routed across three tiers (advisor, executor, mechanical), with hook-enforced invariants and worktree isolation for writing dispatches.
+
+### The lessons catalogue (`framework/lessons/`)
+
+The catalogue is a set of field lessons for the agent that does the work: one file per topic, and in each entry a trigger the reader can see, a check to make and the reason for it. An agent reads only the entries whose trigger matches its work.
+
+Every wave keeps a copy of the catalogue, about 0.6 MB, in `.wave/lesson-catalogue/`. The copy is written again at every start, so never write into it: a project's own lessons go into the project lessons file. [CONTRIBUTING.md](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md) says how to propose a lesson for the catalogue.
 
 ### Demo on-ramps (`skills/`)
 
@@ -203,7 +210,9 @@ wave closes and does not consult `enforce`.
 The append-only `.wave/ledger.jsonl` records requested/resolved models and
 input/output/cache tokens per agent, including failed hand-offs.
 `scripts/wave-scorecard.sh` writes `.wave/scorecard.md` with spend, budget ratios,
-rework and GREEN output per changed line. Model downgrades warn and are recorded. Long prompts
+rework, GREEN output per changed line and a `## Lessons` section: which done rows
+with a lessons topic and a file hold a lessons block of this wave, the misses
+recorded, and the checker's result for the project lessons file. Model downgrades warn and are recorded. Long prompts
 warn; copying ≥4,000 characters from a `.wave/` file into a prompt is denied.
 Pass a report path and return a summary under 2,000 characters.
 
@@ -314,6 +323,8 @@ successful manifest validation alone is not a release gate.
 9. No hanging the system — teams must not deadlock or block indefinitely.
 10. The orchestrator is the single throat to choke — all decisions and user interactions flow through it.
 
+For where the learnings of invariant 5 go, see section "Lessons" of the pipeline reference.
+
 Invariant 6 is hook-enforced in v0.2.0. Invariant 7’s checkpoint is enforced;
 its fresh-terminal stop is advised because PreCompact cannot block compaction. See [`framework/references/11-hooks-and-automation.md`](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/framework/references/11-hooks-and-automation.md).
 
@@ -348,19 +359,26 @@ wave-orchestrator/
 │
 ├── framework/                                   # full Wave Execution Framework v2
 │   ├── SKILL.md                                 # canonical pipeline + 10 invariants
-│   └── references/                              # 12 load-on-demand reference docs
-│       ├── 01-architecture.md
-│       ├── 02-standing-teams.md
-│       ├── 03-wave-pipeline.md
-│       ├── 04-meta-orchestration.md
-│       ├── 05-language-binding-rules.md
-│       ├── 06-team-quick-reference.md
-│       ├── 07-invariant-rules.md
-│       ├── 08-worktree-strategy.md
-│       ├── 09-platform-deltas.md
-│       ├── 10-model-routing.md
-│       ├── 11-hooks-and-automation.md
-│       └── 12-mcp-and-plugins.md
+│   ├── references/                              # 12 load-on-demand reference docs
+│   │   ├── 01-architecture.md
+│   │   ├── 02-standing-teams.md
+│   │   ├── 03-wave-pipeline.md
+│   │   ├── 04-meta-orchestration.md
+│   │   ├── 05-language-binding-rules.md
+│   │   ├── 06-team-quick-reference.md
+│   │   ├── 07-invariant-rules.md
+│   │   ├── 08-worktree-strategy.md
+│   │   ├── 09-platform-deltas.md
+│   │   ├── 10-model-routing.md
+│   │   ├── 11-hooks-and-automation.md
+│   │   └── 12-mcp-and-plugins.md
+│   └── lessons/                                 # lessons catalogue
+│       ├── README.md                            # how to add, change or retire a lesson
+│       ├── topics/                              # one file per topic
+│       ├── topics.tsv                           # the question that selects each topic
+│       ├── retired.tsv                          # where a retired id leads
+│       ├── project-lessons-template.md          # format of a project's own lessons file
+│       └── check.py                             # read-only checker (Python, optional)
 │
 ├── skills/                                      # demo on-ramps + orchestrator
 │   ├── wave-orchestrator/SKILL.md
@@ -400,6 +418,7 @@ wave-orchestrator/
     ├── cases/                                  # JSON fixtures and shell cases
     ├── fixtures/                               # payloads, state and transcripts
     ├── golden/                                 # independent phase/tier and budget data
+    ├── generated/                              # word list of the lessons catalogue
     ├── lib/                                    # harness assertions
     └── tools/mutants-*.sh                       # focused mutation drivers
 ```

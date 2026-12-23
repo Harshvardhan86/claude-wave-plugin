@@ -13,6 +13,8 @@ allowed-tools: "Bash(git:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(npx:*
 - Branch: !`git branch --show-current 2>/dev/null || echo "n/a"`
 - Dirty tree: !`git status --porcelain 2>/dev/null | head -1 | grep -q . && echo "Yes (commit or stash before starting a wave)" || echo "Clean"`
 
+If the only uncommitted file is `docs/wave-lessons.md`, commit it; never stash it.
+
 ## Instructions
 
 The user invoked `/wave-orchestrator:wave-start` with arguments: **$ARGUMENTS**
@@ -54,8 +56,8 @@ can find it:
 Replace each `<…>` with one of its choices. For solo mode, pass `--solo` in
 place of `--mode <full|demo>`.
 
-Pick `<next-wave-id>` as one past the highest wave id already recorded under
-`.wave/archive/`, or `1` if `.wave/` does not exist yet.
+Pick `<next-wave-id>` as one past the highest id in `.wave/state.json` and in
+the archived states (`.wave/archive/*-state.json`), or `1` if there is neither.
 
 If `wave-init.sh` exits non-zero, print its stderr to the user and **stop** —
 do not invoke the orchestrator with no wave state behind it.
@@ -87,6 +89,7 @@ proceed to Step 2.
 Invoke the `wave-orchestrator` skill, passing:
 - The mode (`full`, `demo`, or `solo`)
 - The feature description
+- The lessons for this wave: `.wave/lessons-brief.md`
 
 The orchestrator owns everything from here. Do not implement, dispatch, or instruct further yourself. The orchestrator's `SKILL.md` defines exactly how each mode runs.
 
@@ -119,5 +122,16 @@ Every mode enforces:
 separate review dispatch. The dispatch tag, `phases.tsv` gating, the round
 ceiling and the budget gate are not enforced; the commit guard, the
 `.git/hooks/commit-msg` guard, and the PreCompact checkpoint still are.
+Before the first edit, choose the one or two topics that fit the task from
+`.wave/lesson-catalogue/topics.tsv`. Search those files and the project lessons
+file (third line of `.wave/lessons-brief.md`; `.wave/lessons.md` if that file is
+missing) for lines that start with `### `, and read the entries that match. Do
+each matching check before you report the task as done. A decision of the user
+or an invariant wins over a lesson: tell the user about the conflict. When you
+fix a defect that your tests had not caught, add it to the project lessons file
+before you finish. If it does not exist, create it from the template named in
+`.wave/lessons-brief.md`; its header holds the format. With `template: none`,
+create it with the first line `# Project lessons` and the second line
+`Next id: P-0001`. A solo dispatch gets no `Lessons` line.
 
 Begin now.

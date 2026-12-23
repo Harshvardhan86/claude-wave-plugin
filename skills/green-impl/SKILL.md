@@ -17,6 +17,8 @@ GREEN hand-off is **never** acceptable on `tsc passes` or `build clean` alone. T
 - `.wave/dr.md`
 - `.wave/red.md` (with RED-failing test output)
 
+**Lessons.** Follow the `Lessons` line of your brief. If there is none, search `.wave/lesson-catalogue/topics/implementation.md` in the folder that holds `.wave/state.json`, and the project lessons file (third line of `.wave/lessons-brief.md`; `.wave/lessons.md` if that file is missing), for lines that start with `### `, and read only the entries whose trigger matches. If the topic file does not exist, this wave has no catalogue lessons. Apply the matching checks before you write code. Unless you only return text, write the block `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`, with the wave id of `.wave/state.json`, and one line of at most ten words per id in `.wave/green.md`.
+
 ## Procedure
 
 ### 1. Implement to the contract

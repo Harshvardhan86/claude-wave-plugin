@@ -43,6 +43,7 @@ Dispatch-level isolation is used **always** for any dispatch that writes code, r
 - Session end → list all active worktrees in the final checkpoint.
 - Orphaned worktrees (from crashed sessions) are flagged on next session start.
 - Dispatch-level worktrees are auto-cleaned by the `Agent` tool when the dispatch makes no changes.
+- Before you delete a wave worktree, move new entries of its project lessons file to the main work tree, giving each the next free id there; a new wave in a worktree starts with a copy of the main file.
 
 ## 8.5 Worktree Rules (NON-NEGOTIABLE)
 

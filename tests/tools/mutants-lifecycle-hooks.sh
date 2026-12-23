@@ -95,7 +95,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for d in scripts hooks tests; do
+for d in scripts hooks tests framework; do
   cp -a "$WV_REPO_ROOT/$d" "$WV_TREE/" || exit 1
 done
 git -C "$WV_TREE" init -q 2>/dev/null

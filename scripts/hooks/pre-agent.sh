@@ -1376,7 +1376,10 @@ wv_paste_gate() {
     rel=".wave${f#"$WV_WAVE_DIR"}"
     wv_rule_deny W-PASTE "$len" "$rel"
     return 1
-  done < <(find "$WV_WAVE_DIR" -type f 2>/dev/null | sort)
+  # The copy of the lesson catalogue is not searched: every file the walk visits
+  # starts programs, and the copy would slow every long brief. `-name`, because
+  # a whole-path pattern fails on a project path that holds a square bracket.
+  done < <(find "$WV_WAVE_DIR" -name lesson-catalogue -prune -o -type f -print 2>/dev/null | sort)
   return 0
 }
 

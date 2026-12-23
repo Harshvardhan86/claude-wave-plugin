@@ -738,6 +738,17 @@ PY
 WV_EXPECT[donependingskip]=scope-v030-new-rows
 wv_run_mutant donependingskip wv_body_donependingskip 'scope-v030*' 'order-commit-ben-not-done*'
 
+# The paste gate searches the copy of the lesson catalogue again, so a brief
+# that holds bytes of a copied topic file is refused.
+wv_body_pastecopy() { cat <<'PY'
+old = '-name lesson-catalogue -prune -o '
+assert old in s, "anchor missing: the lesson-catalogue exception of the paste gate"
+s = s.replace(old, "")
+PY
+}
+WV_EXPECT[pastecopy]=agent-paste-lessons-copy
+wv_run_mutant pastecopy wv_body_pastecopy 'agent-paste-lessons-copy'
+
 # --- the table ------------------------------------------------------------
 
 printf '\n%-17s %-11s %-33s %s\n' MUTANT VERDICT EFFECT 'FIRST CASE THAT CAUGHT IT'

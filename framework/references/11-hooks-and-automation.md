@@ -272,6 +272,8 @@ all 38 rules of `hooks/reasons.tsv`, in that precedence order.
 | `W-SCORECARD` | The wave closed (solo: has a ledger) and its spend summary is available; run the named scorecard command. |
 | `W-UNDELIVERED` | The wave closed `undelivered` or `unverified`; read `## Delivery` in the scorecard and decide what the next wave owes. |
 
+`W-PASTE` does not search `.wave/lesson-catalogue/`.
+
 Every `approvals/` path in the table is relative to `.wave/`. Rerun approvals
 are phase **and role** scoped: `rerun-<PHASE>.md` alone does not count.
 
@@ -293,7 +295,10 @@ phases bypass these gates.
 
 `scripts/wave-scorecard.sh` writes `.wave/scorecard.md` with phase, role, model,
 output, budget ratio and rework, plus GREEN output per changed line since
-`base_sha` and the passing-test count in `green.md`. When the closed wave
+`base_sha`, the passing-test count in `green.md` and a `## Lessons` section:
+which done rows with a lessons topic and a file hold a lessons block of this
+wave, the misses recorded, and the checker's result for the project lessons
+file. When the closed wave
 recorded a delivery verdict, a `## Delivery` section is printed directly under
 the title — including on a wave with an empty ledger. For `undelivered` it
 quotes the reasons from `.wave/ben-close.md`; for `unverified` it says the

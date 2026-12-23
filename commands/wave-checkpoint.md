@@ -24,7 +24,8 @@ Save a wave checkpoint to `.wave/checkpoints/<timestamp>.md` containing:
 2. **Phase reached** — the code of the phase in progress (for example `TDE-GREEN`).
 3. **Last verified evidence** — paste the most recent screenshot path, test output, or computed-style assertion result. NOT "tsc passes". Real evidence only.
 4. **Open questions** — anything the user still has to decide.
-5. **Resume instructions** — exact commands and prompts a fresh session would need to pick up where this one left off.
+5. **Lessons** - the four lines of `.wave/lessons-brief.md`, the subjects chosen so far, every miss that has no answer yet, and the project lessons file if it is shared and has uncommitted entries.
+6. **Resume instructions** — exact commands and prompts a fresh session would need to pick up where this one left off.
 
 If `.wave/` does not exist, create it. In a git repository, add `.wave/` to
 `.git/info/exclude` if the entry is missing, following `wave-init.sh`. Resolve the local exclude

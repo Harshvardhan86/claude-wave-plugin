@@ -25,6 +25,8 @@ You prevent this by reading **what the app actually ships**, not what it should 
 - `.wave/ben.md` when the wave ran `[BEN]` — the Benefit AC and the authority census
 - The project root and its `package.json`, design system path (`node_modules/<ds>/dist/...` or equivalent), and any compiled CSS
 
+**Lessons.** Follow the `Lessons` line of your brief. If there is none, search `.wave/lesson-catalogue/topics/design.md` in the folder that holds `.wave/state.json`, and the project lessons file (third line of `.wave/lessons-brief.md`; `.wave/lessons.md` if that file is missing), for lines that start with `### `, and read only the entries whose trigger matches. If the topic file does not exist, this wave has no catalogue lessons. Change the design to meet a matching check, or put it under set-aside with the reason. Write an OPEN item only when the choice belongs to the user. Cover each case on the `Siblings:` line of a matching project entry, or write why it does not apply. Unless you only return text, write the block `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`, with the wave id of `.wave/state.json`, and one line of at most ten words per id in `.wave/dr.md`.
+
 ## Procedure
 
 ### 1. Component API audit

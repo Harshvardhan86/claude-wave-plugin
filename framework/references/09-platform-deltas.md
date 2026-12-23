@@ -53,6 +53,6 @@ v2 is a realization of v1's methodology against host CLI / agent SDK primitives 
 
 ## 9.6 Known gaps (as of Apr 2026)
 
-- **No native subagent memory store.** Learnings live in this session's memory system (see `~/.claude/projects/.../memory/`).
+- **No native subagent memory store.** Learnings live in this session's memory system (see `~/.claude/projects/.../memory/`). A project's own misses are in the project lessons file (section "Lessons" of the pipeline reference).
 - **No built-in Opus-escalation logic.** The framework's orchestrator implements it (see [`10-model-routing.md`](10-model-routing.md) §10.4).
 - **Nested subagents blocked.** Architectural constraint the framework respects; do not attempt workarounds that spawn from inside a dispatch.
