@@ -1,7 +1,7 @@
 # Project lessons
 Next id: P-0001
 
-This file holds the misses of this project, so that later work does not repeat them. It is the project's own text: the wording rules of the public catalogue do not apply.
+This file holds the misses of this project, so that later work does not repeat them. It is the project's own text: the wording rules of the catalogue do not apply.
 
 An entry has a heading and five lines, in this order, each on one line. They stand at the start of the line; the sample is indented only so that a search for entries does not find it.
 

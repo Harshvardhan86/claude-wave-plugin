@@ -13,7 +13,7 @@ allowed-tools: "Bash(git:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(npx:*
 - Branch: !`git branch --show-current 2>/dev/null || echo "n/a"`
 - Dirty tree: !`git status --porcelain 2>/dev/null | head -1 | grep -q . && echo "Yes (commit or stash before starting a wave)" || echo "Clean"`
 
-If the only uncommitted file is `docs/wave-lessons.md`, commit it; never stash it.
+Never stash `docs/wave-lessons.md`: if it has uncommitted entries, commit that file first, on its own if the other changes are not ready.
 
 ## Instructions
 
