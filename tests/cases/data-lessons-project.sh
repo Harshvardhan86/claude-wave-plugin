@@ -400,6 +400,68 @@ if edit 'L.insert(2, "    ### P-0001 must When a list gains a state")'; then pas
 begin 'CHK-01 control, a heading named inside a sentence'
 if edit 'L.insert(2, "Write ### P-0001 at the start of a line.")'; then passes 1; fi
 
+# ---- a heading that is spelled wrong in another way (SC2-05, ruling T4) --------------
+#
+# The only entry of the file is whole and right but for its heading. A second
+# prj-heading for its lines is allowed; the heading line itself must be named.
+sole_entry() {
+  # sole_entry <label> <heading> -- a fresh file with one entry under that
+  # heading, after the same file was shown clean with a right heading
+  begin "$1"
+  { head_lines 8; entry 1; } > "$file"
+  passes 1
+  export HEAD="$2"
+  edit 'L[at("### ")] = E("HEAD")'
+}
+heading_named() {
+  # heading_named <id as typed> -- a prj-heading at line 4 that quotes the
+  # heading, and no fault of another code
+  lessons_run "$repo" project "$file"
+  [ "$(lessons_exit_code)" = 1 ] &&
+    command grep '^FAULT prj-heading ' "$LESSONS_OUT" | command grep -F "$file:4: " | command grep -q -F -- "$1" ||
+    { fail "$label: want prj-heading at line 4 naming $1, got: $(tr '\n' ' ' < "$LESSONS_OUT")"; return 1; }
+  ! command grep '^FAULT ' "$LESSONS_OUT" | command grep -q -v '^FAULT prj-heading ' ||
+    fail "$label: a fault of another code"
+}
+rest_of_heading='When a list gains a state'
+declare -a MISSPELT=(
+  "a tab after the marks|P-0001|###"$'\t'"P-0001 must"
+  "a no-break space after the marks|P-0001|###"$'\u00a0'"P-0001 must"
+  'a small p|p-0001|## p-0001 must'
+  'an id of one digit|P-1|## P-1 must'
+  'the id in backticks|P-0001|## `P-0001` must'
+  'the id without its dash|P0001|###P0001 must'
+  'the weight before the id|P-0001|## must P-0001'
+)
+for row in "${MISSPELT[@]}"; do
+  IFS='|' read -r what ident start <<< "$row"
+  if sole_entry "SC2-05 $what" "$start $rest_of_heading"; then heading_named "$ident"; fi
+done
+
+# The outcome: a "- Check: " line above the first entry is an entry whose
+# heading was not recognised, whatever that heading looked like.
+unknown_heading='**Lesson one** When a list gains a state'
+if sole_entry 'SC2-05 a check line with no entry above it' "$unknown_heading"; then
+  verdict prj-heading "$(line_of '- Check:')" '- Check:'
+fi
+
+label='SC2-05 a check line before the first recognised entry'
+new_dir
+file="$dir/project.md"
+{ head_lines 9; entry 7; printf '\n'; entry 8; } > "$file"
+passes 2
+export HEAD="$unknown_heading"
+if edit 'L[at("### ")] = E("HEAD")'; then
+  verdict prj-heading "$(line_of '- Check:')" '- Check:'
+fi
+
+begin 'SC2-05 control, the sample of the template in the header'
+export SAMPLE="$(command grep '^    ' "$TEMPLATE" | sed -n '/### /,/- Guard:/p')"
+[ "$(printf '%s\n' "$SAMPLE" | command grep -c '^    - Check: ')" = 1 ] || fail "$label: the sample of the template was not found"
+if edit 'L[2:2] = E("SAMPLE").split("\n")'; then passes 1; fi
+begin 'SC2-05 control, an id named in a sentence of the header'
+if edit 'L.insert(2, "The first entry of this project was P-0001, and it must stay.")'; then passes 1; fi
+
 # ---- a byte order mark is named (CHK-08) ------------------------------------------
 begin 'CHK-08 a byte order mark before the first line'
 if edit 'L[0] = "\ufeff" + L[0]'; then verdict prj-first-line 1 'byte order mark'; fi

@@ -959,6 +959,40 @@ lost_reader() {
   [ "$got" = 1 ] || fail "$label: a reader that closed early: want exit 1, got ${got:-none}"
   ! command grep -q 'Traceback' "$LESSONS_TMP/lost-err" || fail "$label: a reader that closed early: a traceback"
 }
+# Both outputs lost (SC2-01, ruling T5): the exit code is the only thing left, and
+# it is 1, not 120.
+cat > "$LESSONS_TMP/both-closed.py" <<'PY'
+import os
+import subprocess
+import sys
+
+read_end, write_end = os.pipe()
+os.close(read_end)
+done = subprocess.run([sys.executable, "-I"] + sys.argv[1:], stdin=subprocess.DEVNULL,
+                      stdout=write_end, stderr=write_end, timeout=300)
+print(done.returncode)
+PY
+both_on_closed_pipe() {
+  # both_on_closed_pipe <label> <arguments of the checker...> -- ends with 1
+  local label="$1" got
+  shift
+  got="$(python3 -I "$LESSONS_TMP/both-closed.py" "$LESSONS_CHECK" "$@")"
+  [ "$got" = 1 ] || fail "$label: both outputs on a pipe whose reader has ended: want exit 1, got ${got:-none}"
+}
+both_on_full_device() {
+  # both_on_full_device <label> <arguments of the checker...> -- ends with 1
+  local label="$1" got
+  shift
+  if [ ! -c /dev/full ]; then
+    printf 'tool: no /dev/full here: skipped: %s, both outputs on a full device\n' "$label"
+    return 0
+  fi
+  python3 -I "$LESSONS_CHECK" "$@" > /dev/full 2> /dev/full < /dev/null
+  got=$?
+  [ "$got" = 1 ] || fail "$label: both outputs on a full device: want exit 1, got $got"
+}
+both_on_full_device 'SC2-01 format' --root "$repo" format
+both_on_closed_pipe 'SC2-01 format' --root "$repo" format
 new_dir
 lost_reader 'CHK-02 format, a clean run' --root "$repo" format
 lost_reader 'CHK-02 a run with a fault' --root "$repo" project "$dir/none.md"
@@ -983,6 +1017,12 @@ if lessons_copy_clean "$root" words &&
     ! command grep -q 'Traceback' "$dir/full-err" || fail 'CHK-03: output to a full device: a traceback'
     cmp -s "$dir/list-before" "$list" || fail 'CHK-03: output to a full device and the word list was replaced'
   fi
+  cp "$dir/list-before" "$list"
+  both_on_full_device 'SC2-01 words --write' --root "$root" words --write
+  cmp -s "$dir/list-before" "$list" || fail 'SC2-01: both outputs on a full device and the word list was replaced'
+  cp "$dir/list-before" "$list"
+  both_on_closed_pipe 'SC2-01 words --write' --root "$root" words --write
+  cmp -s "$dir/list-before" "$list" || fail 'SC2-01: both outputs on a closed pipe and the word list was replaced'
   cp "$dir/list-before" "$list"
   lessons_run "$root" words --write
   run_shape || fail "CHK-03 control: $WHY"

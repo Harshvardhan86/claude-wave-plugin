@@ -17,8 +17,10 @@ Rules that hold across the modes:
 - A field (trigger, check, reason, question) of more than 1000 characters is a
   fault (hyg-field-long, wrd-field-long) and no pattern of those modes is
   applied to it; `near` leaves it out.
-- In the header of a project file, a line that looks like an entry heading and
-  does not start with "### " is prj-heading.
+- In the header of a project file two things are prj-heading: a line that looks
+  like an entry heading and does not start with "### ", and a line that starts
+  with "- Check: " before the first entry, unless it is the first one below a
+  heading already named so (it shows an entry whose heading was not recognised).
 """
 import os
 import re
@@ -64,6 +66,9 @@ UNLISTED = ()                # a folder that is there and cannot be listed
 HEADING = re.compile(r"### ([^ ]+) ([^ ]+) ([^ ].*)\Z")
 LESSON_ID = re.compile(r"(?<![\w-])L-[0-9]{4}(?![\w-])")
 BACKTICKED = re.compile(r"`([^`]*)`")
+# A project heading that the readers' search for "### " does not find: any blank
+# or none after the "#" signs, the weight first, or the id written another way.
+LOST_HEADING = re.compile(r" {0,3}#+\s*(?:(?:must|should)\s+)?`?[Pp]-?[0-9]")
 
 
 # ---- output ------------------------------------------------------------------
@@ -101,7 +106,10 @@ def lose_output(error):
                                            % (error.strerror or error)) + b"\n")
         sys.stderr.flush()
     except (OSError, AttributeError):
-        pass                     # standard error is lost too: the exit code tells
+        # Standard error is lost too and the exit code alone tells. What it
+        # still holds would fail again when Python ends, and change that code.
+        if sys.stderr is not None:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
 
 
 class Out:
@@ -1441,6 +1449,7 @@ def read_project(text, out):
     path = text.path
     entries, state, entry = [], "header", None
     named = []                   # (line number, line) that may name a catalogue id
+    lost = False                 # a heading of the header is named, its Check not met
 
     def stray(number, line):
         out.fault("prj-stray", path, number, "text that belongs nowhere: %s" % quoted(line[:40]))
@@ -1453,10 +1462,16 @@ def read_project(text, out):
         elif line.rstrip() == COVERED:
             state = "covered"
         elif state == "header":
-            # A heading that the readers' search for "### " does not find.
-            if re.match(r" {0,3}#+ *P-[0-9]{4}", line):
+            if LOST_HEADING.match(line):
+                lost = True
                 out.fault("prj-heading", path, number,
                           "not `### P-<id> <weight> <trigger>`: %s" % quoted(line))
+            # The template indents its sample, so this line belongs to an entry.
+            elif line.startswith("- Check: "):
+                if not lost:
+                    out.fault("prj-heading", path, number,
+                              "no `### P-<id>` heading was found above it: %s" % quoted(line))
+                lost = False
             continue
         elif line.startswith("## "):
             state = "none"
