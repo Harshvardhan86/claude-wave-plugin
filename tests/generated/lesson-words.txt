@@ -33,6 +33,7 @@ adding
 address
 addresses
 adds
+adjusting
 administrator
 administrators
 admission
@@ -49,11 +50,14 @@ again
 against
 age
 agent
+agent's
+agents
 agree
 agreed
 agreement
 ahead
 aim
+aimed
 alert
 alerts
 all
@@ -146,6 +150,7 @@ attributes
 audit
 author
 author's
+authors
 automated
 automatic
 available
@@ -164,6 +169,7 @@ barrier
 base
 based
 baseline
+batch
 batched
 be
 beat
@@ -197,6 +203,7 @@ between
 bit
 blamed
 blank
+blanket
 blanks
 blind
 block
@@ -224,6 +231,7 @@ briefs
 bring
 brings
 broader
+broke
 broken
 browser
 bucket
@@ -245,6 +253,7 @@ but
 button
 by
 bypassed
+bypasses
 cache
 caches
 calculated
@@ -267,6 +276,7 @@ cannot
 cap
 capability
 captured
+careful
 carries
 carry
 case
@@ -275,6 +285,7 @@ catch
 catches
 caught
 cause
+caused
 causes
 ceiling
 cell
@@ -294,6 +305,7 @@ checked
 checking
 checklist
 checks
+checksum
 checksums
 child
 choice
@@ -306,6 +318,7 @@ cited
 cites
 claim
 claimed
+claiming
 claims
 class
 classes
@@ -329,6 +342,7 @@ close
 closed
 closely
 closes
+closure
 code
 code's
 codebase
@@ -341,6 +355,7 @@ collection
 colour
 column
 combination
+combinations
 combined
 combines
 come
@@ -381,6 +396,7 @@ conclusions
 concrete
 concurrency
 condition
+conditional
 conditions
 confident
 confidently
@@ -395,6 +411,8 @@ conflicts
 connected
 connection
 connections
+consequence
+consider
 considered
 consistent
 constant
@@ -416,6 +434,8 @@ contradicted
 contradicts
 control
 controls
+converges
+converging
 conversion
 convert
 converts
@@ -428,10 +448,12 @@ core
 correct
 corrected
 correctly
+cost
 costs
 could
 count
 counted
+counter
 counterpart
 counts
 cover
@@ -455,15 +477,19 @@ current
 cut
 cutoff
 cuts
+cycle
+damage
 damages
 data
 database
 date
 dated
+days
 dead
 deadline
 deadlock
 decide
+decided
 decides
 deciding
 decision
@@ -479,6 +505,9 @@ defect
 defective
 defects
 defer
+deferral
+deferrals
+deferred
 defines
 definition
 delay
@@ -494,6 +523,7 @@ delimiter
 deliver
 delivered
 delivers
+delivery
 demand
 demonstration
 denominator
@@ -593,6 +623,7 @@ each
 earlier
 early
 easily
+easy
 echoes
 edit
 edited
@@ -605,6 +636,7 @@ either
 elapsed
 element
 else
+else's
 elsewhere
 embedded
 emit
@@ -613,6 +645,7 @@ emptied
 empty
 enabled
 enables
+encoder
 encodes
 end
 ended
@@ -636,6 +669,7 @@ environment's
 environmental
 environments
 equal
+equally
 equals
 erase
 error
@@ -685,6 +719,7 @@ explained
 explanation
 explicit
 exploit
+exploratory
 export
 expose
 exposed
@@ -747,6 +782,7 @@ fit
 fitting
 fix
 fixed
+fixer's
 fixes
 fixing
 fixture
@@ -794,12 +830,14 @@ frozen
 full
 function
 functions
+further
 gap
 gaps
 gate
 gave
 generate
 generated
+generates
 generic
 gesture
 get
@@ -843,6 +881,7 @@ handlers
 handles
 handling
 handoff
+hands
 hang
 hanging
 hangs
@@ -863,6 +902,7 @@ headers
 heading
 health
 healthy
+held
 helper
 helpers
 hidden
@@ -884,7 +924,10 @@ host
 hours
 how
 however
+hunk
 id
+idea
+ideal
 identical
 identifier
 identifiers
@@ -918,6 +961,7 @@ indexed
 indicator
 indirect
 inert
+infrastructure
 inherit
 initial
 initialisers
@@ -933,6 +977,7 @@ inserts
 inside
 inspect
 install
+installation
 installed
 installer
 instance
@@ -954,6 +999,7 @@ internal
 interruption
 interval
 into
+introduce
 introduces
 introducing
 invariant
@@ -973,6 +1019,7 @@ its
 itself
 job
 jobs
+join
 judge
 judges
 just
@@ -997,12 +1044,14 @@ lacks
 lands
 language
 large
+larger
 largest
 last
 lasting
 latch
 late
 later
+latest
 launch
 launcher
 layer
@@ -1078,11 +1127,15 @@ loses
 losing
 loss
 lost
+loud
 loudly
 low
+lower
+lowering
 lucky
 lump
 made
+mail
 main
 mainly
 maintain
@@ -1094,6 +1147,7 @@ manager
 manifest
 many
 map
+mapped
 mapping
 maps
 margin
@@ -1126,6 +1180,7 @@ measures
 mechanism
 meet
 megabyte
+member
 memory
 mentioned
 mentions
@@ -1192,6 +1247,7 @@ needed
 needs
 negative
 neighbour
+neighbouring
 neither
 nesting
 network
@@ -1213,6 +1269,7 @@ not
 note
 nothing
 notice
+noticed
 notices
 now
 null
@@ -1245,6 +1302,7 @@ one
 ones
 only
 onto
+op
 open
 opened
 opens
@@ -1257,6 +1315,8 @@ optional
 options
 or
 order
+ordering
+orderings
 ordinary
 original
 originals
@@ -1281,6 +1341,7 @@ over
 overall
 overlap
 overlapping
+overlay
 overlays
 override
 overrules
@@ -1309,6 +1370,7 @@ parameter
 paraphrase
 parent
 parity
+park
 parse
 parser
 parses
@@ -1371,6 +1433,7 @@ plans
 planted
 platform
 plausible
+please
 plugin
 plus
 point
@@ -1426,6 +1489,8 @@ proof
 property
 proposal
 propose
+proposes
+proposing
 prose
 protect
 protected
@@ -1434,6 +1499,7 @@ protective
 protects
 prototype
 prove
+proved
 proven
 proves
 provide
@@ -1468,6 +1534,8 @@ range
 rank
 ranked
 rare
+rarely
+rarer
 rate
 ratio
 raw
@@ -1476,6 +1544,7 @@ reach
 reachable
 reached
 reaches
+reaching
 reacts
 read
 readable
@@ -1531,6 +1600,7 @@ refused
 refuses
 refusing
 refute
+refuted
 refutes
 register
 registered
@@ -1580,7 +1650,9 @@ replace
 replaced
 replacement
 replaces
+replay
 replaying
+replays
 replies
 reply
 report
@@ -1596,6 +1668,7 @@ reproduced
 reproduces
 reproduction
 request
+requested
 requester
 requester's
 requests
@@ -1606,9 +1679,12 @@ requirements
 requires
 rerun
 reruns
+resembles
 resend
 reset
 resets
+reshapes
+resolution
 resolve
 resolved
 resolves
@@ -1632,6 +1708,7 @@ resulting
 results
 resume
 resumes
+retained
 retention
 retires
 retries
@@ -1748,6 +1825,7 @@ selectable
 selected
 selection
 selector
+selects
 self
 send
 sender
@@ -1757,10 +1835,12 @@ sends
 sensitive
 sent
 sentence
+sentences
 separate
 separated
 separately
 sequence
+sequences
 serial
 serious
 serve
@@ -1778,6 +1858,7 @@ setting
 settings
 settle
 settled
+setup
 several
 severe
 severity
@@ -1803,11 +1884,13 @@ shown
 shows
 shutdown
 sibling
+siblings
 side
 sides
 sign
 signal
 signals
+signature
 signed
 signing
 silence
@@ -1827,6 +1910,7 @@ singly
 sit
 site
 sites
+sits
 size
 sizes
 skimmed
@@ -1837,6 +1921,7 @@ skips
 sleeps
 slot
 slow
+slowdown
 slowed
 small
 smallest
@@ -1850,6 +1935,7 @@ something
 sometimes
 soon
 sort
+sorting
 sound
 source
 sources
@@ -1858,6 +1944,7 @@ specific
 specification
 speed
 split
+spot
 spots
 spreads
 spreadsheet
@@ -1867,11 +1954,14 @@ stage
 staged
 stale
 stalled
+stalling
 stand
+standard
 start
 started
 starting
 starts
+startup
 state
 stated
 statement
@@ -1894,10 +1984,12 @@ store
 stored
 stores
 strategy
+strict
 stricter
 strictest
 string
 string's
+strips
 stronger
 structural
 structure
@@ -1934,6 +2026,7 @@ suppressed
 suppresses
 surely
 surface
+surfaces
 surrounds
 survive
 survives
@@ -1965,6 +2058,8 @@ target
 targets
 task
 taught
+teach
+team
 teardown
 technical
 tell
@@ -1994,17 +2089,21 @@ there
 these
 they
 thing
+think
 thinks
 third
 this
 those
 though
+threads
 three
 threshold
+thresholds
 throttle
 throttling
 through
 throw
+thrown
 throws
 tickets
 tie
@@ -2029,6 +2128,8 @@ token
 tokens
 told
 tolerance
+tolerate
+tolerated
 too
 took
 tool
@@ -2116,7 +2217,10 @@ unrun
 unseen
 unset
 untestable
+untested
 until
+untouched
+untrue
 unused
 unverifiable
 unverified
@@ -2149,9 +2253,11 @@ variables
 variant
 variants
 varies
+vendored
 verb
 verdict
 verifications
+verified
 version
 versioned
 versions
@@ -2208,12 +2314,14 @@ whole
 whose
 why
 wide
+widely
 widen
 widened
 widens
 wider
 widest
 will
+win
 window
 wins
 wipes
@@ -2239,6 +2347,7 @@ workspace
 worktree
 worse
 worst
+worth
 would
 wrap
 wrapper
