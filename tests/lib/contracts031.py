@@ -768,6 +768,33 @@ lesson("next-wave-id.wave-start", md(START, "Step 0"),
        ["Pick `<next-wave-id>` as one past the highest id in `.wave/state.json` and in the archived states "
         "(`.wave/archive/*-state.json`), or `1` if there is neither."],
        gone=["one past the highest wave id already recorded under `.wave/archive/`"])
+# ---- the start of a wave needs no permission decision --------------------
+
+
+def start_row(rid, loc, needles):
+    """A row of the start command; each needle stands once in its section."""
+    row("start." + rid, loc, needles)
+    ONCE.add("start." + rid)
+
+
+# the two entries of the pre-approved list stand in the front matter, above the first "##" heading
+start_row("allow-wave-init.wave-start", top(START),
+          ["Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*)"])
+start_row("allow-wave-set.wave-start", top(START),
+          ["Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*)"])
+# below the last line of the wave-init.sh block
+start_row("plain-call.wave-start", md(START, "Step 0"),
+          [Below('--feature "<feature description>"',
+                 "Run it as the whole command of one call, in exactly this form: the script path first, then "
+                 "its arguments."),
+           "Put nothing in front of it and chain nothing after it (no `;`, `&&`, `|` and no redirect).",
+           "Only the plain call is pre-approved; any other form asks the user for permission or is refused.",
+           "The result of the call shows the exit code and what the script printed on standard error.",
+           "The same holds for `wave-set.sh`."])
+# that both stand with the sentence on <next-wave-id> is checked by the case init-374-wave-start-md
+start_row("no-plugin-listing.wave-start", md(START, "Step 0"),
+          ["Do not list or read the plugin folder: the scripts are at the paths given here.",
+           "Look only at `.wave/state.json` and at the names in `.wave/archive/`, each with one plain call."])
 lesson("stderr-shown.wave-start", md(START, "Step 0"),
        ["If `wave-init.sh` exits 0 and printed a line on standard error, show that line to the user and go on."])
 lesson("uncommitted-file.wave-start", md(START, "Context"),

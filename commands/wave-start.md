@@ -1,7 +1,7 @@
 ---
 description: Start a new wave. Default runs the canonical v2 framework (31 phase rows: 18 always, 13 conditional — [UIA]/[ES] on new vocabulary, [BEN]/[BEN-CLOSE] on changed behaviour, [DR] at 1.5 on UI or changed behaviour, the optional [CR] gate at 3.5, and each [BF-*] row on findings; max 31). Pass --demo for the trimmed 5-phase subset (AC → DR → RED → GREEN → TEET) for live demos and small UI features, or --solo for a directly-driven task with only the cheap invariants enforced.
 argument-hint: "[--demo|--solo] <feature description in quotes>"
-allowed-tools: "Bash(git:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(npx:*), Bash(curl:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*)"
+allowed-tools: "Bash(git:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(npx:*), Bash(curl:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*)"
 ---
 
 # Start a new wave
@@ -53,11 +53,21 @@ can find it:
   --feature "<feature description>"
 ```
 
+Run it as the whole command of one call, in exactly this form: the script path
+first, then its arguments. Put nothing in front of it and chain nothing after it
+(no `;`, `&&`, `|` and no redirect). Only the plain call is pre-approved; any
+other form asks the user for permission or is refused. The result of the call
+shows the exit code and what the script printed on standard error. The same
+holds for `wave-set.sh`.
+
 Replace each `<…>` with one of its choices. For solo mode, pass `--solo` in
 place of `--mode <full|demo>`.
 
 Pick `<next-wave-id>` as one past the highest id in `.wave/state.json` and in
 the archived states (`.wave/archive/*-state.json`), or `1` if there is neither.
+Do not list or read the plugin folder: the scripts are at the paths given here.
+Look only at `.wave/state.json` and at the names in `.wave/archive/`, each with
+one plain call.
 
 If `wave-init.sh` exits non-zero, print its stderr to the user and **stop** —
 do not invoke the orchestrator with no wave state behind it.
