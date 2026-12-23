@@ -127,6 +127,7 @@ alter
 altered
 altering
 alternative
+alternatives
 alters
 although
 always
@@ -134,6 +135,7 @@ ambiguous
 amend
 amended
 among
+amount
 an
 analyses
 analysis
@@ -249,6 +251,7 @@ audited
 authenticated
 author
 author's
+authored
 authorised
 authorising
 authoritative
@@ -350,6 +353,7 @@ blinded
 block
 blocked
 blocker
+blockers
 blocking
 blocks
 board
@@ -817,6 +821,7 @@ cycles
 daemon
 daily
 damage
+damaged
 damages
 dangerous
 dangling
@@ -832,6 +837,7 @@ dates
 day
 days
 deactivated
+deactivation
 dead
 deadline
 deadlock
@@ -995,6 +1001,7 @@ disconnect
 disconnected
 disconnecting
 disconnects
+discover
 discovered
 discovery
 disguises
@@ -1160,6 +1167,7 @@ escape
 escaped
 escapes
 essential
+establishes
 estimate
 estimated
 estimates
@@ -1255,6 +1263,7 @@ extend
 extends
 extension
 external
+externally
 extra
 extract
 extracting
@@ -1726,6 +1735,7 @@ interpreter
 interrupt
 interruption
 interruptions
+interrupts
 interval
 into
 introduce
@@ -2231,6 +2241,7 @@ old
 older
 oldest
 omission
+omissions
 omit
 omits
 omitted
@@ -2392,6 +2403,7 @@ paste
 pasted
 patch
 patched
+patches
 path
 paths
 pattern
@@ -2541,6 +2553,7 @@ probes
 probing
 problem
 problems
+procedures
 process
 processed
 processes
@@ -2722,6 +2735,7 @@ reconnecting
 reconnects
 reconstructed
 record
+record's
 recorded
 recorder
 recording
@@ -2890,6 +2904,7 @@ requires
 rerun
 reruns
 rescan
+rescans
 research
 resembles
 resend
@@ -3169,6 +3184,7 @@ several
 severe
 severity
 shade
+shallow
 shallower
 shape
 shaped
@@ -3286,6 +3302,7 @@ sorted
 sorting
 sorts
 sound
+sounding
 sounds
 source
 source's
@@ -3314,6 +3331,7 @@ splitting
 spoil
 spot
 spots
+spread
 spreading
 spreads
 spreadsheet
@@ -3348,6 +3366,7 @@ startup
 starvation
 starve
 stash
+stashes
 state
 stated
 statement
@@ -3448,6 +3467,7 @@ summarise
 summarises
 summary
 superseded
+supersedes
 supplied
 supplies
 supply
@@ -3615,6 +3635,7 @@ timestamps
 timing
 tiny
 tip
+tips
 title
 titled
 titles
@@ -3654,6 +3675,7 @@ traces
 track
 tracked
 tracking
+tracks
 traffic
 transaction
 transactions
@@ -3782,6 +3804,7 @@ unreachable
 unreached
 unread
 unreadable
+unrecorded
 unredirected
 unregistered
 unrehearsed
