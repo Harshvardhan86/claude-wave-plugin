@@ -4,6 +4,7 @@ Benefit
 N
 OPEN
 RED
+UI
 UNDELIVERED
 UTC
 a
@@ -352,12 +353,15 @@ bugs
 build
 build's
 builder
+builder's
 building
 builds
 built
 bulk
+bumps
 bundle
 bundled
+bundler
 bundles
 buried
 business
@@ -559,6 +563,7 @@ compile
 compiled
 compiler
 compiles
+compiling
 complains
 complaint
 complete
@@ -578,6 +583,7 @@ computation
 compute
 computed
 computer
+computers
 computes
 concerned
 concerns
@@ -753,6 +759,7 @@ decodes
 decoding
 decorative
 dedicated
+deep
 default
 defaults
 defeats
@@ -806,6 +813,7 @@ deployed
 deploying
 deployment
 deployments
+deploys
 derive
 derived
 derives
@@ -895,6 +903,7 @@ distinctive
 disturb
 diverged
 do
+docs
 document
 documentation
 documented
@@ -911,6 +920,7 @@ doubled
 doubt
 down
 download
+downloaded
 downstream
 draft
 drag
@@ -1097,6 +1107,7 @@ external
 extra
 extract
 extracting
+extraction
 extracts
 extreme
 eye
@@ -1157,6 +1168,7 @@ findings
 finds
 fine
 finest
+fingerprint
 finish
 finished
 finishes
@@ -1235,6 +1247,7 @@ freed
 freeze
 frequency
 fresh
+freshly
 freshness
 friction
 from
@@ -1258,6 +1271,7 @@ general
 generate
 generated
 generates
+generation
 generations
 generator
 generator's
@@ -1346,6 +1360,7 @@ healthy
 held
 helper
 helpers
+helps
 here
 hidden
 hide
@@ -1425,6 +1440,7 @@ includes
 including
 incoming
 incomplete
+incremental
 indefinite
 indentation
 independent
@@ -1689,6 +1705,7 @@ mailbox
 main
 mainly
 maintain
+maintainers
 majority
 make
 makes
@@ -1779,6 +1796,7 @@ misconfigured
 misleading
 misleads
 mismatch
+mismatched
 mismatches
 misnamed
 misplaces
@@ -2141,12 +2159,14 @@ post
 postponed
 powerful
 pre
+prebuilt
 precedence
 precondition
 preconditions
 predicting
 predicts
 prefix
+preflight
 premise
 preparation
 prepare
@@ -2584,6 +2604,7 @@ roles
 roll
 rollback
 rolled
+rolling
 rollout
 root
 rotate
@@ -2709,6 +2730,7 @@ serial
 series
 serious
 serve
+served
 server
 server's
 servers
@@ -2945,6 +2967,7 @@ submits
 submitted
 submitting
 submodule
+submodules
 subscribe
 subscriber
 subscribes
@@ -2999,10 +3022,12 @@ sweep
 swept
 switch
 switched
+switcher
 switches
 switching
 symbol
 symbolic
+symbols
 symptom
 sync
 synchronisation
@@ -3201,6 +3226,7 @@ unattached
 unattended
 unauthorised
 unavailable
+unblock
 uncertain
 unchanged
 unchecked
@@ -3341,6 +3367,7 @@ visual
 volume
 volumes
 votes
+vulnerabilities
 vulnerability
 wait
 waiter
@@ -3438,6 +3465,7 @@ worktrees
 worse
 worst
 worth
+worthless
 would
 wrap
 wrapper
