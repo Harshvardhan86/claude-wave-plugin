@@ -9,6 +9,7 @@ UNDELIVERED
 UTC
 a
 abandoned
+abilities
 able
 abort
 about
@@ -335,6 +336,7 @@ borrowed
 borrows
 bot
 both
+bottleneck
 bottom
 bound
 boundary
@@ -606,6 +608,7 @@ completes
 completing
 completion
 completions
+complex
 complexity
 compliance
 component
@@ -699,6 +702,8 @@ cookie
 cookies
 cool
 cooperating
+coordinating
+coordinator
 coordinator's
 copied
 copies
@@ -712,10 +717,12 @@ corrected
 correction
 corrections
 correctly
+correctness
 corrects
 corrupt
 corrupts
 cost
+costlier
 costs
 could
 count
@@ -740,6 +747,7 @@ creation
 creator
 credential
 credentials
+credited
 credits
 criteria
 criterion
@@ -829,6 +837,7 @@ deliberately
 delimiter
 delimiters
 deliver
+deliverables
 delivered
 delivers
 delivery
@@ -852,6 +861,7 @@ deploying
 deployment
 deployments
 deploys
+depth
 derive
 derived
 derives
@@ -909,6 +919,7 @@ disables
 disabling
 disagree
 disagreement
+disagreements
 disagrees
 disappear
 disappeared
@@ -1033,6 +1044,7 @@ enable
 enabled
 enables
 enabling
+encoded
 encoder
 encodes
 encrypted
@@ -1044,6 +1056,7 @@ endpoint
 endpoints
 ends
 enforce
+enforced
 enforces
 engine
 engines
@@ -1077,6 +1090,7 @@ escape
 escapes
 essential
 estimate
+estimated
 estimating
 evaluate
 evaluated
@@ -1192,6 +1206,7 @@ families
 family
 far
 fast
+faster
 fastest
 fault
 faults
@@ -1327,6 +1342,7 @@ functional
 functions
 further
 future
+gain
 gains
 gap
 gaps
@@ -1386,6 +1402,7 @@ guesses
 guesswork
 guidance
 guide
+guide's
 habit
 had
 half
@@ -1796,6 +1813,7 @@ lookup
 lookups
 loop
 loopback
+looped
 loops
 loose
 loosened
@@ -1821,6 +1839,7 @@ mailbox
 main
 mainly
 maintain
+maintained
 maintainers
 maintenance
 majority
@@ -1898,6 +1917,7 @@ method
 methods
 metric
 metrics
+mid
 middle
 midway
 migrate
@@ -1905,6 +1925,7 @@ migrated
 migrates
 migration
 migrations
+milestone
 minimal
 minimum
 minor
@@ -2089,6 +2110,7 @@ operate
 operating
 operation
 operations
+opinions
 opposite
 opt
 optimisation
@@ -2123,6 +2145,7 @@ outcomes
 outdated
 outer
 outgoing
+outlast
 outlier
 outlive
 outlives
@@ -2141,6 +2164,7 @@ overlaps
 overlay
 overlays
 overload
+overloaded
 overprinted
 override
 overrides
@@ -2546,6 +2570,7 @@ redirections
 redirects
 redraw
 reduce
+reduced
 reduces
 redundant
 refactor
@@ -2678,6 +2703,7 @@ requires
 rerun
 reruns
 rescan
+research
 resembles
 resend
 resends
@@ -2768,6 +2794,7 @@ revocation
 revoke
 revoked
 reword
+rework
 reworked
 rewrite
 rewrites
@@ -2807,6 +2834,7 @@ rule
 ruled
 rules
 ruling
+rulings
 run
 run's
 runaway
@@ -2855,6 +2883,7 @@ scoped
 scoping
 score
 scoring
+scouting
 scratch
 screen
 screens
@@ -2928,6 +2957,7 @@ service's
 services
 serving
 session
+session's
 sessions
 set
 sets
@@ -2941,6 +2971,7 @@ several
 severe
 severity
 shade
+shallower
 shape
 shaped
 shapes
@@ -3007,6 +3038,7 @@ size
 sizes
 sizing
 skimmed
+skims
 skip
 skipped
 skipping
@@ -3022,6 +3054,7 @@ slowest
 slowness
 slows
 small
+smaller
 smallest
 smoke
 snaps
@@ -3062,6 +3095,7 @@ speed
 spelling
 spellings
 spells
+spends
 spills
 split
 splits
@@ -3439,6 +3473,7 @@ typical
 typing
 unable
 unannounced
+unanswered
 unapproved
 unasked
 unattached
@@ -3447,6 +3482,8 @@ unauthorised
 unavailable
 unavoidable
 unblock
+unblocked
+unblocks
 uncertain
 unchanged
 unchecked
@@ -3467,6 +3504,7 @@ understood
 undo
 undoes
 undone
+uneven
 unexpected
 unexplained
 unfiltered
@@ -3615,6 +3653,7 @@ waking
 walk
 walked
 walks
+want
 wanted
 warn
 warned
