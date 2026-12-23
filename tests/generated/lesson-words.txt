@@ -17,6 +17,7 @@ accepts
 access
 accessibility
 account
+account's
 achieved
 across
 act
@@ -40,6 +41,7 @@ advancing
 adversarial
 advice
 advise
+advisories
 affected
 after
 afterwards
@@ -56,6 +58,7 @@ alert
 alerts
 all
 allow
+allowance
 allowed
 allowlist
 allows
@@ -74,6 +77,7 @@ amended
 among
 an
 analyses
+analysis
 and
 animation
 announced
@@ -101,6 +105,7 @@ approves
 approving
 arbitrary
 archive
+archived
 are
 area
 arguments
@@ -129,10 +134,12 @@ asset
 asset's
 assets
 assigned
+assume
 assumed
 assumptions
 at
 attach
+attaches
 attempt
 attempts
 attributes
@@ -178,6 +185,7 @@ believed
 believes
 belong
 belongs
+below
 bend
 benefit
 bent
@@ -200,6 +208,7 @@ bodies
 body
 boots
 borrows
+bot
 both
 boundary
 bounded
@@ -217,6 +226,7 @@ brings
 broader
 broken
 browser
+bucket
 budget
 bug
 bugs
@@ -254,6 +264,7 @@ cancellation
 cancels
 candidate
 cannot
+cap
 capability
 captured
 carries
@@ -301,6 +312,7 @@ classes
 clause
 clauses
 clean
+cleaned
 cleanly
 clear
 cleared
@@ -356,6 +368,7 @@ completed
 completes
 completion
 complexity
+compliance
 component
 components
 compute
@@ -552,6 +565,7 @@ disturb
 do
 document
 documentation
+documented
 documents
 does
 doing
@@ -573,6 +587,7 @@ dropping
 drops
 duplicate
 durable
+duration
 during
 each
 earlier
@@ -643,6 +658,7 @@ exact
 exactly
 example
 examples
+exceed
 exceptions
 exchange
 exchanges
@@ -691,6 +707,7 @@ falls
 false
 families
 family
+far
 fault
 faults
 faulty
@@ -700,6 +717,7 @@ fed
 feed
 feedback
 feeds
+fetch
 few
 fewer
 field
@@ -723,6 +741,7 @@ finish
 finished
 fire
 fires
+firing
 first
 fit
 fitting
@@ -757,6 +776,7 @@ forever
 forgotten
 form
 format
+formats
 forms
 forward
 forwards
@@ -770,6 +790,7 @@ fresh
 friction
 from
 front
+frozen
 full
 function
 functions
@@ -802,6 +823,7 @@ ground
 group
 groups
 growing
+grows
 guarantee
 guard
 guards
@@ -894,6 +916,7 @@ independent
 index
 indexed
 indicator
+indirect
 inert
 inherit
 initial
@@ -927,6 +950,7 @@ interface
 interfaces
 intermediate
 intermittent
+internal
 interruption
 interval
 into
@@ -961,6 +985,7 @@ key
 keyed
 keys
 kill
+killed
 kind
 kinds
 know
@@ -972,6 +997,7 @@ lacks
 lands
 language
 large
+largest
 last
 lasting
 latch
@@ -1012,10 +1038,12 @@ lint
 list
 listed
 listener
+listening
 listing
 lists
 literal
 live
+lives
 load
 loaded
 loader
@@ -1027,6 +1055,7 @@ location
 locations
 locator
 lock
+lockfile
 locks
 log
 logged
@@ -1037,11 +1066,13 @@ login
 logs
 long
 longer
+longest
 look
 looking
 looks
 lookup
 lookups
+loopback
 loops
 loses
 losing
@@ -1060,10 +1091,12 @@ make
 makes
 malformed
 manager
+manifest
 many
 map
 mapping
 maps
+margin
 mark
 marked
 marker
@@ -1092,6 +1125,7 @@ measurement
 measures
 mechanism
 meet
+megabyte
 memory
 mentioned
 mentions
@@ -1111,6 +1145,8 @@ middle
 migrated
 migration
 migrations
+mirror
+misleading
 misleads
 mismatch
 misnamed
@@ -1149,6 +1185,7 @@ narrow
 narrowest
 navigation
 near
+nearby
 nearly
 need
 needed
@@ -1162,6 +1199,7 @@ networks
 never
 new
 newer
+newest
 newly
 next
 no
@@ -1244,6 +1282,7 @@ overall
 overlap
 overlapping
 overlays
+override
 overrules
 oversized
 overturns
@@ -1278,13 +1317,16 @@ partial
 partitioned
 partly
 parts
+party
 pass
 passed
 passes
 passing
 password
+passwords
 past
 patch
+patched
 path
 paths
 pattern
@@ -1313,6 +1355,7 @@ pieces
 pile
 pin
 pinned
+pins
 piped
 pipeline
 pipelines
@@ -1329,6 +1372,7 @@ planted
 platform
 plausible
 plugin
+plus
 point
 points
 policy
@@ -1380,9 +1424,11 @@ project's
 promises
 proof
 property
+proposal
 propose
 prose
 protect
+protected
 protection
 protective
 protects
@@ -1391,6 +1437,7 @@ prove
 proven
 proves
 provide
+provider
 proxy
 public
 publish
@@ -1475,6 +1522,7 @@ refactor
 refer
 reference
 references
+refresh
 refreshing
 refusal
 refusals
@@ -1488,6 +1536,7 @@ register
 registered
 registers
 registration
+registry
 regression
 reject
 rejected
@@ -1598,6 +1647,7 @@ reused
 revalidation
 reveal
 reversed
+revert
 reverted
 reverting
 review
@@ -1663,6 +1713,7 @@ scan
 scanned
 scanner
 scanners
+scanning
 scans
 scenario
 schedule
@@ -1710,6 +1761,7 @@ separate
 separated
 separately
 sequence
+serial
 serious
 serve
 server
@@ -1780,6 +1832,7 @@ sizes
 skimmed
 skip
 skipped
+skipping
 skips
 sleeps
 slot
@@ -1803,10 +1856,12 @@ sources
 special
 specific
 specification
+speed
 split
 spots
 spreads
 spreadsheet
+stable
 staff
 stage
 staged
@@ -1821,6 +1876,7 @@ state
 stated
 statement
 states
+static
 status
 stay
 stayed
@@ -1857,6 +1913,7 @@ subject
 submission
 submitted
 submitting
+submodule
 subset
 substitute
 subtract
@@ -1896,8 +1953,10 @@ system
 systems
 tab
 table
+tabulate
 tabulates
 tag
+tags
 take
 taken
 takes
@@ -1939,6 +1998,7 @@ thinks
 third
 this
 those
+though
 three
 threshold
 throttle
@@ -1965,6 +2025,7 @@ to
 today
 today's
 together
+token
 tokens
 told
 tolerance
@@ -1979,6 +2040,7 @@ touched
 touches
 trace
 traced
+transfer
 transforms
 transition
 traps
@@ -2035,6 +2097,7 @@ unhandled
 unintended
 unique
 unit
+units
 unknown
 unless
 unmet
@@ -2061,6 +2124,7 @@ up
 update
 updated
 updates
+upgrade
 upload
 upstream
 usage
@@ -2081,6 +2145,7 @@ value
 values
 vanish
 variable
+variables
 variant
 variants
 varies
@@ -2098,6 +2163,7 @@ visible
 visual
 volume
 votes
+vulnerability
 wait
 waiter
 waiting
@@ -2113,6 +2179,7 @@ warns
 was
 wastes
 watch
+watchdog
 watches
 wave
 wave's
@@ -2171,6 +2238,7 @@ works
 workspace
 worktree
 worse
+worst
 would
 wrap
 wrapper
