@@ -15,6 +15,10 @@
 #      folder of that name deeper below .wave/ are refused, while a file directly
 #      in the copy and one in its topics/ pass, also in a project whose path
 #      holds a square bracket and a space
+#   7. the gate measures no file that is too small to hold a block: with 120
+#      small archived files it starts "wc", which it uses to measure a size, at
+#      most once per file of 4,000 bytes or more (counted, not timed); the limit
+#      stays 4,000: a file of 4,000 bytes refuses, one of 3,999 bytes does not
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -218,5 +222,72 @@ for folder in deep 'deep [2] with space'; do
   done
   expect_allowed "$HOOK" "$folder: the deeper files removed again, only the copy holds the block"
 done
+
+# ---- only a file that can hold a block is measured ---------------------------
+
+# A wave start archives a handful of small files and nothing removes them, and
+# the hook has a time limit: the starts of "wc" are counted, not timed.
+newproj small-files || exit 1
+mkdir -p "$P/.wave/archive/1" "$P/.wave/reports"
+i=1
+while [ "$i" -le 120 ]; do
+  printf 'ok\n' > "$P/.wave/archive/1/approval-$i.txt"
+  i=$((i + 1))
+done
+# Sorted after the small files, so the walk has been past all of them when it
+# refuses.
+head -c 4200 "$TOPIC" > "$P/.wave/zz-large.md"
+i=1
+while [ "$i" -le 100 ]; do
+  printf 'Another large file, line %03d, which the prompt does not hold.\n' "$i"
+  i=$((i + 1))
+done | head -c 4200 > "$P/.wave/reports/other-large.md"
+head_text="Context follows.
+$BLOCK
+"
+tail_text="$(head -c 6000 /dev/zero | tr '\0' 'q')"
+SIZED="$head_text${tail_text:0:$((6000 - ${#head_text}))}"
+[ "${#SIZED}" = 6000 ] || fail "test error: the prompt has ${#SIZED} bytes, not 6000"
+stdin_for "$SIZED" "$WORK/sized.json"
+STDIN="$WORK/sized.json"
+
+BIN="$WORK/bin"
+WCLOG="$WORK/wc.log"
+mkdir -p "$BIN"
+REAL_WC="$(command -v wc)"
+printf '#!/bin/sh\necho started >> "%s"\nexec "%s" "$@"\n' "$WCLOG" "$REAL_WC" > "$BIN/wc"
+chmod +x "$BIN/wc"
+: > "$WCLOG"
+PATH="$BIN:$PATH" bash -c 'wc -c < /dev/null' >/dev/null
+[ "$(command grep -c . "$WCLOG")" = 1 ] || fail "test error: the stand-in for wc is not the one that is started"
+large="$(find "$P/.wave" -type f -size +3999c | command grep -c .)"
+all="$(find "$P/.wave" -type f | command grep -c .)"
+[ "$large" -ge 2 ] && [ "$all" -ge 122 ] || fail "test error: $large large files of $all below the wave folder"
+: > "$WCLOG"
+OLD_PATH="$PATH"
+PATH="$BIN:$PATH"
+expect_refused "$HOOK" "120 small files: the block in the large file" .wave/zz-large.md
+PATH="$OLD_PATH"
+started="$(command grep -c . "$WCLOG")"
+[ "$started" -le "$large" ] \
+  || fail "120 small files: the hook started wc $started times, want at most $large (the files of 4,000 bytes or more among $all)"
+
+# The limit stays 4,000. Both smaller files sort before the large one and hold
+# the start of its block.
+head -c 3999 "$TOPIC" > "$P/.wave/aa-3999.md"
+[ "$(wc -c < "$P/.wave/aa-3999.md")" = 3999 ] || fail "test error: the file of 3,999 bytes has another size"
+expect_refused "$HOOK" "a file of 3,999 bytes with the same block start is not what refuses" .wave/zz-large.md
+rm -f "$P/.wave/zz-large.md"
+expect_allowed "$HOOK" "a file of 3,999 bytes alone holds the block start"
+# The same file with one byte more does refuse.
+head -c 4000 "$TOPIC" > "$P/.wave/aa-3999.md"
+[ "$(tail -c 1 "$P/.wave/aa-3999.md" | command grep -c '^$')" = 0 ] \
+  || fail "test error: the file of 4,000 bytes ends with a line end"
+run "$HOOK"
+case "$(reason)" in
+  '[W-PASTE] '*"4000-character block"*.wave/aa-3999.md*) ;;
+  *) fail "a file of exactly 4,000 bytes: want W-PASTE for a 4000-character block of .wave/aa-3999.md, got: '$OUT' $ERR" ;;
+esac
+STDIN="$WORK/stdin.json"
 
 exit $rc

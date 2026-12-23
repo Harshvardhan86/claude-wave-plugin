@@ -565,6 +565,37 @@ p_no_record() {
   return $ok
 }
 
+# A report may hold very long lines; a person waits for the scorecard. The bound
+# is generous on purpose: the call takes well under a second when only the
+# MISSES lines are worked on, and minutes when every line is.
+p_long_blank_lines() {
+  local ok=0 f blanks i t0 t1
+  fix; clean "$1" || ok=1
+  f="$P/.wave/bf-BC.md"
+  blanks="$(printf '%2000s' '')"
+  {
+    block 1
+    i=0
+    while [ "$i" -lt 160 ]; do printf '%s\n' "$blanks"; i=$((i + 1)); done
+    printf 'MISSES: total=3 new=1 known=1 covered=1 single=0\nBF-VERIFIED\n'
+  } > "$f"
+  stamp "$f"
+  [ "$(command grep -cE '^ {2000}$' "$f")" = 160 ] || { fail "not planted: bf-BC.md does not hold 160 lines of 2,000 blanks"; return 1; }
+  # A UTF-8 locale, where work on a line costs the most, whatever the runner has.
+  # The ceiling only keeps a slow script from holding the whole case.
+  ENVX=(LC_ALL=C.UTF-8 timeout 300)
+  t0="$(date +%s%N)"
+  run_sc "$1"
+  t1="$(date +%s%N)"
+  ENVX=()
+  local ms=$(((t1 - t0) / 1000000))
+  [ "$ms" -le 20000 ] || { why "the call returned after $ms ms (exit $RC), want within 20000 ms"; ok=1; }
+  if [ "$RC" != 124 ]; then
+    read_section && body && same "$BODY" "$BASE" || { why "other figures than with an ordinary report"; ok=1; }
+  fi
+  return $ok
+}
+
 # AC-L114, S7: no line of this wave is "not recorded", beside the findings.
 p_not_recorded() {
   local ok=0
@@ -1175,6 +1206,7 @@ prop 'L113 lines added up' p_adds_up "$SC"
 prop 'S2 parts do not add up' p_bad_sum "$SC"
 prop 'S10 line not readable' p_unreadable "$SC"
 prop 'L113 no record' p_no_record "$SC"
+prop 'DEP-3 long lines in a report' p_long_blank_lines "$SC"
 prop 'S7 misses not recorded' p_not_recorded "$SC"
 prop 'S13 block of another wave beside MISSES' p_block_decides_misses "$SC"
 prop 'S8 S11 no topic map' p_no_map "$SC"

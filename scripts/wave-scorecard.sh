@@ -382,9 +382,10 @@ wv_sc_read_misses() {
   if command grep -q '^LESSONS: wave=[^<]' "$f" 2>/dev/null && ! wv_sc_has_block "$f"; then
     return 0
   fi
+  # The loop sees only the MISSES lines: a shell loop over every line of every
+  # report is slow. With -a, a stray byte in a report does not hide its lines.
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%"${line##*[![:space:]]}"}"
-    case "$line" in 'MISSES: '*) : ;; *) continue ;; esac
     [ "$line" != "$template" ] || continue
     if ! [[ "$line" =~ $form ]]; then
       unreadable=1
@@ -405,7 +406,7 @@ wv_sc_read_misses() {
     wv_sc_known=$((wv_sc_known + known))
     wv_sc_covered=$((wv_sc_covered + covered))
     wv_sc_single=$((wv_sc_single + single))
-  done < "$f"
+  done < <(command grep -a '^MISSES: ' "$f" 2>/dev/null)
   [ "$bad_sum" = 0 ] || wv_sc_miss_faults+=("- misses do not add up: $shown")
   [ "$unreadable" = 0 ] || wv_sc_miss_faults+=("- misses not readable: $shown")
 }

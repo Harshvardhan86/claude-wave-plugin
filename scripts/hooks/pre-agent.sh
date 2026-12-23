@@ -1382,11 +1382,12 @@ wv_paste_gate() {
     rel=".wave${f#"$WV_WAVE_DIR"}"
     wv_rule_deny W-PASTE "$len" "$rel"
     return 1
-  # The copy of the lesson catalogue is not searched: every file the walk visits
-  # starts programs, and the copy would slow every long brief. Only the copy
+  # The copy of the lesson catalogue is not searched: every file the walk hands
+  # on starts programs, and the copy would slow every long brief. Only the copy
   # directly below the wave folder is left out: a folder of that name deeper down
-  # is searched like any other.
-  done < <(find "$WV_WAVE_DIR" ! -path "$top/*/*" -name lesson-catalogue -prune -o -type f -print 2>/dev/null | sort)
+  # is searched like any other. A file under 4,000 bytes holds no such block, so
+  # `find` drops it before any program is started for it.
+  done < <(find "$WV_WAVE_DIR" ! -path "$top/*/*" -name lesson-catalogue -prune -o -type f -size +3999c -print 2>/dev/null | sort)
   return 0
 }
 
