@@ -62,6 +62,8 @@ the archived states (`.wave/archive/*-state.json`), or `1` if there is neither.
 If `wave-init.sh` exits non-zero, print its stderr to the user and **stop** —
 do not invoke the orchestrator with no wave state behind it.
 
+If `wave-init.sh` exits 0 and printed a line on standard error, show that line to the user and go on.
+
 Then ask the remaining two scope questions (never guess an answer):
 - **ui** — does this wave touch anything the user looks at?
 - **cr** — should this wave run the Code Review gate (`[CR]`, phase 3.5, after `[TDE-GREEN]`)?
@@ -132,6 +134,10 @@ fix a defect that your tests had not caught, add it to the project lessons file
 before you finish. If it does not exist, create it from the template named in
 `.wave/lessons-brief.md`; its header holds the format. With `template: none`,
 create it with the first line `# Project lessons` and the second line
-`Next id: P-0001`. A solo dispatch gets no `Lessons` line.
+`Next id: P-0001`; each entry has a
+heading `### P-<4 digits> <must|should> <trigger>` and the five lines
+`- Check:`, `- Why:`, `- Siblings:`, `- Seen:` and `- Guard:`, in this order.
+An empty file counts as one that does not exist, and without the brief file
+`template: none` applies. A solo dispatch gets no `Lessons` line.
 
 Begin now.

@@ -95,7 +95,7 @@ Plus the rules baked into the demo on-ramps:
 
 ## Lessons
 
-**At the start.** `scripts/wave-init.sh` prepares the lessons when the wave starts: it copies the catalogue to `.wave/lesson-catalogue/`, archives the saved blocks of the last wave and writes `.wave/lessons-brief.md` with four lines, `wave: <id>`, `topics: <absolute path>`, `project lessons: <absolute path>` and `template: <absolute path>`. Read that file whenever you start or resume. If it is missing, names another wave or says `topics: none`, tell the user once that lessons start with the next wave, and go on without them; in a brief, name only the project lessons file then. Never start a running wave again for this: that would discard the record of its finished phases. Never read the installed catalogue during a wave: agents may not be allowed to. Choose at most three subjects by the questions in `.wave/lesson-catalogue/topics.tsv`; leave out `ci-parity`, `deploy` and `live-walk`; if more than three answers are yes, take the three whose headings match the goal most often. Replace them with the `Subjects:` line of `.wave/ac.md` once the `LESSONS` block in that file says `wave=<id>` of this wave. If `docs/wave-lessons.md` has uncommitted entries, have them committed before the wave goes on; never stash them.
+**At the start.** `scripts/wave-init.sh` prepares the lessons when the wave starts: it copies the catalogue to `.wave/lesson-catalogue/`, archives the saved blocks of the last wave and writes `.wave/lessons-brief.md` with four lines, `wave: <id>`, `topics: <absolute path>`, `project lessons: <absolute path>` and `template: <absolute path>`. Read that file whenever you start or resume. If it is missing or names another wave, tell the user once that lessons start with the next wave, and go on without them; in a brief, name only the project lessons file then. If the line says `topics: none (<reason>)`, tell the user the reason: the lessons come back when the plugin folder is complete and readable. Go on without them then too, and name only the project lessons file. If the brief file is missing, the project lessons file is `.wave/lessons.md`, and `template: none` applies. Never start a running wave again for this: that would discard the record of its finished phases. Never read the installed catalogue during a wave: agents may not be allowed to. Choose at most three subjects by the questions in `.wave/lesson-catalogue/topics.tsv`; leave out `ci-parity`, `deploy` and `live-walk`; if more than three answers are yes, take the three whose headings match the goal most often. Replace them with the `Subjects:` line of `.wave/ac.md` once the `LESSONS` block in that file says `wave=<id>` of this wave. If `docs/wave-lessons.md` has uncommitted entries, have them committed before the wave goes on; never stash them.
 
 **In every brief.** Put the matching line into the prompt, with the paths from that file and the wave id:
 
@@ -104,7 +104,7 @@ Lessons, first reader: search <topic file> [<topic file>] [<topic file>] <projec
 Lessons, later role: read entries <applied ids>[, and <set-aside ids>, which were set aside,] in <topics folder> and <project lessons file>; give that folder as the path of your search. Look up an id that is not found in retired.tsv beside that folder. If its last column says `lesson:<id>`, read that entry instead, and follow further retired ids the same way; any other target needs no check from you: name the id and the target in your report. Check the work against each applied entry. A set-aside entry is not a defect; name it only if you find that it applies.
 ```
 
-Square brackets mark a part that is left out where it does not apply. The first dispatch of a phase gets the first line, whatever its role. A dispatch that reproduces a reported defect gets it with the project lessons file only. What a match becomes stands in the phase entry; in a demo wave the skill says it, so leave it out. An agent in another worktree cannot resolve a relative path. Name entries by id; never paste them. In a full wave, save each returned block of a row that has a file as `.wave/reports/<PHASE>-lessons.md`; the lines for the closing agent, for the recorder of misses and for `[CL]` are in the section "Lessons" of reference 03. In a demo wave the agent writes the block into its own artifact, so nothing is saved. An agent that writes its artifact again writes the block again. If a phase returns without its LESSONS block, note it for the close; ask only while the agent can still be resumed.
+Square brackets mark a part that is left out where it does not apply. The first dispatch of a phase gets the first line, whatever its role. It names the topic of the phase and one subject, or two subjects for `[AC]`, `[DR]` and `[TDE-RED]`. A dispatch that reproduces a reported defect gets it with the project lessons file only. What a match becomes stands in the phase entry; in a demo wave the skill says it, so leave it out. An agent in another worktree cannot resolve a relative path. Name entries by id; never paste them. In a full wave, save each returned block of a row that has a file as `.wave/reports/<PHASE>-lessons.md`; the lines for the closing agent, for the recorder of misses and for `[CL]` are in the section "Lessons" of reference 03. In a demo wave the agent writes the block into its own artifact, so nothing is saved. An agent that writes its artifact again writes the block again. If a phase returns without its LESSONS block, note it for the close; ask only while the agent can still be resumed.
 
 **For yourself.** Search the topic `dispatch` before the first brief of a wave. Search another `orchestrator` topic when its question in `topics.tsv` describes what you are about to do, once per wave each. When this wave is about to push, to deploy or to check a running release, search `ci-parity`, `deploy` or `live-walk` first, or put that topic into the first line for the agent that does it.
 
@@ -224,6 +224,8 @@ no other agent of that phase remains active. A marker is a line-matching regex.
 | CCP | `.wave/checkpoints/<ts>-ccp.md` | exists |
 | VB, COMMIT, CL, AD | — | — |
 
+`[CL]` writes `.wave/cl.md`, which no gate checks; for lessons it counts as a row with a file.
+
 TEET and BTEET also produce `.wave/findings/TEET.md` and
 `.wave/findings/BTEET.md`, with `^FINDINGS: [0-9]+$`. The seven BF rows are
 `BF-BC`, `BF-ES`, `BF-SEA`, `BF-DS`, `BF-BSEA`, `BF-TEET` and `BF-BTEET`.
@@ -278,7 +280,8 @@ approved exceptions into the checkpoint text when a committable record is needed
   `.wave/reports/<PHASE>-<ROLE>-<agent_id>.md` and return a shorter summary.
   `stop_hook_active: true` never triggers another block.
 - Prompts over 8,000 or 24,000 characters warn. A block of at least 4,000
-  characters copied byte-for-byte from a `.wave/` file is denied; pass its path.
+  characters copied byte-for-byte from a `.wave/` file (the copy of the catalogue is not
+  searched) is denied; pass its path.
   A third completed phase/role round requires the rerun approval above;
   concurrent agents of the same phase/role count as one round.
 

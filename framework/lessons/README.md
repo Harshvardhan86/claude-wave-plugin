@@ -62,7 +62,7 @@ A new entry takes the next free id. If two changes take the same id, the one mer
 - **A full topic** takes a new entry only when another is merged or retired in the same change. Entries are ranked by the cost of neglect, then by how hard the failure is to notice, then by how common the mistake is; the lowest gives way.
 - **A full phase topic** is relieved by retiring entries, or by moving them into a subject topic, where they are read only when its question is answered yes.
 - A topic file is never renamed or removed; entries leave it by moving or retiring.
-- **A new topic** needs a file and a map line with its question.
+- **A new topic** needs a file, a map line with its question and a higher limit of topic files, in `check.py` and in the test of the sizes; all 50 places are taken, so prefer an existing topic.
 - **Promotion.** When a check becomes a row contract or a hook rule, the same change retires the entry.
 - An entry of a project lessons file may be proposed after it is rewritten by the rules above. Nothing is sent automatically.
 

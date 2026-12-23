@@ -424,9 +424,11 @@ RECORDER = (
     "<project lessons file>, `covered by <L-id>`, or `single` with a reason. First search that file, <topic "
     "file of the phase that found the defect> and <subject topic files>. The header of <template path> holds "
     "the format and the rules. Describe the kind of defect, not the one case. Write `" + MISSES_LINE + "` into "
-    "<phase file>: known counts extended entries, and the last four add up to the first.")
+    "<phase file>: known counts extended entries, and the last four add up to the first. Write each `single` "
+    "answer with its reason into <phase file>.")
 CLEANUP_LINE = (
-    "Lessons, cleanup: write these answers into <project lessons file>: <each miss with its answer>. The "
+    "Lessons, cleanup: write the new, extended and covered answers into <project lessons file>, and each "
+    "`single` answer with its reason into <path of .wave/cl.md>: <each miss with its answer>. The "
     "header of <template path> holds the format and the rules. Write <path of .wave/cl.md> anew; its first "
     "line is `CLEANUP wave=<id>`. End that file with one line for these answers, `" + MISSES_LINE + "`: known "
     "counts extended entries, and the last four add up to the first.")
@@ -438,7 +440,8 @@ lesson("line-closing-agent.R03", R03L, [CLOSING_AGENT],
        gone=["copy the block from <saved block file", "copy nothing and report that"])
 lesson("line-recorder.R03", R03L, [RECORDER])
 lesson("line-cleanup.R03", R03L, [CLEANUP_LINE],
-       gone=["check.py", "The first line of <path of .wave/cl.md> is"])
+       gone=["check.py", "The first line of <path of .wave/cl.md> is",
+             "write these answers into <project lessons file>"])
 
 # ---- reference 03, section "3.5 Lessons" ---------------------------------
 WHERE = ("`framework/lessons/topics/` holds the lessons, one file per topic; `wave-init.sh` copies them to "
@@ -618,12 +621,18 @@ lesson("start-prepares.orchestrator", OSL,
         "Read that file whenever you start or resume."],
        gone=["write `.wave/lessons-brief.md` with four lines", "`subjects: <at most three topics>`",
              "with three lines", "if it is missing, write it"])
+# the sentence on the reason stands below the one on a missing brief file; its needle comes first so that the
+# self-proof can tell the order
 lesson("not-prepared.orchestrator", OSL,
-       ["If it is missing, names another wave or says `topics: none`, tell the user once that lessons start "
-        "with the next wave, and go on without them; in a brief, name only the project lessons file then.",
+       [Below("If it is missing or names another wave",
+              "If the line says `topics: none (<reason>)`, tell the user the reason: the lessons come back when "
+              "the plugin folder is complete and readable."),
+        "If it is missing or names another wave, tell the user once that lessons start with the next wave, and "
+        "go on without them",
+        "in a brief, name only the project lessons file then.",
         "Never start a running wave again for this: that would discard the record of its finished phases."],
        gone=["run `wave-init.sh` for it", "tell the user to start the wave again",
-             "A file with another wave id is an old one"])
+             "A file with another wave id is an old one", "names another wave or says `topics: none`"])
 lesson("reads-the-copy.orchestrator", OSL,
        ["Never read the installed catalogue during a wave: agents may not be allowed to."],
        gone=["Ask for permission to read the catalogue folder", "copy what the briefs name",
@@ -723,6 +732,8 @@ lesson("next-wave-id.wave-start", md(START, "Step 0"),
        ["Pick `<next-wave-id>` as one past the highest id in `.wave/state.json` and in the archived states "
         "(`.wave/archive/*-state.json`), or `1` if there is neither."],
        gone=["one past the highest wave id already recorded under `.wave/archive/`"])
+lesson("stderr-shown.wave-start", md(START, "Step 0"),
+       ["If `wave-init.sh` exits 0 and printed a line on standard error, show that line to the user and go on."])
 lesson("uncommitted-file.wave-start", md(START, "Context"),
        [Below("- Dirty tree:",
               "If the only uncommitted file is `docs/wave-lessons.md`, commit it; never stash it.")])
@@ -782,10 +793,16 @@ lesson("where-a-miss-goes.R07-rule5", whole(R07),
         "helps other projects is saved globally as well. Where this line and the sentence above differ, this "
         "line holds."])
 lesson("worktree-entries.R08", md(R08, "8.4 Cleanup Protocol"),
-       ["Before you delete a wave worktree, move new entries of its project lessons file to the main work tree, "
-        "giving each the next free id there; a new wave in a worktree starts with a copy of the main file."],
+       ["Successful merge \u2192 carry the project lessons over (last bullet), then delete the worktree and its "
+        "branch.",
+        # the last bullet: its wording is free beyond what it covers
+        Together("Before you delete a wave worktree",
+                 "new entries, extended entries and lines under 'Covered by the catalogue'"),
+        "next free id there",
+        "a new wave in a worktree starts with a copy of the main file."],
        gone=["the default file lies in the main work tree",
-             "move new entries of its project lessons file to the main work tree."])
+             "move new entries of its project lessons file",
+             "delete worktree and its branch immediately"])
 lesson("own-misses.R09", md(R09, "9.6 Known gaps"), ["project lessons file"])
 lesson("approvals-belong-to-a-wave.R11", md(R11, "11.4 Rule ids and remedies"),
        ["An approval belongs to the wave it was given in: `wave-init.sh` moves the approval files of the earlier "

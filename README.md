@@ -213,7 +213,8 @@ input/output/cache tokens per agent, including failed hand-offs.
 rework, GREEN output per changed line and a `## Lessons` section: which done rows
 with a lessons topic and a file hold a lessons block of this wave, the misses
 recorded, and the checker's result for the project lessons file. Model downgrades warn and are recorded. Long prompts
-warn; copying ≥4,000 characters from a `.wave/` file into a prompt is denied.
+warn; copying ≥4,000 characters from a `.wave/` file into a prompt is denied
+(the copy of the catalogue is not searched).
 Pass a report path and return a summary under 2,000 characters.
 
 v0.2.1 adds these enforced contracts:

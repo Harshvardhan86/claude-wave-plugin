@@ -38,12 +38,12 @@ Dispatch-level isolation is used **always** for any dispatch that writes code, r
 
 ## 8.4 Cleanup Protocol
 
-- Successful merge → delete worktree and its branch immediately.
+- Successful merge → carry the project lessons over (last bullet), then delete the worktree and its branch.
 - Failed wave → preserve worktree for user diagnosis, delete only after user review.
 - Session end → list all active worktrees in the final checkpoint.
 - Orphaned worktrees (from crashed sessions) are flagged on next session start.
 - Dispatch-level worktrees are auto-cleaned by the `Agent` tool when the dispatch makes no changes.
-- Before you delete a wave worktree, move new entries of its project lessons file to the main work tree, giving each the next free id there; a new wave in a worktree starts with a copy of the main file.
+- Before you delete a wave worktree, the orchestrator has the new entries, extended entries and lines under 'Covered by the catalogue' of its project lessons file that the main work tree's file lacks carried into that file; a new entry takes the next free id there, and an extended one replaces its older text; a new wave in a worktree starts with a copy of the main file.
 
 ## 8.5 Worktree Rules (NON-NEGOTIABLE)
 
