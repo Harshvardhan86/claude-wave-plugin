@@ -104,6 +104,7 @@ along
 alongside
 already
 also
+alter
 altered
 alternative
 alters
@@ -152,6 +153,7 @@ approves
 approving
 arbitrary
 archive
+archive's
 archived
 archives
 are
@@ -358,6 +360,7 @@ building
 builds
 built
 bulk
+bump
 bumps
 bundle
 bundled
@@ -942,6 +945,7 @@ dropped
 dropping
 drops
 dry
+due
 duplicate
 duplicates
 durable
@@ -973,9 +977,11 @@ elements
 else
 else's
 elsewhere
+embed
 embedded
 emit
 emits
+emitted
 emptied
 empties
 empty
@@ -1103,6 +1109,7 @@ exposure
 expressions
 extend
 extends
+extension
 external
 extra
 extract
@@ -1212,6 +1219,7 @@ font
 fonts
 foot
 footers
+footnote
 for
 forbade
 forbid
@@ -1388,6 +1396,7 @@ hop
 host
 hosted
 hosting
+hotfix
 hour
 hours
 how
@@ -1471,10 +1480,12 @@ inside
 inspect
 inspection
 install
+installable
 installation
 installed
 installer
 installer's
+installing
 installs
 instance
 instances
@@ -1486,6 +1497,7 @@ instrument
 intake
 integer
 integrated
+integrates
 integration
 intended
 intent
@@ -1499,6 +1511,8 @@ interim
 intermediate
 intermittent
 internal
+internals
+interrupt
 interruption
 interval
 into
@@ -1617,6 +1631,7 @@ letters
 level
 library
 licence
+lies
 life
 lifetime
 light
@@ -1670,6 +1685,7 @@ logging
 logic
 logical
 login
+logins
 logs
 long
 longer
@@ -1736,6 +1752,7 @@ match
 matched
 matches
 matching
+material
 matrix
 matter
 matters
@@ -1913,6 +1930,7 @@ numbered
 numbers
 numerator
 numeric
+obey
 object
 objects
 observation
@@ -1957,6 +1975,7 @@ opener
 opening
 opens
 operate
+operating
 operation
 operations
 opposite
@@ -2029,9 +2048,12 @@ owning
 owns
 pack
 package
+package's
+packaged
 packages
 packaging
 packed
+packs
 page
 paged
 pages
@@ -2062,6 +2084,7 @@ particular
 partitioned
 partly
 parts
+partway
 party
 party's
 pass
@@ -2093,6 +2116,7 @@ performs
 period
 periodic
 permanent
+permanently
 permission
 permissions
 permissive
@@ -2139,6 +2163,8 @@ please
 plugin
 plus
 point
+pointed
+pointer
 points
 policy
 polling
@@ -2212,6 +2238,7 @@ product
 product's
 production
 program
+programs
 progress
 project
 project's
@@ -2385,6 +2412,7 @@ reference
 references
 refers
 refills
+reformat
 refresh
 refreshes
 refreshing
@@ -2505,6 +2533,7 @@ requirements
 requires
 rerun
 reruns
+rescan
 resembles
 resend
 resends
@@ -2841,6 +2870,7 @@ snapshots
 snippet
 so
 soften
+software
 solution
 solved
 some
@@ -2944,6 +2974,7 @@ strictest
 strictly
 string
 string's
+strip
 strips
 strong
 stronger
@@ -2992,6 +3023,7 @@ summarise
 summarises
 summary
 supplies
+supply
 support
 supported
 supports
@@ -3043,6 +3075,7 @@ tabulate
 tabulates
 tag
 tagged
+tagging
 tags
 take
 taken
@@ -3144,6 +3177,7 @@ token
 tokens
 told
 tolerance
+tolerant
 tolerate
 tolerated
 too
@@ -3272,6 +3306,7 @@ unmocked
 unnecessary
 unneeded
 unnoticed
+unpack
 unplanned
 unprotected
 unproven
@@ -3284,6 +3319,7 @@ unredirected
 unregistered
 unrelated
 unreleased
+unreported
 unresolved
 unreviewed
 unrun
@@ -3445,6 +3481,7 @@ with
 withdraw
 withdrawn
 withholds
+within
 without
 word
 worded
@@ -3460,6 +3497,7 @@ workflow
 working
 works
 workspace
+workspace's
 worktree
 worktrees
 worse
