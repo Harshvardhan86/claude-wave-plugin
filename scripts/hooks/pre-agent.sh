@@ -1363,7 +1363,13 @@ wv_paste_gate() {
   [ -n "$WV_WAVE_DIR" ] || return 0
   [ -d "$WV_WAVE_DIR" ] || return 0
 
-  local f size len rel
+  local f size len rel top
+  # The wave folder as a pattern that matches only itself, for `find -path`: a
+  # project path may hold a square bracket.
+  top="${WV_WAVE_DIR//\\/\\\\}"
+  top="${top//\[/\\[}"
+  top="${top//\*/\\*}"
+  top="${top//\?/\\?}"
   while IFS= read -r f; do
     [ -f "$f" ] || continue
     size="$(wc -c < "$f" 2>/dev/null)"
@@ -1377,9 +1383,10 @@ wv_paste_gate() {
     wv_rule_deny W-PASTE "$len" "$rel"
     return 1
   # The copy of the lesson catalogue is not searched: every file the walk visits
-  # starts programs, and the copy would slow every long brief. `-name`, because
-  # a whole-path pattern fails on a project path that holds a square bracket.
-  done < <(find "$WV_WAVE_DIR" -name lesson-catalogue -prune -o -type f -print 2>/dev/null | sort)
+  # starts programs, and the copy would slow every long brief. Only the copy
+  # directly below the wave folder is left out: a folder of that name deeper down
+  # is searched like any other.
+  done < <(find "$WV_WAVE_DIR" ! -path "$top/*/*" -name lesson-catalogue -prune -o -type f -print 2>/dev/null | sort)
   return 0
 }
 

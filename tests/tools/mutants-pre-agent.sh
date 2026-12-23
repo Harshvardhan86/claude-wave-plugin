@@ -741,7 +741,7 @@ wv_run_mutant donependingskip wv_body_donependingskip 'scope-v030*' 'order-commi
 # The paste gate searches the copy of the lesson catalogue again, so a brief
 # that holds bytes of a copied topic file is refused.
 wv_body_pastecopy() { cat <<'PY'
-old = '-name lesson-catalogue -prune -o '
+old = '! -path "$top/*/*" -name lesson-catalogue -prune -o '
 assert old in s, "anchor missing: the lesson-catalogue exception of the paste gate"
 s = s.replace(old, "")
 PY

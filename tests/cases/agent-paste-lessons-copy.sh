@@ -11,6 +11,10 @@
 #   5. a changed copy that leaves out every path with "lesson" in it lets a
 #      block of another file pass (N80), and one that compares the whole path
 #      refuses brief 1 in a project whose path holds a square bracket (N86)
+#   6. only the copy directly below .wave/ is left out: the same bytes in a
+#      folder of that name deeper below .wave/ are refused, while a file directly
+#      in the copy and one in its topics/ pass, also in a project whose path
+#      holds a square bracket and a space
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -192,5 +196,27 @@ case "$gate" in
     ;;
   *) fail "scripts/hooks/pre-agent.sh: wv_paste_gate does not hold the words '$ANCHOR'" ;;
 esac
+
+# ---- only the copy directly below the wave folder is left out ---------------
+
+# A folder of the same name deeper below .wave/ is not the copy.
+for folder in deep 'deep [2] with space'; do
+  newproj "$folder" || continue
+  expect_allowed "$HOOK" "$folder: no file holds the block"
+  for copy in .wave/lesson-catalogue/sample.md "$COPY_FILE"; do
+    put "$copy"
+    expect_allowed "$HOOK" "$folder: the block in $copy of the copy"
+    rm -f "$P/$copy"
+  done
+  # The copy keeps the block while the deeper folders are tried.
+  put .wave/lesson-catalogue/sample.md
+  put "$COPY_FILE"
+  for other in .wave/reports/lesson-catalogue/sample.md .wave/findings/lesson-catalogue/sample.md; do
+    put "$other"
+    expect_refused "$HOOK" "$folder: the block in $other, a folder of that name deeper below the wave folder" "$other"
+    rm -f "$P/$other"
+  done
+  expect_allowed "$HOOK" "$folder: the deeper files removed again, only the copy holds the block"
+done
 
 exit $rc
