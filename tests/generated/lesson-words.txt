@@ -21,6 +21,7 @@ accepts
 access
 accessibility
 accessible
+accessor
 account
 account's
 accounts
@@ -35,6 +36,7 @@ acts
 actual
 actually
 ad
+adapter
 add
 added
 adding
@@ -194,6 +196,7 @@ assumes
 assumption
 assumptions
 at
+atomic
 attach
 attached
 attaches
@@ -320,9 +323,11 @@ briefs
 bring
 brings
 broad
+broadcast
 broader
 broke
 broken
+broker
 browser
 browser's
 browsers
@@ -362,6 +367,7 @@ calculates
 calculation
 calculations
 call
+call's
 callback
 callbacks
 called
@@ -653,6 +659,7 @@ counted
 counter
 counterpart
 counters
+counting
 counts
 cover
 coverage
@@ -755,6 +762,7 @@ delivered
 delivers
 delivery
 demand
+demo
 demonstration
 demonstrations
 denominator
@@ -857,6 +865,7 @@ distance
 distinct
 distinctive
 disturb
+diverged
 do
 document
 documentation
@@ -928,6 +937,7 @@ embedded
 emit
 emits
 emptied
+empties
 empty
 enable
 enabled
@@ -1037,6 +1047,7 @@ explained
 explains
 explanation
 explicit
+explicitly
 exploit
 exploratory
 export
@@ -1084,6 +1095,8 @@ feed
 feedback
 feeds
 fetch
+fetched
+fetches
 few
 fewer
 field
@@ -1401,6 +1414,7 @@ installation
 installed
 installer
 installer's
+installs
 instance
 instances
 instant
@@ -1537,6 +1551,7 @@ level
 library
 licence
 life
+lifetime
 light
 lighter
 like
@@ -1605,6 +1620,7 @@ lose
 loses
 losing
 loss
+losses
 lost
 loud
 loudly
@@ -1647,6 +1663,7 @@ masking
 mass
 master
 match
+matched
 matches
 matching
 matrix
@@ -1698,6 +1715,7 @@ migrates
 migration
 migrations
 minimal
+minimum
 minor
 minority
 minute
@@ -1734,6 +1752,7 @@ mode
 model
 modelled
 modes
+modification
 modified
 module
 modules
@@ -1865,6 +1884,7 @@ operation
 operations
 opposite
 opt
+optimisation
 option
 optional
 options
@@ -1894,6 +1914,7 @@ outcome
 outcomes
 outdated
 outer
+outgoing
 outlier
 outlive
 outlives
@@ -1918,13 +1939,16 @@ oversized
 overturns
 overwrite
 overwrites
+overwriting
 overwritten
 owed
 own
 owned
 owner
 owner's
+owners
 ownership
+owning
 owns
 pack
 package
@@ -1987,6 +2011,7 @@ perform
 performed
 performs
 period
+periodic
 permanent
 permission
 permissions
@@ -2087,6 +2112,7 @@ privileged
 probe
 probes
 problem
+problems
 process
 processed
 processes
@@ -2139,6 +2165,7 @@ public
 publication
 publish
 published
+publisher
 publishes
 publishing
 pulls
@@ -2235,6 +2262,8 @@ recognise
 recommend
 recommendation
 recommends
+recompute
+recomputed
 recomputes
 reconcile
 reconnected
@@ -2312,6 +2341,7 @@ remain
 remaining
 remains
 remedy
+remembered
 remembering
 remembers
 remind
@@ -2348,6 +2378,7 @@ replaced
 replacement
 replaces
 replay
+replayed
 replaying
 replays
 replies
@@ -2383,6 +2414,7 @@ rerun
 reruns
 resembles
 resend
+resends
 resent
 reservation
 reserve
@@ -2643,6 +2675,7 @@ showed
 showing
 shown
 shows
+shrank
 shuffle
 shuffled
 shutdown
@@ -2694,6 +2727,7 @@ slowdown
 slowed
 slowest
 slowness
+slows
 small
 smallest
 smoke
@@ -2851,6 +2885,7 @@ support
 supported
 supports
 supposedly
+suppress
 suppressed
 suppresses
 surely
