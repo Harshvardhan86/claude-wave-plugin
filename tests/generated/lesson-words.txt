@@ -141,6 +141,7 @@ aspects
 assemble
 assembled
 assembles
+assembly
 assert
 asserted
 asserting
@@ -151,6 +152,7 @@ assessment
 asset
 asset's
 assets
+assign
 assigned
 assume
 assumed
@@ -320,6 +322,7 @@ certainly
 certified
 certifies
 certify
+certifying
 chain
 chance
 change
@@ -392,6 +395,7 @@ colour
 column
 combination
 combinations
+combine
 combined
 combines
 come
@@ -411,6 +415,7 @@ compared
 compares
 comparing
 comparison
+compile
 compiled
 compiler
 compiles
@@ -557,10 +562,12 @@ defaults
 defect
 defective
 defects
+defence
 defer
 deferral
 deferrals
 deferred
+defined
 defines
 definition
 delay
@@ -726,6 +733,7 @@ engines
 enough
 enter
 entered
+enters
 entities
 entitled
 entity
@@ -740,6 +748,7 @@ environments
 equal
 equally
 equals
+equivalent
 erase
 erases
 error
@@ -770,9 +779,13 @@ exceptions
 exchange
 exchanges
 exclude
+excluded
 excludes
 exclusion
+exclusions
+excuse
 executed
+executes
 execution
 exempts
 exercised
@@ -919,6 +932,8 @@ further
 gap
 gaps
 gate
+gate's
+gates
 gave
 generate
 generated
@@ -945,6 +960,7 @@ graph
 green
 ground
 group
+grouping
 groups
 growing
 grows
@@ -1013,6 +1029,7 @@ honest
 hook
 hooks
 host
+hosted
 hosting
 hours
 how
@@ -1151,6 +1168,7 @@ label
 labelled
 lacks
 land
+landed
 lands
 language
 large
@@ -1210,6 +1228,7 @@ listening
 listing
 lists
 literal
+little
 live
 lived
 lives
@@ -1220,6 +1239,7 @@ loading
 loads
 local
 locale
+locally
 location
 locations
 locator
@@ -1268,6 +1288,7 @@ make
 makes
 malformed
 manager
+mandatory
 manifest
 many
 map
@@ -1344,6 +1365,7 @@ misspelt
 mistake
 misunderstanding
 mix
+mixes
 mock
 mocked
 mocks
@@ -1378,12 +1400,14 @@ navigation
 near
 nearby
 nearly
+necessary
 need
 needed
 needs
 negative
 neighbour
 neighbouring
+neighbours
 neither
 nesting
 net
@@ -1506,6 +1530,7 @@ owns
 pack
 package
 packages
+packaging
 packed
 page
 pages
@@ -1542,6 +1567,7 @@ patched
 path
 paths
 pattern
+patterns
 pause
 payload
 pending
@@ -1574,6 +1600,7 @@ pinned
 pins
 piped
 pipeline
+pipeline's
 pipelines
 place
 place's
@@ -1606,11 +1633,13 @@ positions
 positive
 possible
 possibly
+post
 postponed
 pre
 precedence
 precondition
 predicting
+predicts
 prefix
 premise
 preparation
@@ -1647,6 +1676,7 @@ production
 program
 project
 project's
+projects
 promises
 proof
 property
@@ -1670,9 +1700,11 @@ provide
 provider
 proxy
 public
+publication
 publish
 published
 publishes
+publishing
 purpose
 push
 pushing
@@ -1784,6 +1816,7 @@ registers
 registration
 registry
 regression
+regressions
 rehearsal
 reject
 rejected
@@ -1807,6 +1840,7 @@ remain
 remaining
 remains
 remedy
+remembers
 remote
 remotes
 removal
@@ -1900,6 +1934,7 @@ resume
 resumes
 retained
 retention
+retire
 retires
 retries
 retry
@@ -2064,6 +2099,8 @@ several
 severe
 severity
 shape
+shard
+shards
 share
 shared
 shares
@@ -2147,10 +2184,12 @@ specific
 specification
 speed
 split
+splits
 spot
 spots
 spreads
 spreadsheet
+squash
 stable
 stack
 staff
@@ -2360,6 +2399,7 @@ too
 took
 tool
 tool's
+toolchain
 tools
 top
 total
@@ -2371,6 +2411,7 @@ touching
 trace
 traced
 track
+tracked
 traffic
 transfer
 transforms
@@ -2382,6 +2423,7 @@ treat
 tree
 trees
 trial
+trick
 tried
 tries
 trigger
@@ -2427,6 +2469,7 @@ undoes
 undone
 unexpected
 unexplained
+unfiltered
 unfinished
 unfixed
 ungated
@@ -2437,6 +2480,8 @@ unit
 units
 unknown
 unless
+unlock
+unmatched
 unmerged
 unmet
 unnecessary
@@ -2445,6 +2490,7 @@ unprotected
 unproven
 unpushed
 unreachable
+unreached
 unread
 unreadable
 unregistered
@@ -2518,7 +2564,9 @@ wait
 waiter
 waiting
 waits
+waived
 waiver
+waivers
 wake
 wakes
 walk
