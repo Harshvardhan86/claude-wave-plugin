@@ -94,6 +94,8 @@ fresh() {
   LABEL="$1"
   ROOT="$(lessons_scratch framework/lessons)" || { fail "no scratch copy"; return 1; }
   TOPICS="$ROOT/framework/lessons/topics"
+  # the catalogue is invented before the copy can be shown clean
+  lessons_copy_unchecked "$ROOT" || { fail "the copy cannot be planted"; return 1; }
   py "$TOPICS" "$BASE_PY" || return 1
   lessons_copy_clean "$ROOT" format || { fail "the copy is not clean before the plant"; return 1; }
 }
@@ -156,9 +158,7 @@ passes() {
   lessons_expect_clean format || fail "$1"
 }
 
-HEAD3='### L-0003 should After a sample of kind gamma is moved'
 CHECK_LINE='- Check: Read the result before the next step.'
-WHY_LINE='- Why: An unread result can hide a failure.'
 
 # ---- AC-L01: the header and the body of a topic ------------------------------
 fault_header() {
@@ -204,6 +204,17 @@ fault_why_missing() {
 fault_order_and_check() {
   fresh 2 && edit sample-topic swap 10 && expect fmt-order sample-topic 10 L-0002
   fresh C3 && edit sample-topic del 10 && expect fmt-check-missing sample-topic 9 L-0002
+  # the same two in the first, a middle and the last entry of a full topic
+  local k line id
+  local -a places=("a 5 L-0101" "b 121 L-0130" "c 241 L-0160")
+  for k in "${places[@]}"; do
+    set -- $k
+    line="$2" id="$3"
+    fresh "2$1" && fill 60 10 100 240 160 && edit sample-topic swap $((line + 1)) &&
+      expect fmt-order sample-topic $((line + 1)) "$id"
+    fresh "C3$1" && fill 60 10 100 240 160 && edit sample-topic del $((line + 1)) &&
+      expect fmt-check-missing sample-topic "$line" "$id"
+  done
 }
 
 # ---- AC-L03, AC-L04: the heading ---------------------------------------------
@@ -219,14 +230,19 @@ fault_first_word() {
 fault_heading() {
   fresh 4 && edit sample-topic set 13 '### L-0003 may After a sample of kind gamma is moved' &&
     expect fmt-weight sample-topic 13 may
+  # a word that no message holds unless it names the weight
+  fresh 4b && edit sample-topic set 13 '### L-0003 usually After a sample of kind gamma is moved' &&
+    expect fmt-weight sample-topic 13 usually
   fresh C4 && edit sample-topic set 13 '### L-0003  should After a sample of kind gamma is moved' &&
     expect fmt-heading sample-topic 13
   fresh C5 && edit sample-topic set 13 '### L-003 should After a sample of kind gamma is moved' &&
     expect fmt-id sample-topic 13 L-003
+  fresh C5b && edit sample-topic set 13 '### L-00003 should After a sample of kind gamma is moved' &&
+    expect fmt-id sample-topic 13 L-00003
 }
 
 # ---- AC-L05: the lengths -----------------------------------------------------
-# long <label> <line> <prefix of the line> <start of the text> <length>
+# long_line <line> <prefix of the line> <start of the text> <length>
 long_line() {
   WV_AT="$1" WV_HEAD="$2" WV_START="$3" WV_LEN="$4" py "$TOPICS/sample-topic.md" "$(cat <<'PY'
 lines = get(path).split("\n")
@@ -296,6 +312,9 @@ fault_blank() {
     expect fmt-blank sample-topic 23
   fresh N41 && py "$TOPICS/sample-topic.md" 'put(path, get(path) + "\n")' &&
     expect fmt-blank sample-topic 24
+  fresh 12c && edit other-topic ins 5 '' && expect fmt-blank other-topic 5
+  fresh 12d && fill 60 10 100 240 160 && edit sample-topic ins 240 '' &&
+    expect fmt-blank sample-topic 241
 }
 
 # ---- AC-L10: one trigger once -------------------------------------------------
@@ -309,6 +328,9 @@ fault_twice() {
     expect fmt-trigger-twice sample-topic 13 L-0006
   fresh 13c && fill 60 0 0 0 0 && edit sample-topic set 241 '### L-0160 should When SAMPLE number 1, is read' &&
     expect fmt-trigger-twice sample-topic 241 L-0101
+  # two topics with one entry each
+  fresh 13d && fill 1 0 0 0 0 && edit sample-topic set 5 '### L-0101 should When another NOTE, is Filed' &&
+    expect fmt-trigger-twice sample-topic 5 L-0006
 }
 
 # ---- what must pass ------------------------------------------------------------
@@ -338,8 +360,8 @@ must_pass() {
   fresh pass-must-two-files && fill 12 10 0 0 0 &&
     edit other-topic set 5 '### L-0006 must When another note is filed' &&
     passes "eleven must spread over two topics must pass"
-  fresh pass-sentences && edit sample-topic set 14 '- Check: Read it. Note it. Then go on.' &&
-    passes "a check of three short sentences must pass"
+  fresh pass-sentences && edit sample-topic set 14 '- Check: Read it. Wait 300 seconds. Then go on.' &&
+    passes "a check of three short sentences with a number must pass"
   fresh pass-printable && edit sample-topic set 14 '- Check: Keep ! and { and } and ~ as they are.' &&
     passes "every character from space to tilde must pass"
   fresh pass-phase-question && edit sample-topic set 2 'Question: none; phase topic of AC' &&

@@ -14,10 +14,12 @@ SWEEPS names texts that may stand in one place of all the guidance, or in none.
 Reading rules, identical for every row:
   * only the named section is read (a Markdown heading up to the next heading
     of the same or a higher level, a phase entry of the ASCII pipeline tree up to
-    the next phase entry, or the whole file),
+    the next phase entry, the part of a file above its first "##" heading, the header
+    comment of a script, or the whole file),
   * line breaks, the tree margin (box-drawing characters at the start of a
     line) and bold/italic asterisks are folded into single spaces first, so a
-    sentence wrapped across tree lines is still one sentence.
+    sentence wrapped across tree lines is still one sentence. An asterisk inside a
+    code span is part of the text and stays.
 
 Modes (python3 -I tests/lib/contracts031.py <mode> <repo-root>):
   check       read the real tree, print one line per failing row, exit 1 on any
@@ -65,6 +67,16 @@ def tree(marker):
 
 def whole(path):
     return ("whole", path, "")
+
+
+def top(path):
+    """The part of a file above its first "##" heading."""
+    return ("top", path, "")
+
+
+def header(path):
+    """The comment lines at the head of a script, up to the first line that is not a comment."""
+    return ("header", path, "")
 
 
 # (id, location, needles, gone, new_section)
@@ -366,6 +378,15 @@ class Together(str):
         return self
 
 
+class Below(str):
+    """A needle that must stand below another text of its section (a table, a list, the context lines)."""
+
+    def __new__(cls, after, sentence):
+        self = super().__new__(cls, sentence)
+        self.after = after
+        return self
+
+
 def lesson(rid, loc, needles, gone=(), once=True):
     row("lessons." + rid, loc, needles, gone=gone)
     if once:
@@ -424,7 +445,8 @@ WHERE = ("`framework/lessons/topics/` holds the lessons, one file per topic; `wa
          "`.wave/lesson-catalogue/` when a wave starts, and agents read the copy.")
 FILE_RULE = ("`docs/wave-lessons.md` of the folder the wave runs in if its first line is `# Project lessons`, "
              "otherwise `.wave/lessons.md` of the wave's own folder")
-FROM_TEMPLATE = ["create it from the template named in `.wave/lessons-brief.md`",
+# the condition is part of the first needle: an unconditional order would write a project's file over
+FROM_TEMPLATE = ["does not exist, create it from the template named in `.wave/lessons-brief.md`",
                  "create it with the first line `# Project lessons` and the second line `Next id: P-0001`"]
 MISS = "A miss is a confirmed defect that the wave's own failing-first tests did not catch."
 lesson("where.R03", R03L,
@@ -514,7 +536,13 @@ lesson("project-file.R03", R03L,
        gone=["in the main work tree otherwise", "`(create it from <template path>)`",
              "The template is `framework/lessons/project-lessons-template.md`",
              "The deferral check leaves out this file"])
-lesson("project-file-created.R03", R03L, FROM_TEMPLATE)
+# how a filled brief line names the file, with the words on creating it
+BRIEF_NAMES_FILE = (
+    "Where a line names <project lessons file>, give the path of the third line of the brief file, followed by "
+    "`(if it does not exist, create it from <template path>)` with the path of the fourth line; if that line "
+    "says `none`, by `(if it does not exist, create it with the lines \"# Project lessons\" and "
+    "\"Next id: P-0001\")`.")
+lesson("project-file-created.R03", R03L, FROM_TEMPLATE + [BRIEF_NAMES_FILE])
 lesson("shared-file.R03", R03L,
        ["`[COMMIT]` includes `docs/wave-lessons.md` when the project uses it; the sentence of its phase entry "
         "says so.",
@@ -569,13 +597,17 @@ lesson("first-subjects.R03-AC", tree("[AC]"),
 lesson("first-subjects.ac-writer", md(ACW, "Procedure"),
        ["Answer the questions in `.wave/lesson-catalogue/topics.tsv` and end the file with "
         "`Subjects: <topic>, ...`, at most three.",
-        LEAVE_OUT])
+        LEAVE_OUT,
+        "If more than three answers are yes, take the three whose headings match the goal most often."])
 
 # the two sentences below both tables of tools
 TOOLS = ["Every dispatch whose brief has a `Lessons` line also gets Read and Grep.",
          "If that line names a file to write, it also gets Write."]
-lesson("tools.R03", md(R03, "3.4 Per-Phase Tool Scoping"), TOOLS, gone=["| Bash only |"])
-lesson("tools.R12", md(R12, "12.3 Per-phase MCP scoping"), TOOLS)
+# both sentences stand below the table of their section: the anchor is the last row of that table
+lesson("tools.R03", md(R03, "3.4 Per-Phase Tool Scoping"),
+       [Below("| `[CL]`, `[CCP]`, `[AD]` | Bash, Write |", t) for t in TOOLS], gone=["| Bash only |"])
+lesson("tools.R12", md(R12, "12.3 Per-phase MCP scoping"),
+       [Below("| `[CL]`, `[CCP]`, `[AD]` | `select:Bash,Write,TaskUpdate` |", t) for t in TOOLS])
 
 # ---- the orchestrator skill, section "Lessons" ---------------------------
 lesson("start-prepares.orchestrator", OSL,
@@ -663,7 +695,7 @@ def skill_lessons(name, loc, topic, artifact, becomes):
     lesson("lookup." + name, loc,
            ["Follow the `Lessons` line of your brief. If there is none, search "
             "`.wave/lesson-catalogue/topics/" + topic + ".md` in the folder that holds `.wave/state.json`",
-            "and read only the entries whose trigger matches.",
+            "for lines that start with `### `, and read only the entries whose trigger matches.",
             "If the topic file does not exist, this wave has no catalogue lessons.",
             "Unless you only return text, write the block `" + BLOCK_LINE + "`,",
             "with the wave id of `.wave/state.json`, and one line of at most ten words per id in `"
@@ -679,8 +711,7 @@ skill_lessons("red-tests", md(RED, "Inputs"), "red-tests", ".wave/red.md", BECOM
 skill_lessons("green-impl", md(GRN, "Inputs"), "implementation", ".wave/green.md", BECOMES_GREEN)
 skill_lessons("teet-verify", md(TEET, "Inputs"), "e2e-run", ".wave/teet.md", BECOMES_TEET)
 skill_lessons("benefit-contract", md(BEN, "Output"), "benefit", ".wave/ben.md", BECOMES_BEN)
-# the section of this paragraph is the writer's choice, so the whole skill is read
-lesson("record-a-miss.teet-verify", whole(TEET),
+lesson("record-a-miss.teet-verify", md(TEET, "Inputs"),
        ["In a demo wave, record each miss in the project lessons file.",
         MISS,
         "Then write `" + MISSES_LINE + "` in `.wave/teet.md`.",
@@ -693,7 +724,8 @@ lesson("next-wave-id.wave-start", md(START, "Step 0"),
         "(`.wave/archive/*-state.json`), or `1` if there is neither."],
        gone=["one past the highest wave id already recorded under `.wave/archive/`"])
 lesson("uncommitted-file.wave-start", md(START, "Context"),
-       ["If the only uncommitted file is `docs/wave-lessons.md`, commit it; never stash it."])
+       [Below("- Dirty tree:",
+              "If the only uncommitted file is `docs/wave-lessons.md`, commit it; never stash it.")])
 lesson("passes-the-brief-file.wave-start", md(START, "Step 2"),
        ["The lessons for this wave: `.wave/lessons-brief.md`"],
        gone=["The lesson catalogue, `${CLAUDE_PLUGIN_ROOT}/framework/lessons/`"])
@@ -704,8 +736,8 @@ lesson("solo.wave-start", SOLO,
         "for lines that start with `### `, and read the entries that match.",
         "Do each matching check before you report the task as done.",
         "A decision of the user or an invariant wins over a lesson: tell the user about the conflict.",
-        "When you fix a defect that your tests had not caught, add it",
-        "before you finish.",
+        "When you fix a defect that your tests had not caught, add it to the project lessons file before you "
+        "finish.",
         "A solo dispatch gets no `Lessons` line."] + FROM_TEMPLATE,
        gone=["${CLAUDE_PLUGIN_ROOT}/framework/lessons/"] + OLD_PATHS)
 lesson("project-file.solo", SOLO, [FILE_SHORT])
@@ -721,7 +753,8 @@ lesson("item.wave-checkpoint", md(CHECKPOINT_CMD, "Instructions"),
 lesson("two-dispatches.R01", md(R01, "B. Sequential-Dispatch Team"),
        ["The orchestrator fires 2 dispatches in order:"],
        gone=["2\u20133 dispatches", "2-3 dispatches", "Learning Recorder", "(Bug Fix Team only)"])
-lesson("fix-team.R02-table", whole(R02),
+# the table of teams stands above the first "##" heading
+lesson("fix-team.R02-table", top(R02),
        ["SDT-seq (Lead \u2192 user decision \u2192 Executor \u2192 Reviewer) | Opus / Sonnet / Opus |"],
        gone=["Reviewer \u2192 Learner", "Opus / Sonnet / Opus / Sonnet"])
 lesson("misses-counted.R02-dashboard", md(R02, "2.3 Dashboard Team"),
@@ -742,6 +775,7 @@ lesson("fix-team.R06", md(R06, "Standing Teams"),
        ["Bug Fix Team | SA | 3 (Lead + Executor + Reviewer) | SDT-seq | Lead: Opus \u00b7 Executor: Sonnet "
         "\u00b7 Reviewer: Opus |"],
        gone=["Reviewer + Learner", "Learner: Sonnet"])
+# reference 07 has one heading only, so no narrower place can be named: a move inside it is not noticed
 lesson("where-a-miss-goes.R07-rule5", whole(R07),
        ["Every bug fix \u2192 learning saved globally. No duplicates. Enhance existing. - Where: every miss is "
         "recorded in the project lessons file (section \"Lessons\" of the pipeline reference). A learning that "
@@ -752,41 +786,45 @@ lesson("worktree-entries.R08", md(R08, "8.4 Cleanup Protocol"),
         "giving each the next free id there; a new wave in a worktree starts with a copy of the main file."],
        gone=["the default file lies in the main work tree",
              "move new entries of its project lessons file to the main work tree."])
-lesson("own-misses.R09", md(R09, "9.6 Known gaps"), ["project lessons file"], once=False)
+lesson("own-misses.R09", md(R09, "9.6 Known gaps"), ["project lessons file"])
 lesson("approvals-belong-to-a-wave.R11", md(R11, "11.4 Rule ids and remedies"),
        ["An approval belongs to the wave it was given in: `wave-init.sh` moves the approval files of the earlier "
         "wave to `.wave/archive/` when a new wave starts."])
-lesson("paste-gate-skips-the-copy.R11", whole(R11),
-       [Together("`W-PASTE`", "`.wave/lesson-catalogue/`")], once=False)
+lesson("paste-gate-skips-the-copy.R11", md(R11, "11.4 Rule ids and remedies"),
+       [Together("`W-PASTE`", " not ", "`.wave/lesson-catalogue/`")])
 lesson("review-records.R12", md(R12, "12.2 CodeRabbit plugin"),
        ["Reviewer verifies and records the miss"], gone=["Learner records"])
 
 # the lists of the invariants stay word for word; the pointer stands below them
 POINTER = "see section \"Lessons\" of the pipeline reference"
 INVARIANT_5 = "5. Save learnings globally after every bug fix (no duplicates, enhance existing). 6. Planning docs"
-lesson("invariant5-pointer.framework-skill", md(FSK, "The 10 Invariant Rules"), [INVARIANT_5, POINTER])
-lesson("invariant5-pointer.readme", md("README.md", "The 10 invariants"), [INVARIANT_5, POINTER])
+BELOW_THE_LIST = Below("all decisions and user interactions flow through it.", POINTER)
+lesson("invariant5-pointer.framework-skill", md(FSK, "The 10 Invariant Rules"), [INVARIANT_5, BELOW_THE_LIST])
+lesson("invariant5-pointer.readme", md("README.md", "The 10 invariants"), [INVARIANT_5, BELOW_THE_LIST])
 
 # ---- the four places that list what the scorecard shows ------------------
 lesson("scorecard-contents.orchestrator", md(OS, "Hook-enforced contract"),
-       [Together("`scripts/wave-scorecard.sh`", "`## Lessons`")], once=False)
+       [Together("`scripts/wave-scorecard.sh`", "`## Lessons`")])
 lesson("scorecard-contents.R11", md(R11, "11.5 Ledger, checkpoints and commit guard"),
-       [Together("`scripts/wave-scorecard.sh`", "Lessons")], once=False)
+       [Together("`scripts/wave-scorecard.sh`", "Lessons")])
 lesson("scorecard-contents.readme", md("README.md", "Hook enforcement"),
-       [Together("`scripts/wave-scorecard.sh`", "Lessons")], once=False)
-lesson("scorecard-contents.script-header", whole(SCORECARD),
-       [Together("renders .wave/ledger.jsonl as a scorecard", "Lessons")], once=False)
+       [Together("`scripts/wave-scorecard.sh`", "Lessons")])
+# the header comment only: the code of the script prints the same heading
+lesson("scorecard-contents.script-header", header(SCORECARD), ["## Lessons"])
 
 # ---- README, CONTRIBUTING and the texts of the catalogue folder ----------
-lesson("catalogue.readme", whole("README.md"),
-       ["`framework/lessons/`", "`.wave/lesson-catalogue/`", "0.6 MB", "written again at every start",
-        "project lessons file",
-        # "ptional": the word may open the sentence with a capital
-        Together("Python", "ptional")], once=False)
+# "What you get" holds the subsection on the catalogue, its heading included
+lesson("catalogue.readme", md("README.md", "What you get"),
+       ["`framework/lessons/`", "`.wave/lesson-catalogue/`", "about 0.6 MB", "written again at every start",
+        "a project's own lessons go into the project lessons file"])
+# "ptional": the word may open the sentence with a capital
+lesson("catalogue.readme-python", md("README.md", "Prerequisites"), [Together("Python", "ptional")],
+       gone=["Not optional", "not optional"])
 lesson("catalogue.readme-structure", md("README.md", "Repository structure"),
        ["\u2500\u2500 lessons/", "\u2500\u2500 generated/"])
-lesson("catalogue.contributing", whole(CONTRIB),
-       ["framework/lessons/README.md", "check.py words --write"], once=False)
+lesson("catalogue.contributing", md(CONTRIB, "Proposing a lesson"),
+       ["framework/lessons/README.md", "check.py words --write"])
+# the next three files have one subject each and are read whole: a sentence moved inside one is not noticed
 lesson("upkeep.lessons-readme", whole(LESSONS_README),
        ["A topic file is never renamed or removed; entries leave it by moving or retiring.",
         "An entry holds no detail of a particular project: no name of an organisation, product, person, machine "
@@ -803,6 +841,7 @@ lesson("upkeep.project-template", whole(LESSONS_TEMPLATE),
         "Covered by the catalogue",
         "for the second time gets its own `P-` entry",
         "Raise the next id with every new entry."])
+# once=False: a design document states a path or a line of output wherever its argument needs it
 lesson("delivery.design-document", whole(LESSONS_DESIGN),
        ["`.wave/lesson-catalogue/`", "not prepared for this wave"],
        gone=["write `.wave/lessons-brief.md` with four lines",
@@ -818,11 +857,11 @@ lesson("delivery.design-document", whole(LESSONS_DESIGN),
 # (id, path beginnings that are read, texts, the only sentences that may hold them)
 # Each allowed sentence must stand in its section; the texts stand nowhere else.
 SWEEPS = [
-    ("installed-path", ("skills/", "commands/", R03), ["framework/lessons/"], [(R03L, WHERE)]),
+    ("installed-path", ("skills/", "commands/", R03), ["framework/lessons"], [(R03L, WHERE)]),
     ("old-copy-folder", ("",), [".wave/lessons/"], []),
-    ("deferral-places", ("",), ["Deferral check."],
-     [(whole(OS), "Deferral check."), (md(R02, "2.4 Checkpoint Team"), "Deferral check."),
-      (tree("[CCP]"), "Deferral check.")]),
+    # the title and a sentence of the check, so that a copy without its title is seen too
+    ("deferral-places", ("",), ["Deferral check.", "backlog entry named for what a user would notice"],
+     [(loc, t) for loc in (whole(OS), md(R02, "2.4 Checkpoint Team"), tree("[CCP]")) for t in DEFERRAL[:2]]),
     ("one-file-rule", ("",), ["if its first line is `# Project lessons`"], [(R03L, FILE_RULE)]),
     ("create-hint", ("",), ["(create it from"], []),
     ("fourth-member", ("",), ["Learning Recorder", "Learning recorder", "Learner", "learnings_saved"], []),
@@ -844,7 +883,9 @@ def fold(lines, tree_mode=False):
             ln = MARGIN.sub("", ln)
         out.append(ln.strip())
     s = " ".join(x for x in out if x)
-    s = s.replace("*", "")
+    # the odd parts of the split are code spans and fence marks, where an asterisk is text
+    parts = re.split(r"(```|`[^`]*`)", s)
+    s = "".join(p if i % 2 else p.replace("*", "") for i, p in enumerate(parts))
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -889,8 +930,16 @@ def section(files, loc):
     text = files.get(path)
     if text is None:
         return None, None
-    if kind == "whole":
+    if kind in ("whole", "top", "header"):
         lines = text.split("\n")
+        if kind != "whole":
+            ends = "##" if kind == "top" else None
+            for i, ln in enumerate(lines):
+                if ln.startswith(ends) if ends else not ln.startswith("#"):
+                    lines = lines[:i]
+                    break
+        if kind == "header":
+            return fold([re.sub(r"^#\s?", "", ln) for ln in lines]), lines
         return fold(lines), lines
     lines = md_lines(text, where) if kind == "md" else tree_lines(text, where)
     if lines is None:
@@ -904,14 +953,36 @@ def describe(loc):
         return "%s [whole file]" % path
     if kind == "md":
         return "%s [heading: %s]" % (path, where)
+    if kind == "top":
+        return "%s [above the first ## heading]" % path
+    if kind == "header":
+        return "%s [header comment]" % path
     return "%s [pipeline entry: %s]" % (path, where)
 
 
-def holds(folded, needle):
+def count(folded, needle):
+    """How often the section holds the needle; for Together, the number of sentences with all its words."""
     if isinstance(needle, Together):
-        return any(all(w in sentence for w in needle.words)
+        # the end space lets a word with spaces around it match at both ends of a sentence
+        return sum(all(w in " %s " % sentence for w in needle.words)
                    for sentence in re.split(r"(?<=[.!?])\s+", folded))
-    return fold([needle]) in folded
+    return folded.count(fold([needle]))
+
+
+def holds(folded, needle):
+    if isinstance(needle, Below):
+        after = folded.find(fold([needle.after]))
+        return after >= 0 and folded.find(fold([needle]), after) >= 0
+    return count(folded, needle) > 0
+
+
+def shown(needle):
+    """The needle as a failure line names it."""
+    if isinstance(needle, Together):
+        return "one sentence must hold: " + ", ".join(json.dumps(w.strip()) for w in needle.words)
+    if isinstance(needle, Below):
+        return "%s standing below %s" % (json.dumps(needle), json.dumps(needle.after))
+    return json.dumps(needle)
 
 
 def check(files, rows=None):
@@ -931,9 +1002,9 @@ def check(files, rows=None):
             continue
         for n in needles:
             if not holds(folded, n):
-                bad.append("ROW %s MISSING %s :: %s" % (rid, describe(loc), json.dumps(n)))
-            elif rid in ONCE and folded.count(fold([n])) > 1:
-                bad.append("ROW %s TWICE %s :: %s" % (rid, describe(loc), json.dumps(n)))
+                bad.append("ROW %s MISSING %s :: %s" % (rid, describe(loc), shown(n)))
+            elif rid in ONCE and count(folded, n) > 1:
+                bad.append("ROW %s TWICE %s :: %s" % (rid, describe(loc), shown(n)))
         for g in gone:
             if fold([g]) in folded:
                 bad.append("ROW %s STILL-PRESENT %s :: %s" % (rid, describe(loc), json.dumps(g)))
@@ -1016,12 +1087,13 @@ def render(kind, needles, width=38):
     return wrapped
 
 
-def synth(rows, moved=None, dropped=None, readded=None):
+def synth(rows, moved=None, dropped=None, readded=None, above=None):
     """An in-memory tree built from the table.
 
     moved:   row id -> that row's text is put in a decoy section of the same file
     dropped: (row id, needle) -> that single needle is left out
     readded: (row id, sentence) -> the old sentence is added to the row's section
+    above:   (row id, needle) -> that Below needle is put above the text it must stand below
     """
     layout = {}
     order = []
@@ -1031,7 +1103,16 @@ def synth(rows, moved=None, dropped=None, readded=None):
         if key not in layout:
             layout[key] = []
             order.append(key)
-        use = [n for n in needles if dropped != (rid, n)]
+        use = []
+        for n in needles:
+            if isinstance(n, Below):
+                if n.after not in use:
+                    use.append(n.after)
+                if above == (rid, n):
+                    use.insert(use.index(n.after), n)
+                    continue
+            if dropped != (rid, n):
+                use.append(n)
         if readded and readded[0] == rid:
             use = use + [readded[1]]
         layout[key].append((rid, use))
@@ -1041,7 +1122,8 @@ def synth(rows, moved=None, dropped=None, readded=None):
     files = {}
     for path, keys in perfile.items():
         # a needle that is a fence marker opens a fence that nothing closes: such a section stands last
-        keys.sort(key=lambda k: any("```" in n for _, use in layout[k] for n in use))
+        # the part above the first heading stands first
+        keys.sort(key=lambda k: (k[1] != "top", any("```" in n for _, use in layout[k] for n in use)))
         out = []
         for key in keys:
             _, kind, where = key
@@ -1057,6 +1139,20 @@ def synth(rows, moved=None, dropped=None, readded=None):
                 for b in blocks + ([decoy] if decoy else []):
                     out.extend(render("md", b))
                     out.append("")
+            elif kind == "top":
+                for b in blocks:
+                    out.extend(render("md", b))
+                    out.append("")
+                out.extend(["## Decoy after the top", ""])
+                if decoy:
+                    out.extend(render("md", decoy))
+                    out.append("")
+            elif kind == "header":
+                for b in blocks:
+                    out.extend("# " + w for w in render("md", b))
+                out.append("code=1")
+                if decoy:
+                    out.extend("# " + w for w in render("md", decoy))
             elif kind == "md":
                 out.append("## " + where + " (generated)")
                 out.append("")
@@ -1125,7 +1221,7 @@ def selfproof():
         near = of_file[loc[1]]
         for n in needles:
             bad = check(synth(near, dropped=(rid, n)), near)
-            hit = [b for b in bad if b.startswith("ROW %s " % rid) and json.dumps(n) in b]
+            hit = [b for b in bad if b.startswith("ROW %s " % rid) and shown(n) in b]
             other = [b for b in bad if not b.startswith("ROW %s " % rid)]
             if not hit:
                 errors.append("removing %s from row %s was not detected" % (json.dumps(n), rid))
@@ -1133,12 +1229,21 @@ def selfproof():
                 errors.append("removing %s from row %s also failed other rows: %s" % (json.dumps(n), rid, other[:2]))
             if rid in ONCE:
                 bad = check(synth(near, readded=(rid, n)), near)
-                if not [b for b in bad if b.startswith("ROW %s TWICE" % rid) and json.dumps(n) in b]:
+                if not [b for b in bad if b.startswith("ROW %s TWICE" % rid) and shown(n) in b]:
                     errors.append("row %s does not notice %s written twice" % (rid, json.dumps(n)))
             if isinstance(n, Together):
                 bad = check(synth(near, dropped=(rid, n), readded=(rid, ". ".join(n.words) + ".")), near)
-                if not [b for b in bad if b.startswith("ROW %s MISSING" % rid) and json.dumps(n) in b]:
+                if not [b for b in bad if b.startswith("ROW %s MISSING" % rid) and shown(n) in b]:
                     errors.append("row %s passes with the words of %s in two sentences" % (rid, json.dumps(n)))
+            if isinstance(n, Below):
+                bad = check(synth(near, above=(rid, n)), near)
+                if not [b for b in bad if b.startswith("ROW %s MISSING" % rid) and shown(n) in b]:
+                    errors.append("row %s passes with %s above its place" % (rid, json.dumps(n)))
+            bare = re.sub(r"`[^`]*`", lambda m: m.group(0).replace("*", ""), n)
+            if bare != n and not isinstance(n, (Together, Below)):
+                bad = check(synth(near, dropped=(rid, n), readded=(rid, bare)), near)
+                if not [b for b in bad if b.startswith("ROW %s MISSING" % rid) and shown(n) in b]:
+                    errors.append("row %s passes without the asterisk of a code span in %s" % (rid, json.dumps(n)))
         if loc[0] != "whole":
             bad = check(synth(near, moved=rid), near)
             if not [b for b in bad if b.startswith("ROW %s " % rid)]:

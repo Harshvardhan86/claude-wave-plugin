@@ -38,12 +38,14 @@ temp_path="/tm""p/run-""4821"
 commit="3f9a""2c1"
 
 www="www"".example.org"
-mac="00:1a:2b:""3c:4d:5e"
+mac="00:00:5e:""00:53:01"
 ip6="2001:db8"":0:1"
 port_host="queue"":8080"
 users_path="/Us""ers/someone"
 root_path="/ro""ot/"
 drive_path='C:''\work'
+root_bare="/ro""ot"
+drive_bare='C'':'
 var_temp="/var/tm""p/run-7"
 commit_two="abc""1234"
 
@@ -124,8 +126,8 @@ plant_check N47-address-six hyg-address "Ping $ip6 again." "$ip6"
 plant_check N47-host-local hyg-host 'Ask localhost for it.' 'localhost'
 plant_check N47-host-port hyg-host "Send it to $port_host now." "$port_host"
 plant_check N47-path-users hyg-path "Look in $users_path for it." "$users_path"
-plant_check N47-path-root hyg-path "Look in ${root_path}work for it." ''
-plant_check N47-path-drive hyg-path "Look in $drive_path for it." ''
+plant_check N47-path-root hyg-path "Look in ${root_path}work for it." "$root_bare"
+plant_check N47-path-drive hyg-path "Look in $drive_path for it." "$drive_bare"
 plant_check N47-path-vartemp hyg-path "Look in $var_temp now." "$var_temp"
 plant_check N47-handle hyg-handle 'Tell @some-team about it.' '@some-team'
 plant_check N47-date-slash hyg-date 'It broke on 3/5/2024 at last.' '3/5/2024'
@@ -146,6 +148,16 @@ plant_check N47-quotation-single hyg-quotation "Say 'Stop the line' to them." 'S
 plant_check N47-quotation-long hyg-quotation 'Say "one two three four five six seven eight nine ten eleven twelve" to them.' 'one two three'
 plant_check N47-person-lets hyg-first-person "Then let's stop." "let's"
 plant_check N47-person-i hyg-first-person 'Then I stopped.' 'I'
+plant_check N47-date-month-long hyg-date 'It broke in January at last.' 'January'
+plant_check N47-date-month-number hyg-date 'It broke on Jan 12 at last.' 'Jan 12'
+plant_check N47-money-million hyg-money 'A run costs $5 million in all.' '$5'
+plant_check N47-person-us hyg-first-person 'Then it told us so.' 'us'
+plant_check N47-person-our hyg-first-person 'Then our result was lost.' 'our'
+plant_check N47-person-ourselves hyg-first-person 'They did it ourselves.' 'ourselves'
+plant_check N47-person-my hyg-first-person 'Then my result was lost.' 'my'
+plant_check N47-person-mine hyg-first-person 'The result was mine.' 'mine'
+plant_check N47-person-me hyg-first-person 'Then it told me so.' 'me'
+plant_check N47-person-myself hyg-first-person 'Do it myself.' 'myself'
 
 # ---- every kind in every field, in an only entry and in a last entry --------
 #
@@ -212,6 +224,7 @@ everywhere 42 hyg-link "Read $link before the change."
 everywhere 43 hyg-address "Write to $mail about it."
 everywhere 44 hyg-host "Ask $host_name for the file."
 everywhere 45 hyg-path "Look in $home_path for it."
+everywhere 46 hyg-path "Look in $temp_path/out for it."
 everywhere 47 hyg-handle 'Ask @someone to look.'
 everywhere 48 hyg-date 'It broke on 2024-05-01 at last.'
 everywhere 49 hyg-year 'It has been so since 2024 at least.'
@@ -253,9 +266,12 @@ declare -a PASSES=(
 )
 [ "${#PASSES[@]}" = 24 ] || fail "must-pass: want 24 texts, the list holds ${#PASSES[@]}"
 
+# the letter I before a slash is no first person
+declare -a ALSO_PASSES=('Measure the I/O load.')
+
 if fresh_real; then
   n=0
-  for text in "${PASSES[@]}"; do
+  for text in "${PASSES[@]}" "${ALSO_PASSES[@]}"; do
     n=$((n + 1))
     if set_field "$FILE" "$LINE" check "$text"; then
       lessons_run "$FRESH" hygiene

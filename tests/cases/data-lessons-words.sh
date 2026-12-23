@@ -231,7 +231,7 @@ Search this file for lines that start with "### ". Read only the entries whose t
 
 ### L-0001 should When zorvex keeps it
 - Check: Zorvex keeps it. Quillon does.
-- Why: It does.
+- Why: Wexlet does.
 
 ### L-0002 should Before quillon does it
 - Check: See "It is. Brimstar" and zorvextool.
@@ -278,6 +278,7 @@ see
 use
 v2
 vellum
+wexlet
 when
 with
 x
@@ -369,6 +370,7 @@ NEW see framework/lessons/topics/alpha.md:10: L-0002: See "It is. Brimstar" and 
 NEW use framework/lessons/topics/alpha.md:14: L-0003: API calls use UTC.
 NEW v2 framework/lessons/topics/alpha.md:18: L-0004: Re-run it on/off with 2.5 or v2, it's x_y.
 NEW vellum framework/lessons/topics/beta.md:2: question: Is vellum kept on quillon?
+NEW wexlet framework/lessons/topics/alpha.md:7: L-0001: Wexlet does.
 NEW when framework/lessons/topics/alpha.md:5: L-0001: When zorvex keeps it
 NEW with framework/lessons/topics/alpha.md:18: L-0004: Re-run it on/off with 2.5 or v2, it's x_y.
 NEW x framework/lessons/topics/alpha.md:18: L-0004: Re-run it on/off with 2.5 or v2, it's x_y.
@@ -424,14 +426,14 @@ write_holds() {
 }
 
 # W1: the list is missing
-if hand_new && remove_path "$HAND/$LIST"; then
+if hand_new && lessons_copy_clean "$HAND" words && remove_path "$HAND/$LIST"; then
   write_holds "$LESSONS_CHECK" "$HAND" || fail "write W1 (list missing): $WHY"
 else
   fail 'write W1: could not be set up'
 fi
 
 # W2: the folder of the list is missing
-if hand_new && remove_path "$HAND/tests"; then
+if hand_new && lessons_copy_clean "$HAND" words && remove_path "$HAND/tests"; then
   write_holds "$LESSONS_CHECK" "$HAND" || fail "write W2 (folder missing): $WHY"
 else
   fail 'write W2: could not be set up'
@@ -451,21 +453,21 @@ stale() {
 }
 
 # W3: one word too few
-if hand_new && edit_list "$HAND" remove brimstar; then
+if hand_new && lessons_copy_clean "$HAND" words && edit_list "$HAND" remove brimstar; then
   stale 'W3 (one word too few)' 'NEW brimstar framework/lessons/topics/alpha.md:10: L-0002: See "It is. Brimstar" and zorvextool.'
 else
   fail 'write W3: could not be set up'
 fi
 
 # W4: one word too many
-if hand_new && edit_list "$HAND" append zzzzword; then
+if hand_new && lessons_copy_clean "$HAND" words && edit_list "$HAND" append zzzzword; then
   stale 'W4 (one word too many)' 'GONE zzzzword'
 else
   fail 'write W4: could not be set up'
 fi
 
 # W5: after an input fault nothing is written
-if hand_new && edit_list "$HAND" remove brimstar && remove_path "$HAND/$ALPHA" && remove_path "$HAND/$BETA"; then
+if hand_new && lessons_copy_clean "$HAND" words && edit_list "$HAND" remove brimstar && remove_path "$HAND/$ALPHA" && remove_path "$HAND/$BETA"; then
   touch -t 200001010000 "$HAND/$LIST"
   stamp="$(list_stamp "$HAND")"
   lessons_run "$HAND" words --write
@@ -476,7 +478,7 @@ else
 fi
 
 # W6: without --write nothing is written, also when the list is stale
-if hand_new && edit_list "$HAND" remove brimstar; then
+if hand_new && lessons_copy_clean "$HAND" words && edit_list "$HAND" remove brimstar; then
   touch -t 200001010000 "$HAND/$LIST"
   stamp="$(list_stamp "$HAND")"
   before="$(others "$HAND")"

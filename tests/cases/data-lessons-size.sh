@@ -176,6 +176,8 @@ verdict() {
 
 first_topic() {
   # first_topic <root> -- the path below the root of the first topic file by name
+  # in code point order, as the checker sorts
+  local LC_ALL=C
   local f
   for f in "$1"/framework/lessons/topics/*.md; do
     printf '%s\n' "${f#"$1"/}"
@@ -256,6 +258,7 @@ plant_33_bytes_not_characters() {
 
 plant_34_topics() {
   # plant_34_topics <count> -- one fault, at the fifty-first name
+  local LC_ALL=C
   local f rel=""
   local -a all=()
   begin "planted fault 34 ($1 topic files)" || return

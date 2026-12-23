@@ -267,6 +267,24 @@ plant_26_row_in_two_topics() {
   names "$code" "$ph1" "$ph2"
 }
 
+plant_26_code_in_exempt_row_too() {
+  begin "26 (a phase code in the exempt row too)" || return
+  code="${ph1_codes%%,*}"
+  plant "n, c = m.pick(r, 'exempt', 1); c[2] += ',$code'; m.set_cells(r, n, c)" || return
+  # the fault stands at the later of the two rows
+  line="$(q "$base" "max(m.pick(r, 'exempt', 1)[0], m.pick(r, 'phase', 1)[0])")"
+  verdict top-code-twice "$map_rel" "$line"
+  names "$code" "$ph1" exempt
+}
+
+plant_26_code_twice_in_one_row() {
+  begin "26 (a code twice in one row)" || return
+  code="${ph1_codes%%,*}"
+  plant "n, c = m.pick(r, 'phase', 1); c[2] += ',$code'; m.set_cells(r, n, c); m.set_second_line(r, c[0], m.phase_question(c[2]))" || return
+  verdict top-code-twice "$map_rel" "$ph1_line"
+  names "$code" "$ph1"
+}
+
 plant_27_file_without_row() {
   begin 27 || return
   plant "m.new_topic(r, 'zz-extra', 'Question: Is this a sample?')" || return
@@ -345,6 +363,13 @@ plant_C13_code_no_row_has() {
   begin C13 || return
   plant "n, c = m.pick(r, 'phase', 1); c[2] += ',ZZ-GONE'; m.set_cells(r, n, c); m.set_second_line(r, c[0], m.phase_question(c[2]))" || return
   verdict top-code-unknown "$map_rel" "$ph1_line"
+  names ZZ-GONE
+}
+
+plant_C13_unknown_code_in_exempt_row() {
+  begin "C13 (exempt row)" || return
+  plant "n, c = m.pick(r, 'exempt', 1); c[2] += ',ZZ-GONE'; m.set_cells(r, n, c)" || return
+  verdict top-code-unknown "$map_rel" "$(q "$base" "m.pick(r, 'exempt', 1)[0]")"
   names ZZ-GONE
 }
 
@@ -433,6 +458,8 @@ pass_dot_file
 
 plant_25_row_without_topic
 plant_26_row_in_two_topics
+plant_26_code_in_exempt_row_too
+plant_26_code_twice_in_one_row
 plant_27_file_without_row
 plant_27b_other_file_without_row
 plant_28_row_without_file
@@ -444,6 +471,7 @@ plant_31_header_wrong_code
 plant_N59_codes_in_another_order
 plant_N60_last_code_left_out
 plant_C13_code_no_row_has
+plant_C13_unknown_code_in_exempt_row
 plant_C14_two_rows_for_a_topic
 plant_C15_unknown_kind
 plant_form_header

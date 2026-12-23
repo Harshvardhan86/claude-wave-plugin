@@ -81,6 +81,8 @@ fresh() {
     { fail "no scratch copy"; return 1; }
   TOPICS="$ROOT/framework/lessons/topics"
   RETIRED="$ROOT/$RETIRED_REL"
+  # the catalogue is invented before the copy can be shown clean
+  lessons_copy_unchecked "$ROOT" || { fail "the copy cannot be planted"; return 1; }
   lessons_plant "$ROOT" <<<"$SMALL_PY" || { fail "the invented catalogue was not written"; return 1; }
   lessons_copy_clean "$ROOT" ids || { fail "the copy is not clean before the plant"; return 1; }
 }
@@ -128,7 +130,6 @@ passes() {
   lessons_expect_clean ids || fail "$1"
 }
 
-FIRST="$(lessons_topic_rel first-topic)"
 SECOND="$(lessons_topic_rel second-topic)"
 
 # The first row code and the first rule id of the real tables.
@@ -214,6 +215,17 @@ fault_circle() {
     expect ids-became-circle "$RETIRED_REL" 3 L-0002 L-0005 &&
       { lessons_stdout | command grep -q '^FAULT ids-became-circle .*L-0002.*L-0005' ||
         fail "the ids of the circle must be named in order, L-0002 first"; }
+  }
+  # a lesson retired to itself
+  fresh 23b && gone L-0002 && retire L-0002 lesson:L-0002 &&
+    expect ids-became-circle "$RETIRED_REL" 2 L-0002
+  # a ring of three; along the targets it is L-0002, L-0005, L-0003, and the
+  # lowest id is retired last, on line 4
+  fresh 23c && gone L-0002 && gone L-0003 && gone L-0005 && retire L-0005 lesson:L-0003 &&
+    retire L-0003 lesson:L-0002 && retire L-0002 lesson:L-0005 && {
+    expect ids-became-circle "$RETIRED_REL" 4 L-0002 L-0003 L-0005 &&
+      { lessons_stdout | command grep -q '^FAULT ids-became-circle .*L-0002.*L-0005.*L-0003' ||
+        fail "the ids of the ring must be named along the targets, L-0002 first"; }
   }
 }
 
