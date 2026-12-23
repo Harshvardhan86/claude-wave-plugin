@@ -46,6 +46,7 @@ advice
 advise
 advisories
 affected
+affects
 after
 afterwards
 again
@@ -123,12 +124,15 @@ arrive
 arrived
 arrives
 artefact
+artefacts
 artificial
 as
 ask
 asked
 asking
 asks
+aspect
+aspects
 assemble
 assembled
 assembles
@@ -145,6 +149,7 @@ assets
 assigned
 assume
 assumed
+assumption
 assumptions
 at
 attach
@@ -317,6 +322,7 @@ check
 checked
 checking
 checklist
+checkpoints
 checks
 checksum
 checksums
@@ -375,6 +381,7 @@ combined
 combines
 come
 comes
+coming
 command
 commands
 comment
@@ -407,6 +414,7 @@ computed
 computer
 computes
 concerns
+concluded
 conclusion
 conclusions
 concrete
@@ -427,6 +435,7 @@ confirmed
 confirms
 conflict
 conflicts
+connect
 connected
 connection
 connections
@@ -434,14 +443,17 @@ consequence
 consider
 considered
 consistent
+console
 constant
 constants
 constraint
 consulted
 consumer
 consumers
+contacts
 contain
 container
+containers
 contains
 content
 contents
@@ -481,6 +493,7 @@ coverage
 covered
 covers
 crash
+crashed
 crashes
 create
 created
@@ -502,6 +515,7 @@ damage
 damages
 data
 database
+dataset
 date
 dated
 days
@@ -605,6 +619,7 @@ disappearing
 disappears
 discard
 discards
+disconnects
 disk
 dismissal
 dismissed
@@ -629,6 +644,7 @@ dominates
 done
 dormant
 double
+doubt
 down
 draft
 draw
@@ -671,6 +687,7 @@ emit
 emits
 emptied
 empty
+enable
 enabled
 enables
 encoder
@@ -682,6 +699,7 @@ ends
 enforce
 enforces
 engine
+engines
 enough
 enter
 entered
@@ -730,6 +748,7 @@ exclusion
 executed
 execution
 exempts
+exercised
 exhaustive
 exist
 existed
@@ -804,12 +823,14 @@ findings
 finds
 finish
 finished
+finishes
 fire
 fires
 firing
 first
 fit
 fitting
+five
 fix
 fixed
 fixer's
@@ -926,8 +947,10 @@ harm
 harmful
 harmless
 harness
+harness's
 has
 hash
+hashes
 have
 having
 header
@@ -1053,6 +1076,7 @@ involves
 is
 isolate
 isolated
+isolation
 issues
 it
 item
@@ -1062,6 +1086,7 @@ itself
 job
 jobs
 join
+journey
 judge
 judges
 judging
@@ -1141,6 +1166,7 @@ listing
 lists
 literal
 live
+lived
 lives
 load
 loaded
@@ -1167,6 +1193,7 @@ long
 longer
 longest
 look
+looked
 looking
 looks
 lookup
@@ -1211,6 +1238,7 @@ markup
 mask
 masked
 masking
+mass
 match
 matches
 matching
@@ -1268,6 +1296,7 @@ missing
 misspelt
 mistake
 misunderstanding
+mix
 mock
 mocked
 mocks
@@ -1281,6 +1310,7 @@ moment
 monitoring
 more
 most
+mostly
 mount
 mounted
 mounts
@@ -1318,6 +1348,7 @@ newly
 next
 no
 nobody
+nodes
 noise
 non
 none
@@ -1343,6 +1374,7 @@ observed
 observes
 obvious
 occur
+occurrences
 of
 off
 offer
@@ -1406,6 +1438,7 @@ overlapping
 overlay
 overlays
 override
+overrides
 overrules
 oversized
 overturns
@@ -1435,6 +1468,7 @@ parent
 parity
 park
 parse
+parsed
 parser
 parses
 part
@@ -1467,10 +1501,12 @@ permanent
 permission
 permissions
 permissive
+permitted
 person
 personal
 phase
 phases
+phrase
 phrases
 picked
 picker
@@ -1527,6 +1563,7 @@ prescribes
 presence
 present
 presses
+prevents
 previous
 print
 prints
@@ -1534,8 +1571,10 @@ priority
 private
 privileged
 probe
+probes
 problem
 process
+processed
 processes
 processing
 processor
@@ -1555,6 +1594,7 @@ proof
 property
 proposal
 propose
+proposed
 proposes
 proposing
 prose
@@ -1651,6 +1691,7 @@ reconstructed
 record
 recorded
 recording
+recordings
 records
 recount
 recovery
@@ -1680,6 +1721,7 @@ registers
 registration
 registry
 regression
+rehearsal
 reject
 rejected
 rejection
@@ -1697,6 +1739,7 @@ relies
 reload
 reloads
 rely
+remain
 remaining
 remains
 remedy
@@ -1758,6 +1801,7 @@ rerun
 reruns
 resembles
 resend
+reservation
 reset
 resets
 reshapes
@@ -1821,6 +1865,7 @@ rewrite
 rewrites
 rewritten
 right
+rights
 risk
 role
 role's
@@ -1881,12 +1926,14 @@ scope
 scoped
 scoping
 score
+scoring
 scratch
 screen
 screens
 screenshot
 screenshots
 script
+scripted
 scripts
 search
 searchable
@@ -1899,6 +1946,7 @@ secrets
 sections
 security
 see
+seed
 seeded
 seeing
 seems
@@ -2035,11 +2083,14 @@ spots
 spreads
 spreadsheet
 stable
+stack
 staff
 stage
 staged
 stages
+stakes
 stale
+stall
 stalled
 stalling
 stand
@@ -2110,6 +2161,7 @@ such
 suggests
 suite
 suites
+summarise
 summarises
 summary
 support
@@ -2316,6 +2368,7 @@ unreviewed
 unrun
 unseen
 unset
+unstable
 untestable
 untested
 until
@@ -2354,11 +2407,13 @@ variables
 variant
 variants
 varies
+varying
 vendored
 verb
 verdict
 verifications
 verified
+verify
 version
 versioned
 versions
@@ -2379,6 +2434,7 @@ waiver
 wake
 wakes
 walk
+walked
 walks
 warned
 warning
