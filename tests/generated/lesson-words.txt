@@ -67,6 +67,7 @@ aim
 aimed
 alert
 alerts
+alive
 all
 allow
 allowance
@@ -123,6 +124,7 @@ approving
 arbitrary
 archive
 archived
+archives
 are
 area
 arguments
@@ -166,6 +168,7 @@ assumption
 assumptions
 at
 attach
+attached
 attaches
 attempt
 attempts
@@ -185,10 +188,12 @@ aware
 away
 awkward
 back
+backed
 background
 backing
 backlog
 backport
+backstop
 backup
 bad
 bare
@@ -292,6 +297,7 @@ by
 bypass
 bypassed
 bypasses
+bytes
 cache
 cached
 caches
@@ -350,6 +356,7 @@ checked
 checking
 checklist
 checkout
+checkouts
 checkpoints
 checks
 checksum
@@ -375,7 +382,11 @@ clause
 clauses
 clean
 cleaned
+cleaner
+cleaning
 cleanly
+cleanup
+cleanups
 clear
 cleared
 clearing
@@ -393,6 +404,7 @@ close
 closed
 closely
 closes
+closing
 closure
 code
 code's
@@ -516,6 +528,7 @@ cooperating
 copied
 copies
 copy
+copy's
 core
 correct
 corrected
@@ -539,6 +552,7 @@ crashes
 create
 created
 creates
+creator
 credential
 credentials
 credits
@@ -552,10 +566,13 @@ cut
 cutoff
 cuts
 cycle
+daemon
 damage
 damages
+dangling
 data
 database
+databases
 dataset
 date
 dated
@@ -661,6 +678,7 @@ direct
 direction
 directions
 directly
+directory
 disable
 disabled
 disables
@@ -674,6 +692,7 @@ discard
 discarded
 discards
 disconnects
+discovered
 disk
 dismissal
 dismissed
@@ -698,9 +717,11 @@ doing
 dominates
 done
 dormant
+dotted
 double
 doubt
 down
+download
 downstream
 draft
 draw
@@ -709,6 +730,7 @@ draws
 drift
 drifts
 drive
+driver
 drives
 drop
 dropped
@@ -940,6 +962,7 @@ force
 forced
 forces
 forcing
+foreign
 forever
 forgotten
 fork
@@ -957,6 +980,7 @@ framework
 frameworks
 framing
 free
+freed
 freeze
 frequency
 fresh
@@ -1002,6 +1026,7 @@ ground
 group
 grouping
 groups
+grow
 growing
 grows
 guarantee
@@ -1053,6 +1078,7 @@ healthy
 held
 helper
 helpers
+here
 hidden
 hide
 hides
@@ -1095,6 +1121,7 @@ ignore
 ignored
 ignores
 image
+images
 immediate
 immediately
 impersonation
@@ -1255,6 +1282,7 @@ left
 leftover
 leftovers
 legitimate
+lends
 length
 lens
 let
@@ -1345,6 +1373,7 @@ majority
 make
 makes
 malformed
+managed
 manager
 mandatory
 manifest
@@ -1460,6 +1489,7 @@ named
 names
 naming
 narrow
+narrowed
 narrowest
 native
 navigation
@@ -1469,12 +1499,14 @@ nearly
 necessary
 need
 needed
+needless
 needs
 negative
 neighbour
 neighbouring
 neighbours
 neither
+nested
 nesting
 net
 network
@@ -1594,6 +1626,7 @@ overwritten
 owed
 own
 owner
+owner's
 ownership
 owns
 pack
@@ -1639,6 +1672,8 @@ paths
 pattern
 patterns
 pause
+paused
+pauses
 payload
 pending
 people
@@ -1779,6 +1814,7 @@ proves
 provide
 provider
 proxy
+prune
 public
 publication
 publish
@@ -1850,6 +1886,7 @@ reason's
 reasons
 reassurance
 rebuild
+rebuildable
 rebuilds
 rebuilt
 recalled
@@ -1860,9 +1897,12 @@ receives
 receiving
 recent
 recently
+recheck
 recipients
+reclaimable
 recommend
 recommendation
+recommends
 recomputes
 reconcile
 reconnected
@@ -1899,6 +1939,7 @@ refusing
 refute
 refuted
 refutes
+regenerate
 register
 registered
 registers
@@ -1906,6 +1947,7 @@ registration
 registry
 regression
 regressions
+regular
 rehearsal
 reject
 rejected
@@ -1929,8 +1971,10 @@ remain
 remaining
 remains
 remedy
+remembering
 remembers
 remind
+reminder
 remote
 remotes
 removal
@@ -1969,6 +2013,7 @@ report's
 reported
 reporter
 reporter's
+reporters
 reporting
 reports
 repositories
@@ -2016,6 +2061,7 @@ restatement
 restore
 restored
 restores
+restoring
 restricted
 restriction
 restricts
@@ -2028,6 +2074,7 @@ resumes
 retained
 retention
 retire
+retired
 retires
 retries
 retry
@@ -2102,6 +2149,7 @@ said
 same
 sample
 sampled
+samples
 sanitised
 satisfies
 satisfy
@@ -2203,6 +2251,7 @@ several
 severe
 severity
 shape
+shapes
 shard
 shards
 share
@@ -2218,6 +2267,7 @@ ships
 short
 shortcut
 shortened
+shortens
 should
 show
 showed
@@ -2280,12 +2330,17 @@ somebody
 someone
 something
 sometimes
+somewhere
 soon
 sort
 sorting
 sound
 source
 sources
+space
+spare
+spared
+spares
 special
 specific
 specification
@@ -2299,6 +2354,7 @@ spreadsheet
 squash
 stable
 stack
+stacks
 staff
 stage
 staged
@@ -2364,6 +2420,7 @@ studying
 style
 styles
 stylesheet
+subfolders
 subject
 submission
 submitted
@@ -2396,8 +2453,10 @@ surely
 surface
 surfaces
 surrounds
+survey
 survive
 survives
+surviving
 suspect
 suspected
 suspicion
@@ -2405,6 +2464,7 @@ swallowed
 swap
 swapped
 swapping
+sweep
 switch
 switched
 switches
@@ -2485,6 +2545,7 @@ throws
 tickets
 tidy
 tie
+tied
 tighten
 tightening
 time
@@ -2518,6 +2579,7 @@ toolchain
 tooling
 tools
 top
+torn
 total
 totals
 touch
@@ -2570,6 +2632,8 @@ typical
 unable
 unannounced
 unapproved
+unasked
+unattached
 unattended
 unauthorised
 unavailable
@@ -2601,12 +2665,14 @@ unique
 unit
 units
 unknown
+unlanded
 unless
 unlock
 unmatched
 unmerged
 unmet
 unnecessary
+unneeded
 unnoticed
 unplanned
 unprotected
@@ -2621,6 +2687,7 @@ unrelated
 unresolved
 unreviewed
 unrun
+unsaved
 unseen
 unset
 unstable
@@ -2671,6 +2738,7 @@ verdict
 verifications
 verified
 verifier
+verifies
 verify
 version
 versioned
@@ -2684,6 +2752,7 @@ visible
 visit
 visual
 volume
+volumes
 votes
 vulnerability
 wait
@@ -2744,6 +2813,7 @@ widens
 wider
 widest
 width
+wildcard
 will
 win
 window
@@ -2792,6 +2862,7 @@ yes
 yet
 you
 your
+yours
 yourself
 zero
 zeros
