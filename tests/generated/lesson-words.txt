@@ -15,6 +15,7 @@ a
 abandoned
 abilities
 able
+abnormally
 abort
 about
 above
@@ -251,6 +252,7 @@ automated
 automatic
 automatically
 automation
+availability
 available
 average
 avoid
@@ -335,6 +337,7 @@ blank
 blanket
 blanks
 blind
+blinded
 block
 blocked
 blocker
@@ -480,6 +483,7 @@ certifies
 certify
 certifying
 chain
+chained
 chance
 change
 change's
@@ -712,6 +716,7 @@ control
 controlled
 controls
 convenience
+convention
 converges
 converging
 conversation
@@ -789,6 +794,7 @@ daemon
 daily
 damage
 damages
+dangerous
 dangling
 dark
 dashboard
@@ -923,6 +929,7 @@ diagnostics
 diagram
 dialog
 did
+died
 diff
 differ
 differed
@@ -989,6 +996,7 @@ document
 documentation
 documented
 documents
+dodging
 does
 doing
 dominates
@@ -1033,6 +1041,7 @@ durable
 durably
 duration
 during
+dying
 each
 earlier
 early
@@ -1158,6 +1167,8 @@ exclusion
 exclusions
 exclusive
 excuse
+excused
+excuses
 executed
 executes
 executing
@@ -1185,6 +1196,7 @@ expect
 expectation
 expectations
 expected
+expecting
 expects
 experiment
 expire
@@ -1339,6 +1351,8 @@ forcing
 foreground
 foreign
 forever
+forge
+forged
 forget
 forgotten
 fork
@@ -1349,6 +1363,7 @@ format
 formats
 formatted
 formed
+forming
 forms
 forward
 forwards
@@ -1459,6 +1474,7 @@ handles
 handling
 handoff
 hands
+handwritten
 hang
 hanging
 hangs
@@ -1492,6 +1508,7 @@ health
 healthy
 heavy
 held
+help
 helper
 helpers
 helps
@@ -1558,6 +1575,7 @@ if
 ignore
 ignored
 ignores
+ignoring
 illustrative
 image
 images
@@ -1629,6 +1647,7 @@ inside
 inspect
 inspection
 inspects
+instability
 install
 installable
 installation
@@ -1711,6 +1730,7 @@ joins
 journey
 journeys
 judge
+judged
 judges
 judging
 junk
@@ -1813,6 +1833,7 @@ lightest
 lightly
 like
 likeliest
+likely
 limit
 limitation
 limitations
@@ -1894,6 +1915,7 @@ lowering
 luck
 lucky
 lump
+machine
 made
 magnitude
 mail
@@ -2001,6 +2023,7 @@ mirror
 mirrors
 misconfigured
 misfire
+misjudges
 misleading
 misleads
 mismatch
@@ -2098,6 +2121,8 @@ newest
 newly
 news
 next
+nickname
+nicknamed
 no
 nobody
 nodes
@@ -2128,6 +2153,7 @@ numbers
 numerator
 numeric
 obey
+obeying
 object
 objects
 observation
@@ -2243,6 +2269,7 @@ overrides
 overrules
 oversight
 oversized
+overstates
 overturns
 overwrite
 overwrites
@@ -2371,6 +2398,7 @@ piped
 pipeline
 pipeline's
 pipelines
+pipes
 pixels
 place
 place's
@@ -2384,6 +2412,7 @@ planned
 planning
 plans
 planted
+planting
 platform
 platform's
 platforms
@@ -2703,6 +2732,7 @@ rejects
 related
 relations
 relative
+relayed
 releasable
 release
 released
@@ -2936,6 +2966,7 @@ runaway
 runbook
 runnable
 runner
+runner's
 runners
 running
 runs
@@ -3179,6 +3210,7 @@ sometimes
 somewhere
 soon
 sort
+sorted
 sorting
 sorts
 sound
@@ -3301,6 +3333,7 @@ studying
 style
 styles
 stylesheet
+subcommand
 subcommands
 subfolder
 subfolders
@@ -3648,6 +3681,7 @@ unmatched
 unmerged
 unmet
 unmocked
+unnamed
 unnecessary
 unneeded
 unnoticed
@@ -3669,6 +3703,7 @@ unreported
 unresolved
 unreviewed
 unrun
+unsafe
 unsaved
 unsearched
 unseen
@@ -3681,6 +3716,7 @@ unthrottled
 until
 untouched
 untracked
+untried
 untrue
 unused
 unusual
@@ -3774,6 +3810,7 @@ waits
 waived
 waiver
 waivers
+waives
 wake
 wakes
 waking
@@ -3782,6 +3819,7 @@ walked
 walks
 want
 wanted
+wants
 warn
 warned
 warning
@@ -3797,6 +3835,7 @@ watches
 watching
 wave
 wave's
+waved
 waves
 way
 ways
