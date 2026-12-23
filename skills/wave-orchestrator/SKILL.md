@@ -108,7 +108,7 @@ Square brackets mark a part that is left out where it does not apply. The first 
 
 **For yourself.** Search the topic `dispatch` before the first brief of a wave. Search another `orchestrator` topic when its question in `topics.tsv` describes what you are about to do, once per wave each. When this wave is about to push, to deploy or to check a running release, search `ci-parity`, `deploy` or `live-walk` first, or put that topic into the first line for the agent that does it.
 
-**At the close.** Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>`, or `single` with a reason. In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`. After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts: its Lessons section shows the rows without a block, and no hook runs it for you. A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts.
+**At the close.** Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>` with one line under "Covered by the catalogue" in the project lessons file, or `single` with a reason. In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`. After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts: its Lessons section shows the rows without a block, and no hook runs it for you. A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts.
 
 ## Long-running work
 

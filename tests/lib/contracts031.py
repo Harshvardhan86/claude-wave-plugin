@@ -701,12 +701,14 @@ lesson("for-yourself.orchestrator", OSL,
         "When this wave is about to push, to deploy or to check a running release, search `ci-parity`, `deploy` "
         "or `live-walk` first, or put that topic into the first line for the agent that does it."])
 lesson("at-the-close.orchestrator", OSL,
-       ["Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>`, "
-        "or `single` with a reason.",
+       ["Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>` "
+        "with one line under \"Covered by the catalogue\" in the project lessons file, or `single` with a "
+        "reason.",
         "In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`.",
         "After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts",
         "its Lessons section shows the rows without a block, and no hook runs it for you.",
-        "A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts."])
+        "A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts."],
+       gone=["`covered by <L-id>`, or `single`"])
 # each is pinned together with the end of the rule it extends, so it cannot land in another rule
 lesson("part-of-the-need.orchestrator-rule1", md(OS, RULES),
        ["Each Agent gets only what its phase needs. The `Lessons` line is part of what a phase needs."])
@@ -760,8 +762,11 @@ lesson("record-a-miss.teet-verify", md(TEET, "Inputs"),
         MISS,
         "Give each miss one answer: a new or an extended entry, " + COVERED_ANSWER + "or `single` with a reason.",
         "Then write `" + MISSES_LINE + "` in `.wave/teet.md`.",
-        "`known` counts extended entries, and the last four add up to the first."] + FROM_TEMPLATE,
-       gone=["create it from the template named in your brief, or from"] + COVERED_OLD)
+        "`known` counts extended entries, and the last four add up to the first.",
+        "If the file does not exist when a miss is recorded, create it from the template named in "
+        "`.wave/lessons-brief.md`; its header holds the format."] + FROM_TEMPLATE[1:],
+       gone=["create it from the template named in your brief, or from",
+             "If the file does not exist, create it"] + COVERED_OLD)
 
 # ---- the commands --------------------------------------------------------
 lesson("next-wave-id.wave-start", md(START, "Step 0"),
@@ -809,7 +814,8 @@ lesson("solo.wave-start", SOLO,
        ["Before the first edit, choose the one or two topics that fit the task from "
         "`.wave/lesson-catalogue/topics.tsv`.",
         "Search those files and the project lessons file",
-        "for lines that start with `### `, and read the entries that match.",
+        "for lines that start with `### `, and read the entries that match. If the file does not exist, go on "
+        "without it; create it only when you record a miss.",
         "Do each matching check before you report the task as done.",
         "A decision of the user or an invariant wins over a lesson: tell the user about the conflict.",
         "When you fix a defect that your tests had not caught, add it to the project lessons file before you "

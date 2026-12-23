@@ -137,8 +137,10 @@ ceiling and the budget gate are not enforced; the commit guard, the
 Before the first edit, choose the one or two topics that fit the task from
 `.wave/lesson-catalogue/topics.tsv`. Search those files and the project lessons
 file (third line of `.wave/lessons-brief.md`; `.wave/lessons.md` if that file is
-missing) for lines that start with `### `, and read the entries that match. Do
-each matching check before you report the task as done. A decision of the user
+missing) for lines that start with `### `, and read the entries that match. If
+the file does not exist, go on without it; create it only when you record a
+miss. Do each matching check before you report the task as done. A decision of
+the user
 or an invariant wins over a lesson: tell the user about the conflict. When you
 fix a defect that your tests had not caught, add it to the project lessons file
 before you finish. If it does not exist, create it from the template named in
