@@ -1564,6 +1564,7 @@ important
 imported
 imports
 impossible
+impression
 in
 inaction
 inactive
@@ -1649,6 +1650,7 @@ internals
 interpreter
 interrupt
 interruption
+interruptions
 interval
 into
 introduce
@@ -2016,6 +2018,7 @@ modified
 module
 modules
 moment
+monitor
 monitoring
 more
 most
@@ -2150,6 +2153,7 @@ open
 opened
 opener
 opening
+openly
 opens
 operate
 operating
@@ -2215,6 +2219,7 @@ overprinted
 override
 overrides
 overrules
+oversight
 oversized
 overturns
 overwrite
@@ -2326,6 +2331,7 @@ physical
 pick
 picked
 picker
+picking
 picks
 picture
 pictures
@@ -2975,6 +2981,7 @@ seed
 seeded
 seeds
 seeing
+seek
 seem
 seems
 seen
@@ -3150,6 +3157,7 @@ source's
 sourced
 sources
 space
+spaced
 spacing
 spare
 spared
@@ -3768,6 +3776,7 @@ were
 what
 whatever
 when
+whenever
 where
 wherever
 whether
