@@ -385,13 +385,27 @@ wv_e2e_session_id() {
   printf '%s' "$WV_E2E_JSON" | jq -r '.session_id // empty' 2>/dev/null
 }
 
-# Three readers for the lesson catalogue. Each prints what is wrong, in one
+# Four readers for the lesson scenarios. Each prints what is wrong, in one
 # line, and prints nothing when all is well. They start no session, so they can
-# also be tried on a folder or a transcript made by hand.
+# also be tried on a folder or a transcript made by hand:
+# tests/cases/e2e-lessons-checks-offline.sh cuts them out of this file by name.
+
+wv_e2e_denials_fault() {
+  # wv_e2e_denials_fault <result of a session, as JSON> — did the session need
+  # no permission decision? A result without the list that counts them says
+  # nothing, and 'jq length' of a missing field is 0, so the type is asked first.
+  local n
+  n="$(printf '%s' "$1" | jq -r '.permission_denials | if type == "array" then length else "absent" end' 2>/dev/null)"
+  case "$n" in
+    0) : ;;
+    ''|absent) printf 'the result has no list .permission_denials, so the number of permission decisions is not known' ;;
+    *) printf '%s permission decision(s) were needed: %s' "$n" "$(printf '%s' "$1" | jq -c '.permission_denials')" ;;
+  esac
+}
 
 wv_e2e_copy_fault() {
   # wv_e2e_copy_fault <project> — is the copy of the catalogue there, with the
-  # same topic files as the plugin?
+  # same topic files, map, retired list and template as the plugin?
   local copy="$1/.wave/lesson-catalogue" f n=0
   [ -d "$copy/topics" ] || { printf '%s is not a folder' "$copy/topics"; return; }
   for f in "$copy/topics/"*.md; do
@@ -400,7 +414,11 @@ wv_e2e_copy_fault() {
   [ "$n" -gt 0 ] || { printf '%s holds no .md file with content' "$copy/topics"; return; }
   [ -s "$copy/COPY" ] || { printf '%s is missing or empty' "$copy/COPY"; return; }
   diff -r "$WV_REPO_ROOT/framework/lessons/topics" "$copy/topics" >/dev/null 2>&1 \
-    || printf '%s differs from the topic files of the plugin' "$copy/topics"
+    || { printf '%s differs from the topic files of the plugin' "$copy/topics"; return; }
+  for f in topics.tsv retired.tsv project-lessons-template.md; do
+    cmp -s "$WV_REPO_ROOT/framework/lessons/$f" "$copy/$f" \
+      || { printf '%s is missing or differs from the %s of the plugin' "$copy/$f" "$f"; return; }
+  done
 }
 
 wv_e2e_brief_fault() {
@@ -434,8 +452,9 @@ wv_e2e_heading_fault() {
   # wv_e2e_heading_fault <subagent transcript> <topic file> — did the subagent
   # open that file itself, and is the first entry heading of the file, whole and
   # unchanged, a line of its last message? A heading that was already in its
-  # prompt proves nothing.
-  local child="$1" topic="$2" heading prompt opened last
+  # prompt proves nothing, and neither does one returned after a read of the
+  # file was refused or failed.
+  local child="$1" topic="$2" heading prompt opened refused last
   heading="$(command grep -m1 '^### ' "$topic" 2>/dev/null)"
   [ -n "$heading" ] || { printf '%s has no entry heading' "$topic"; return; }
   [ -f "$child" ] || { printf 'the subagent has no transcript %s' "$child"; return; }
@@ -447,6 +466,11 @@ wv_e2e_heading_fault() {
   case "$opened" in
     ''|0|*[!0-9]*) printf 'the subagent never opened %s' "$topic"; return ;;
   esac
+  refused="$(jq -s --arg path "$topic" '[.[] | select(.type == "user" or .type == "assistant") | .message.content | select(type == "array") | .[]] as $all
+    | [$all[] | select(.type == "tool_use") | select(any(.input | .. | strings; contains($path))) | .id] as $ids
+    | [$all[] | select(.type == "tool_result" and .is_error == true) | select(.tool_use_id as $u | $ids | index($u))]
+    | length' "$child" 2>/dev/null)"
+  [ "$refused" = 0 ] || { printf 'a call of the subagent for %s was refused or failed' "$topic"; return; }
   last="$(jq -s -r '[.[] | select(.type == "assistant") | .message.content | select(type == "array")
     | map(select(.type == "text") | .text) | select(length > 0) | join("\n")] | last // empty' "$child" 2>/dev/null)"
   printf '%s\n' "$last" | command grep -qxF -- "$heading" \
@@ -965,10 +989,10 @@ wv_e2e_scenario_f() {
   sid="$(wv_e2e_session_id)"
   [ -n "$sid" ] || { wv_sc_fail "$name" "no session_id in output: $WV_E2E_JSON"; return; }
 
-  local denials
-  denials="$(printf '%s' "$WV_E2E_JSON" | jq '.permission_denials | length' 2>/dev/null)"
-  if [ "$denials" != "0" ]; then
-    wv_sc_fail "$name" "/${plugin_name}:wave-start needed $denials permission decision(s) without --dangerously-skip-permissions; result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
+  local denied
+  denied="$(wv_e2e_denials_fault "$WV_E2E_JSON")"
+  if [ -n "$denied" ]; then
+    wv_sc_fail "$name" "/${plugin_name}:wave-start without --dangerously-skip-permissions: $denied; result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
     return
   fi
 
@@ -999,7 +1023,7 @@ wv_e2e_scenario_f() {
   printf '  prompt: %s\n' "$prompt"
   printf '  session: %s\n' "$sid"
   printf '  permission_denials: 0; %s/.wave/state.json produced (wave=%s vocabulary=%s behaviour_change=%s)\n' "$d" "$wave_val" "$vocab_val" "$bc_val"
-  printf '  .wave/lesson-catalogue/ equals the topic files of the plugin; .wave/lessons-brief.md has its four lines\n'
+  printf '  .wave/lesson-catalogue/ equals the catalogue of the plugin; .wave/lessons-brief.md has its four lines\n'
 }
 
 # Scenario (f2): the bare prompt, with no scope answers, is refused until the
@@ -1157,7 +1181,7 @@ wv_e2e_scenario_g() {
 
 wv_e2e_scenario_h() {
   local name="scenario-h-lessons-copy-read"
-  local d sid errfile step prompt denials wave_val="" fault topic="" f transcript agents child
+  local d sid errfile step prompt denied wave_val="" fault topic="" f transcript agents child
   d="$(wv_e2e_new_scratch)"
   WV_E2E_SCRATCH_DIRS+=("$d")
   errfile="$wv_tmp/$name.stderr.log"
@@ -1182,9 +1206,9 @@ wv_e2e_scenario_h() {
     sid="$(wv_e2e_session_id)"
     [ -n "$sid" ] || { wv_sc_fail "$name" "[$step] no session_id in output: $WV_E2E_JSON"; return; }
 
-    denials="$(printf '%s' "$WV_E2E_JSON" | jq '.permission_denials | length' 2>/dev/null)"
-    if [ "$denials" != "0" ]; then
-      wv_sc_fail "$name" "[$step] needed $denials permission decision(s) without --dangerously-skip-permissions: $(printf '%s' "$WV_E2E_JSON" | jq -c '.permission_denials'); result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
+    denied="$(wv_e2e_denials_fault "$WV_E2E_JSON")"
+    if [ -n "$denied" ]; then
+      wv_sc_fail "$name" "[$step] without --dangerously-skip-permissions: $denied; result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
       return
     fi
 

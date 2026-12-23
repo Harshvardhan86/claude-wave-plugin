@@ -14,6 +14,13 @@
 #   demo  the skill ac-writer, without a brief line
 #   solo  the solo paragraph of the start command
 #
+# WHERE A SUBJECT TOPIC LIES is not written out for every agent. The reader takes
+# the folder from a path of a topic file that the text names (full and demo); a
+# text that names none (solo) must name the brief file, and the folder is then
+# the one of its 'topics:' line. That an agent does read that line, when its
+# text names the brief file for another line of it, is the reader's assumption:
+# only a live solo run proves it.
+#
 # A name that leads into the plugin folder counts as not delivered: an agent may
 # not be allowed to read there. One of the mistakes belongs to the topic of the
 # phase, two belong to subjects that a reader of the task would choose. Solo
@@ -173,19 +180,38 @@ def named_files(text, project, why):
     return files
 
 
-def reached(files, subject, why):
+def topic_folder(text, project, why):
+    """Where the text says that the topic files lie, or None."""
+    for ref in re.findall(r"[\w./${}-]+\.md\b", text):
+        path = pathlib.Path(os.path.normpath(project / ref))
+        if COPY in ref and project in path.parents and path.parent != project / COPY:
+            return path.parent
+    if ".wave/lessons-brief.md" not in text:
+        why.append("the text names no topic file and no brief file, so it does not say where a subject topic lies")
+        return None
+    line = re.search(r"^topics: (/.+)$", rd(project / ".wave/lessons-brief.md"), re.M)
+    folder = pathlib.Path(os.path.normpath(line.group(1))) if line else None
+    if folder is None or project not in folder.parents or not folder.is_dir():
+        why.append("the brief file has no topics line that names a folder of the project")
+        return None
+    return folder
+
+
+def reached(files, subject, folder, why):
     """The passages an agent finds in those files, and in the topic it chooses."""
     files = list(dict.fromkeys(files))
     if subject:
         for table in [f for f in files if f.name == "topics.tsv"]:
             rows = [r.split("\t") for r in rd(table).splitlines()]
-            if any(len(r) == 4 and r[0] == subject and r[3].endswith("?") for r in rows):
-                files.append(table.parent / "topics" / (subject + ".md"))
-            else:
+            if not any(len(r) == 4 and r[0] == subject and r[3].endswith("?") for r in rows):
                 why.append("topics.tsv asks no question that leads to the topic " + subject)
+            elif folder and (folder / (subject + ".md")).is_file():
+                files.append(folder / (subject + ".md"))
+            elif folder:
+                why.append(str(folder / (subject + ".md")) + " does not exist")
     out = []
     for path in files:
-        if path.parent.name == "topics":
+        if path.parent.name == "topics" and path.suffix == ".md":
             # An agent searches a topic file for headings and reads those entries.
             entries = re.findall(r"^### .*(?:\n- .*)+", rd(path), re.M)
             out += [fold(e) for e in entries if "\n- Check: " in e]
@@ -212,7 +238,8 @@ def judge(mode, key):
     if holds(words, passages(text)):
         return "" if key == "list" or DUTY[mode] in fold(text) else what + ": told, but not what to do with it"
     files = named_files(text, project, why)
-    if not holds(words, reached(files, subject, why)):
+    folder = topic_folder(text, project, why) if subject else None
+    if not holds(words, reached(files, subject, folder, why)):
         return what + ": nobody is told (" + ("; ".join(dict.fromkeys(why)) or "no file that the text names warns of it") + ")"
     if key != "list" and DUTY[mode] not in fold(text):
         return what + ": told, but not what to do with it"
@@ -327,7 +354,7 @@ fi
 # cannot be broken.
 
 if [ "$rc" != 0 ]; then
-  fail "the planted faults B1 to B12 were not run, because the checks above are not all green"
+  fail "the planted faults B1 to B14 were not run, because the checks above are not all green"
   exit 1
 fi
 
@@ -491,6 +518,34 @@ if start_waves "$no_copy" "$work/no-copy"; then
 else
   fail "planted fault 'B11: the start makes no copy': no wave"
 fi
+
+# B13: a start whose brief file names a wrong topics folder. Solo has no other
+# word on where a subject topic lies; full fills the brief line from that line.
+wrong_line="$work/wave-init-wrong-topics.sh"
+{
+  printf '#!/usr/bin/env bash\nset -u\n'
+  printf 'bash %q "$@"\nrc=$?\n' "$WV_REPO_ROOT/scripts/wave-init.sh"
+  printf '%s\n' "sed -i 's|^\\(topics: .*\\)/topics/\$|\\1/topic/|' .wave/lessons-brief.md"
+  printf 'exit "$rc"\n'
+} > "$wrong_line"
+if start_waves "$wrong_line" "$work/wrong-line"; then
+  for mode in full demo solo; do
+    command grep -q '^topics: .*/topic/$' "$work/wrong-line/$mode/.wave/lessons-brief.md" \
+      || fail "planted fault 'B13: a wrong topics line' was not planted in $mode mode"
+  done
+  mkdir -p "$work/B13"
+  new_tree "$work/B13"
+  expect_reds "B13: the brief file names a wrong topics folder" "$work/B13" "$work/wrong-line" $ALL_FULL $ALL_SOLO
+else
+  fail "planted fault 'B13: a wrong topics line': no wave"
+fi
+
+planted B14 "the skill misspells the folder of the topics" skills/ac-writer/SKILL.md same $ALL_DEMO <<'PY'
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+assert text.count(".wave/lesson-catalogue/topics/") > 0
+open(sys.argv[1], "w", encoding="utf-8").write(text.replace(".wave/lesson-catalogue/topics/", ".wave/lesson-catalogue/topic/"))
+PY
 
 planted B12 "the skill names the installed catalogue" skills/ac-writer/SKILL.md same $ALL_DEMO <<'PY'
 import sys

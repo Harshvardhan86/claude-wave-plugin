@@ -170,11 +170,16 @@ case "$gate" in
     fi
     # N80 and N86 must behave unlike the real hook, or the legs above could not
     # tell them from it.
-    if spoil '-path "*lesson*" -prune' && newproj n80; then
-      put .wave/lessons.md
-      if expect_refused "$HOOK" 'N80: the real hook refuses the project lessons file' .wave/lessons.md; then
-        run "$CHANGED"
-        if denied; then fail 'N80: a hook that leaves out every path with lesson in it behaves like the real one'; fi
+    # The pattern is held below .wave/: the scratch folder of this case has
+    # "lesson" in its own name, and a hook that searches nothing would prove
+    # nothing.
+    if spoil '-path "*/.wave/*lesson*" -prune' && newproj n80; then
+      put .wave/ac.md
+      if expect_refused "$CHANGED" 'N80: the changed copy still searches a path without lesson in it' .wave/ac.md; then
+        rm -f "$P/.wave/ac.md"
+        put .wave/lessons.md
+        expect_refused "$HOOK" 'N80: the real hook refuses the project lessons file' .wave/lessons.md \
+          && expect_allowed "$CHANGED" 'N80: a hook that leaves out every path with lesson in it must let the project lessons file pass, unlike the real one'
       fi
     fi
     if spoil '-path "$WV_WAVE_DIR/lesson-catalogue" -prune' && newproj 'n86 [1]'; then

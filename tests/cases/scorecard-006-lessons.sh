@@ -110,6 +110,7 @@ build_template() {
 build_template || { fail "the fixture project could not be built"; exit 1; }
 
 P=""
+WAVE_ID=1
 brief() { # brief <wave id> [topics value] [project lessons path]
   {
     printf 'wave: %s\n' "$1"
@@ -122,6 +123,7 @@ brief() { # brief <wave id> [topics value] [project lessons path]
 
 fix() { # fix [wave id] -> a fresh project in P, every line of the section good
   local id="${1:-1}" f
+  WAVE_ID="$id"
   P="$(mktemp -d "$WORK/p.XXXXXX")"
   cp -a "$TEMPLATE/." "$P/" || fail "could not copy the fixture project"
   brief "$id"
@@ -170,7 +172,7 @@ run_sc() { # run_sc <script> [args]
   local script="$1"; shift
   OUT="$(cd "$P" && env "${ENVX[@]}" bash "$script" "$@" 2>"$WORK/err")"
   RC=$?
-  ERR="$(cat "$WORK/err")"
+  ERR="$(<"$WORK/err")"
 }
 
 why() { [ -n "$WHY" ] || WHY="$*"; return 1; }
@@ -246,14 +248,24 @@ MB='- misses: total=4 new=1 known=1 covered=1 single=1'
 M_CL_ONLY='- misses: total=1 new=0 known=0 covered=0 single=1'
 M_BF_ONLY='- misses: total=3 new=1 known=1 covered=1 single=0'
 
-clean() { expect_body "$1" "$BASE" || { why "the untouched fixture is not shown clean"; return 1; }; }
+# The control of a property: the untouched fixture is shown clean. Every fixture
+# of one wave id is the same, so one passing run for each script, wave id and
+# environment is enough. Call it only directly after fix, and do not read OUT
+# after it.
+declare -A CLEANED=()
+clean() {
+  local key="$1|$WAVE_ID|${ENVX[*]-}"
+  [ -z "${CLEANED[$key]:-}" ] || return 0
+  expect_body "$1" "$BASE" || { why "the untouched fixture is not shown clean"; return 1; }
+  CLEANED["$key"]=1
+}
 
 # ---- the properties --------------------------------------------------------
 
 # AC-L106: one section, last, in the file as on the screen; full, demo, solo.
 p_place() {
   local s="$1" ok=0
-  fix; clean "$s" || ok=1
+  fix; expect_body "$s" "$BASE" || { why "the untouched fixture is not shown clean"; ok=1; }
   [ -f "$P/.wave/scorecard.md" ] && [ "$(cat "$P/.wave/scorecard.md")" = "$OUT" ] \
     || { why "the scorecard file does not hold what was printed"; ok=1; }
 
@@ -360,6 +372,34 @@ p_id_is_text() {
   return $ok
 }
 
+# A cl.md that is not this wave's: CL has no block and only bf-BC.md is counted.
+# Whether CL is then "no block" or "no file" is not ruled: both pass.
+expect_cl_not_counted() { # expect_cl_not_counted <script>
+  want="$BASE"; w '- CL: block' '- CL: no block'; w "$MB" "$M_BF_ONLY"
+  run_sc "$1"
+  read_section || return 1
+  body || return 1
+  same "$(printf '%s\n' "$BODY" | sed 's/^- CL: no file$/- CL: no block/')" "$want"
+}
+
+# AC-L111: the id in the CLEANUP line is not a pattern either.
+p_id_text_cleanup() {
+  local ok=0
+  fix 1.2; clean "$1" || ok=1
+  plant_edit .wave/cl.md '1s/^CLEANUP wave=1\.2$/CLEANUP wave=1x2/'
+  expect_cl_not_counted "$1" || ok=1
+  return $ok
+}
+
+# AC-L214: nor is the id in the wave line of the brief file.
+p_id_text_brief() {
+  local ok=0
+  fix 1.2; clean "$1" || ok=1
+  plant_edit .wave/lessons-brief.md 's/^wave: 1\.2$/wave: 1x2/'
+  expect_only "$1" "$NOT_PREPARED" || ok=1
+  return $ok
+}
+
 # AC-L109: lines that are no block, and a block with a Windows line end.
 p_not_a_block() {
   local ok=0 kind
@@ -435,6 +475,19 @@ p_cleanup_file() {
   fix; plant_remove .wave/cl.md
   want="$BASE"; w '- CL: block' '- CL: no file'; w "$MB" "$M_BF_ONLY"
   expect_body "$1" "$want" || { why "no cl.md"; ok=1; }
+  return $ok
+}
+
+# AC-L108: a CL row that is not done gets no line, and the MISSES line of a
+# complete cl.md of this wave is not counted.
+p_cleanup_not_done() {
+  local ok=0 filter
+  for filter in '.phases.CL = {status: "running"}' '.phases.CL = {status: "skipped"}' 'del(.phases.CL)'; do
+    fix; clean "$1" || ok=1
+    state_edit "$filter"
+    want="$BASE"; w '- CL: block' ''; w "$MB" "$M_BF_ONLY"
+    expect_body "$1" "$want" || { why "cl.md beside a CL row that is not done ($filter)"; ok=1; }
+  done
   return $ok
 }
 
@@ -542,10 +595,13 @@ p_block_decides_misses() {
   want="$BASE"; w '- BF-BC: block' '- BF-BC: no block'
   expect_body "$1" "$want" || { why "a MISSES line in a file without any block counts"; ok=1; }
 
-  fix
-  plant_edit .wave/bf-BC.md 's/^LESSONS: wave=1 /LESSONS: wave=0 /'
-  want="$BASE"; w '- BF-BC: block' '- BF-BC: no block'; w "$MB" "$M_CL_ONLY"
-  expect_body "$1" "$want" || { why "a MISSES line beside a block of another wave does not count"; ok=1; }
+  local other
+  for other in 0 10; do
+    fix
+    plant_edit .wave/bf-BC.md "s/^LESSONS: wave=1 /LESSONS: wave=$other /"
+    want="$BASE"; w '- BF-BC: block' '- BF-BC: no block'; w "$MB" "$M_CL_ONLY"
+    expect_body "$1" "$want" || { why "a MISSES line beside a block of wave $other does not count in wave 1"; ok=1; }
+  done
   return $ok
 }
 
@@ -615,6 +671,10 @@ p_file_age() {
     same "$(printf '%s\n' "$BODY" | sed 's/^- CL: no file$/- CL: no block/')" "$want" || { why "a cl.md older than the start"; ok=1; }
   else ok=1; fi
 
+  fix; stamp "$P/.wave/checkpoints/one-ccp.md" -1
+  want="$BASE"; w '- CCP: block' '- CCP: no block'
+  expect_body "$1" "$want" || { why "a block in a checkpoint file older than the start"; ok=1; }
+
   for zone in UTC0 AAA-12 BBB+12; do
     ENVX=("TZ=$zone")
     fix; stamp "$P/.wave/ac.md" 0; stamp "$P/.wave/bf-BC.md" 1; stamp "$P/.wave/cl.md" 0
@@ -660,6 +720,9 @@ p_repeatable() {
     before="$(snapshot)"
     run_sc "$1"; first="$OUT"
     read_section || ok=1
+    # Looked at before the second run: a script that writes into what it reads
+    # would otherwise be reported only for printing something else.
+    [ "$(snapshot)" = "$before" ] || { why "$status wave: the script wrote something besides the scorecard"; ok=1; }
     run_sc "$1"
     [ "$OUT" = "$first" ] || { why "$status wave: two runs print different bytes"; ok=1; }
     run_sc "$1" --out "$P/out.md"
@@ -759,7 +822,7 @@ PY
 PLUG="$(mkplug stand-in)"
 STAND_IN_LINE='- project lessons: RESULT project faults=7 files=1 entries=3'
 
-p_no_checker() { # p_no_checker <script of a plugin folder without check.py>
+p_no_checker() { # p_no_checker <script of a plugin folder that lacks only check.py>
   fix
   run_sc "$1"; not_checked
 }
@@ -804,6 +867,10 @@ PLUG_LESS="$(mkplug updated)"
 sed -i 's/ES,SEA,BSEA/ES,BSEA/' "$PLUG_LESS/framework/lessons/topics.tsv"
 command grep -q 'SEA,' "$PLUG_LESS/framework/lessons/topics.tsv" && command grep -q $'\tES,BSEA\t' "$PLUG_LESS/framework/lessons/topics.tsv" \
   || fail "not planted: the installed map of the updated plugin still has SEA"
+PLUG_NOCHECK="$(mkplug no-checker)"
+rm -f "$PLUG_NOCHECK/framework/lessons/check.py"
+[ -f "$PLUG_NOCHECK/framework/lessons/topics.tsv" ] && [ ! -e "$PLUG_NOCHECK/framework/lessons/check.py" ] \
+  || fail "not planted: the plugin folder must hold the map and no check.py"
 PLUG_NONE="$(mkplug none)"
 rm -rf "$PLUG_NONE/framework"
 [ ! -e "$PLUG_NONE/framework" ] || fail "not planted: the plugin folder still has a catalogue"
@@ -889,10 +956,13 @@ prop 'L108 running row' p_running_row "$SC"
 prop 'S4 block of an earlier wave' p_earlier_block "$SC"
 prop 'N18 whole wave id' p_whole_id "$SC"
 prop 'N73 id is text, not a pattern' p_id_is_text "$SC"
+prop 'L111 id in the CLEANUP line is text' p_id_text_cleanup "$SC"
+prop 'L214 id in the brief file is text' p_id_text_brief "$SC"
 prop 'L109 lines that are no block' p_not_a_block "$SC"
 prop 'L112 several blocks' p_many_blocks "$SC"
 prop 'S5 checkpoints' p_checkpoints "$SC"
 prop 'S3 cl.md of another wave' p_cleanup_file "$SC"
+prop 'L108 cl.md while CL is not done' p_cleanup_not_done "$SC"
 prop 'L113 lines added up' p_adds_up "$SC"
 prop 'S2 parts do not add up' p_bad_sum "$SC"
 prop 'S10 line not readable' p_unreadable "$SC"
@@ -909,7 +979,7 @@ prop 'L215 clean project file' p_project_real "$SC" clean
 prop 'S15 project file with a fault' p_project_real "$SC" fault
 prop 'S16 no project file' p_no_project_file "$SC"
 prop 'L215 no Python' p_no_python "$SC"
-prop 'L215 no check.py' p_no_checker "$PLUG_NONE/scripts/wave-scorecard.sh"
+prop 'L215 no check.py' p_no_checker "$PLUG_NOCHECK/scripts/wave-scorecard.sh"
 PLUG_MUTE="$(mkplug mute)"
 printf 'print("stopped early, faults=0 so far")\nraise SystemExit(1)\n' > "$PLUG_MUTE/framework/lessons/check.py"
 prop 'L215 checker without a result' p_no_result "$PLUG_MUTE/scripts/wave-scorecard.sh"
