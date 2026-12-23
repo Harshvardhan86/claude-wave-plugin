@@ -1,5 +1,6 @@
 AC
 Benefit
+N
 OPEN
 RED
 UNDELIVERED
@@ -35,6 +36,7 @@ address
 addressed
 addresses
 adds
+adjacent
 adjusting
 admin
 administrator
@@ -166,6 +168,7 @@ assign
 assigned
 assume
 assumed
+assumes
 assumption
 assumptions
 at
@@ -180,6 +183,7 @@ audience
 audit
 author
 author's
+authoritative
 authors
 automated
 automatic
@@ -191,6 +195,7 @@ away
 awkward
 back
 backed
+backfill
 background
 backing
 backlog
@@ -205,6 +210,7 @@ barrier
 base
 based
 baseline
+basis
 batch
 batched
 be
@@ -324,14 +330,17 @@ candidate
 cannot
 cap
 capability
+capped
 capture
 captured
 careful
 carried
 carries
 carry
+carrying
 case
 cases
+catalogue
 catch
 catches
 caught
@@ -374,6 +383,7 @@ child
 choice
 choices
 choose
+choosing
 chosen
 circle
 cite
@@ -385,7 +395,9 @@ claiming
 claims
 class
 classes
+classifier
 classifies
+classify
 clause
 clauses
 clean
@@ -426,6 +438,7 @@ collection
 collects
 colour
 column
+columns
 combination
 combinations
 combine
@@ -605,6 +618,8 @@ declarations
 declare
 declared
 declares
+decoder
+decodes
 dedicated
 default
 defaults
@@ -631,6 +646,7 @@ deletions
 deliberate
 deliberately
 delimiter
+delimiters
 deliver
 delivered
 delivers
@@ -661,12 +677,15 @@ description
 descriptions
 design
 designed
+designer's
 designs
 destination
 destroy
 destroyed
 destroys
 destructive
+details
+detect
 detector
 deterministic
 development
@@ -749,6 +768,7 @@ dropping
 drops
 dry
 duplicate
+duplicates
 durable
 duration
 during
@@ -769,6 +789,7 @@ efforts
 either
 elapsed
 element
+elements
 else
 else's
 elsewhere
@@ -835,6 +856,7 @@ examined
 example
 examples
 exceed
+exceeded
 exceeds
 except
 exception
@@ -883,6 +905,8 @@ exposure
 expressions
 external
 extra
+extract
+extracting
 fact
 factor
 fail
@@ -938,6 +962,7 @@ fires
 firing
 first
 fit
+fits
 fitting
 five
 fix
@@ -981,11 +1006,13 @@ forks
 form
 format
 formats
+formatted
 formed
 forms
 forward
 forwards
 found
+fraction
 fragile
 framework
 frameworks
@@ -1110,6 +1137,7 @@ holds
 holes
 home
 honest
+honoured
 hook
 hooks
 host
@@ -1160,6 +1188,7 @@ including
 incomplete
 indefinite
 independent
+independently
 index
 indexed
 indexes
@@ -1262,6 +1291,7 @@ known
 knows
 label
 labelled
+lack
 lacks
 land
 landed
@@ -1283,6 +1313,7 @@ launcher
 layer
 layers
 layout
+lazy
 lead
 leads
 leaked
@@ -1396,6 +1427,7 @@ manual
 many
 map
 mapped
+mapper
 mapping
 maps
 margin
@@ -1432,6 +1464,7 @@ meet
 meets
 megabyte
 member
+members
 memberships
 memory
 mention
@@ -1457,6 +1490,7 @@ migrates
 migration
 migrations
 minimal
+minority
 minute
 minutes
 mirror
@@ -1465,6 +1499,7 @@ misconfigured
 misleading
 misleads
 mismatch
+mismatches
 misnamed
 misreads
 miss
@@ -1501,6 +1536,7 @@ moves
 much
 multi
 must
+n
 name
 named
 names
@@ -1520,6 +1556,7 @@ needless
 needs
 negative
 neighbour
+neighbour's
 neighbouring
 neighbours
 neither
@@ -1534,6 +1571,7 @@ newcomer
 newer
 newest
 newly
+news
 next
 no
 nobody
@@ -1567,6 +1605,7 @@ observes
 obvious
 occur
 occurrences
+odd
 of
 off
 offer
@@ -1661,6 +1700,7 @@ panel
 paper
 parallel
 parameter
+parameters
 paraphrase
 parent
 parity
@@ -1857,6 +1897,7 @@ question
 questions
 queue
 queued
+quick
 quiet
 quietly
 quirk
@@ -1874,6 +1915,7 @@ random
 range
 rank
 ranked
+rankings
 rare
 rarely
 rarer
@@ -1922,6 +1964,7 @@ recently
 recheck
 recipients
 reclaimable
+recognise
 recommend
 recommendation
 recommends
@@ -2041,6 +2084,7 @@ reports
 repositories
 repository
 represent
+representative
 reprocessing
 reproduce
 reproduced
@@ -2098,6 +2142,7 @@ retention
 retire
 retired
 retires
+retried
 retries
 retry
 retrying
@@ -2145,9 +2190,11 @@ rotate
 rotated
 rotation
 round
+rounded
 rounds
 route
 route's
+router
 routes
 routine
 row
@@ -2228,6 +2275,7 @@ seeing
 seems
 seen
 sees
+select
 selectable
 selected
 selection
@@ -2357,6 +2405,7 @@ soon
 sort
 sorting
 sound
+sounds
 source
 sources
 space
@@ -2434,6 +2483,7 @@ strong
 stronger
 structural
 structure
+structured
 stub
 stubbed
 stuck
@@ -2462,6 +2512,7 @@ such
 suggests
 suite
 suites
+suits
 summarise
 summarises
 summary
@@ -2493,6 +2544,7 @@ switched
 switches
 symbol
 symptom
+sync
 synchronisation
 syncs
 system
@@ -2623,6 +2675,7 @@ traps
 travel
 travels
 treat
+treated
 treats
 tree
 trees
@@ -2653,6 +2706,7 @@ twice
 two
 type
 typed
+types
 typical
 unable
 unannounced
@@ -2693,6 +2747,7 @@ unknown
 unlanded
 unless
 unlock
+unmarked
 unmatched
 unmerged
 unmet
@@ -2842,6 +2897,7 @@ wildcard
 will
 win
 window
+windows
 wins
 wipe
 wipes
