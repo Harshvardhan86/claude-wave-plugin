@@ -4,11 +4,25 @@
   python3 -I check.py [--root DIR] [--serves SKILL=CODE[,CODE...]] <mode> [arguments]
 
 Modes: format ids topics size words hygiene pointers block project near all.
-Every mode only reads; `words --write` alone rewrites the word list.
-Exit code 0 without a fault, 1 otherwise. The last output line is RESULT.
+Every mode only reads; `words --write` alone rewrites the word list, and only
+after its NEW and GONE lines are printed.
+Exit code 0 without a fault, 1 otherwise. The last output line is RESULT. When
+the output cannot be written, the exit code is 1 and there may be no RESULT.
+
+Rules that hold across the modes:
+- A path that exists and cannot be opened, entered or listed is in-unreadable,
+  never "not found".
+- A fault line that names a file which starts with a byte order mark says so.
+- L-0000 is not an id (ids-zero, ids-retired-form).
+- A field (trigger, check, reason, question) of more than 1000 characters is a
+  fault (hyg-field-long, wrd-field-long) and no pattern of those modes is
+  applied to it; `near` leaves it out.
+- In the header of a project file, a line that looks like an entry heading and
+  does not start with "### " is prj-heading.
 """
 import os
 import re
+import stat
 import sys
 import tempfile
 
@@ -43,6 +57,10 @@ MAP_HEADER = "topic\tkind\tphases\tquestion"
 KINDS = ("phase", "subject", "orchestrator", "exempt")
 WEIGHTS = ("must", "should")
 FIRST_WORDS = ("When", "Before", "After", "While", "If")
+FIELD_LIMIT = 1000
+NO_ID = "L-0000"             # ids start at 1
+BYTE_ORDER_MARK = b"\xef\xbb\xbf"
+UNLISTED = ()                # a folder that is there and cannot be listed
 HEADING = re.compile(r"### ([^ ]+) ([^ ]+) ([^ ].*)\Z")
 LESSON_ID = re.compile(r"(?<![\w-])L-[0-9]{4}(?![\w-])")
 BACKTICKED = re.compile(r"`([^`]*)`")
@@ -59,6 +77,33 @@ def quoted(thing):
     return "`%s`" % thing
 
 
+def emit(rows):
+    """Write the rows and flush them; False when the output is lost."""
+    data = b"".join(ascii_line(row) + b"\n" for row in rows)
+    try:
+        if sys.stdout is None:
+            raise OSError("standard output is closed")
+        sys.stdout.buffer.write(data)
+        sys.stdout.flush()
+    except OSError as error:
+        lose_output(error)
+        return False
+    return True
+
+
+def lose_output(error):
+    """Say once that the output is lost, and let nothing fail on it again."""
+    if sys.stdout is not None:
+        # What is still buffered is flushed when Python ends.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    try:
+        sys.stderr.buffer.write(ascii_line("check.py: the output could not be written: %s"
+                                           % (error.strerror or error)) + b"\n")
+        sys.stderr.flush()
+    except (OSError, AttributeError):
+        pass                     # standard error is lost too: the exit code tells
+
+
 class Out:
     """What one run of one mode found."""
 
@@ -67,6 +112,8 @@ class Out:
         self.lines = []          # INFO, NEW, GONE and NEAR lines, in print order
         self.files = 0
         self.entries = 0
+        self.marked = set()      # files that start with a byte order mark
+        self.lost = False        # the output could not be written
 
     def fault(self, code, path, line, message):
         self.faults.add((path, line, code, message))
@@ -76,15 +123,21 @@ class Out:
         self.lines += other.lines
         self.files = max(self.files, other.files)
         self.entries = max(self.entries, other.entries)
+        self.marked |= other.marked
+        self.lost = self.lost or other.lost
 
     def write(self, mode):
+        if self.lost:
+            return 1
         rows = list(self.lines)
         for path, line, code, message in sorted(self.faults):
+            if path in self.marked:
+                message += " (the file starts with a byte order mark)"
             rows.append("FAULT %s %s:%d: %s" % (code, path, line, message))
         rows.append("RESULT %s faults=%d files=%d entries=%d"
                     % (mode, len(self.faults), self.files, self.entries))
-        sys.stdout.buffer.write(b"".join(ascii_line(row) + b"\n" for row in rows))
-        sys.stdout.flush()
+        if not emit(rows):
+            return 1
         return 1 if self.faults else 0
 
 
@@ -92,6 +145,22 @@ class Out:
 
 class Stop(Exception):
     """An input fault: the mode ends here."""
+
+
+def look(path):
+    """(status, None) of a path that is there, (None, None) of one that does not
+    exist, (None, reason) when that cannot be told."""
+    try:
+        return os.stat(path), None
+    except (FileNotFoundError, NotADirectoryError, ValueError):
+        return None, None
+    except OSError as error:
+        return None, error.strerror
+
+
+def there(path):
+    """False only for a path that does not exist: reading any other says why not."""
+    return look(path) != (None, None)
 
 
 class Text:
@@ -133,16 +202,24 @@ class Inputs:
         """The file as Text, or None with an input fault. A path as given on the
         command line is taken from the current folder, any other from the root."""
         full = rel if as_given else self.path(rel)
-        if not os.path.exists(full):
+        status, reason = look(full)
+        if reason:
+            self.fault("in-unreadable", rel, "cannot read: %s" % reason)
+            return None
+        if status is None:
             self.fault("in-missing", rel, "file not found")
             return None
-        if not os.path.isfile(full):
+        if not stat.S_ISREG(status.st_mode):
             self.fault("in-unreadable", rel, "cannot read: not a regular file")
             return None
         try:
             with open(full, "rb") as handle:
                 raw = handle.read()
+            if raw.startswith(BYTE_ORDER_MARK):
+                self.out.marked.add(rel)
             return Text(rel, raw, raw.decode("utf-8"))
+        except FileNotFoundError:
+            self.fault("in-missing", rel, "file not found")
         except OSError as error:
             self.fault("in-unreadable", rel, "cannot read: %s" % error.strerror)
         except UnicodeDecodeError:
@@ -150,15 +227,23 @@ class Inputs:
         return None
 
     def names(self, rel):
-        """The entries of a folder that do not start with a dot, sorted."""
+        """The entries of a folder that do not start with a dot, sorted; None
+        when there is no such folder. A folder that cannot be listed is an input
+        fault and gives UNLISTED."""
         try:
             return sorted(n for n in os.listdir(self.path(rel)) if not n.startswith("."))
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             return None
+        except OSError as error:
+            self.fault("in-unreadable", rel, "cannot read: %s" % error.strerror)
+            return UNLISTED
 
     def topics(self, need_entries=True):
         """Every topic file, in name order."""
-        names = [n for n in self.names(TOPICS_DIR) or [] if n.endswith(".md")]
+        listed = self.names(TOPICS_DIR)
+        if listed == UNLISTED:
+            return []
+        names = [n for n in listed or [] if n.endswith(".md")]
         if not names:
             self.fault("in-no-topics", TOPICS_DIR, "no topic file")
             return []
@@ -202,6 +287,8 @@ class Inputs:
         found = {}
         for pattern in GUIDANCE:
             paths = expand(self, pattern)
+            if paths == UNLISTED:
+                continue
             if not paths:
                 self.fault("in-missing", pattern, "file not found")
             for rel in paths:
@@ -217,14 +304,18 @@ def table_lines(text):
 
 
 def expand(inputs, pattern):
-    """The paths of one guidance pattern; a star stands for one name."""
+    """The paths of one guidance pattern; a star stands for one name. UNLISTED
+    when the folder of the star cannot be listed."""
     if "*" not in pattern:
-        return [pattern] if os.path.exists(inputs.path(pattern)) else []
+        return [pattern] if there(inputs.path(pattern)) else []
     folder, rest = pattern.split("/*", 1)
-    names = inputs.names(folder) or []
+    names = inputs.names(folder)
+    if names == UNLISTED:
+        return UNLISTED
+    names = names or []
     if rest.startswith("/"):
         paths = [folder + "/" + n + rest for n in names]
-        return [p for p in paths if os.path.exists(inputs.path(p))]
+        return [p for p in paths if there(inputs.path(p))]
     return [folder + "/" + n for n in names if n.endswith(rest)]
 
 
@@ -446,6 +537,8 @@ def mode_format(inputs, out):
 def read_retired(text, out):
     """(next free number or None, [(line, id, became)]) of the well-formed lines."""
     first = re.match(r"next\t(L-[0-9]{4})\Z", text.line(1) or "")
+    if first and first.group(1) == NO_ID:
+        first = None
     if not first:
         out.fault("ids-retired-form", RETIRED_FILE, 1, "line 1 is not `next`, a tab and an id")
     rows = []
@@ -454,7 +547,7 @@ def read_retired(text, out):
             continue
         columns = line.split("\t")
         if (len(columns) == 3 and all(c.strip() for c in columns)
-                and re.match(r"L-[0-9]{4}\Z", columns[0])):
+                and re.match(r"L-[0-9]{4}\Z", columns[0]) and columns[0] != NO_ID):
             rows.append((number, columns[0], columns[2]))
         else:
             out.fault("ids-retired-form", RETIRED_FILE, number,
@@ -493,10 +586,14 @@ def check_became(rows, known, codes, rules, inputs, out):
             out.fault("ids-became-rule", RETIRED_FILE, number, "unknown rule %s" % quoted(value))
         elif kind == "lesson" and value not in known:
             out.fault("ids-became-lesson", RETIRED_FILE, number, "unknown lesson %s" % quoted(value))
-        elif kind == "text" and (value.startswith("/") or ".." in value.split("/")
-                                 or not os.path.isfile(inputs.path(value))):
-            out.fault("ids-became-text", RETIRED_FILE, number,
-                      "no such file below the root: %s" % quoted(value))
+        elif kind == "text":
+            below = not (value.startswith("/") or ".." in value.split("/"))
+            status, reason = look(inputs.path(value)) if below else (None, None)
+            if reason:
+                out.fault("in-unreadable", value, 0, "cannot read: %s" % reason)
+            elif status is None or not stat.S_ISREG(status.st_mode):
+                out.fault("ids-became-text", RETIRED_FILE, number,
+                          "no such file below the root: %s" % quoted(value))
 
 
 def check_circles(retired, out):
@@ -531,7 +628,10 @@ def mode_ids(inputs, out):
     live = {}
     for topic in topics:
         for entry in topic.entries:
-            if entry.id:
+            if entry.id == NO_ID:
+                out.fault("ids-zero", topic.rel, entry.line,
+                          "%s is not an id: ids start at 1" % quoted(NO_ID))
+            elif entry.id:
                 live.setdefault(entry.id, []).append((topic.rel, entry.line))
     retired = {}
     for number, ident, became in rows:
@@ -668,7 +768,10 @@ def mode_topics(inputs, out):
     for code, number in known.items():
         if code not in owners:
             out.fault("top-code-missing", PHASES_FILE, number, "%s is in no row of the map" % quoted(code))
-    for name in inputs.names(TOPICS_DIR):
+    names = inputs.names(TOPICS_DIR)       # looked at again: it may have changed
+    if names is None:
+        out.fault("in-missing", TOPICS_DIR, 0, "folder not found: it went away during the run")
+    for name in names or []:
         markdown = name.endswith(".md")
         if not markdown or name[:-3] not in named:
             out.fault("top-file-unmapped", TOPICS_DIR + "/" + name, 0,
@@ -722,11 +825,19 @@ def words_of(field):
             yield word.lower() if match.start() in starts else word
 
 
-def catalogue_words(topics):
-    """{word: (file, line, entry name, field text)} at the first place of each word."""
+def too_long(field):
+    return "field of %d characters, limit %d" % (len(field), FIELD_LIMIT)
+
+
+def catalogue_words(topics, out):
+    """{word: (file, line, entry name, field text)} at the first place of each word.
+    A field over the limit is a fault and gives no word."""
     found = {}
     for topic in topics:
         for line, name, field in topic.fields():
+            if len(field) > FIELD_LIMIT:
+                out.fault("wrd-field-long", topic.rel, line, too_long(field))
+                continue
             for word in words_of(field):
                 found.setdefault(word, (topic.rel, line, name, field))
     return found
@@ -770,7 +881,7 @@ def mode_words(inputs, out):
     inputs.stop()
     count(out, topics)
     check_list_form(text, out)
-    used, listed = catalogue_words(topics), listed_words(text)
+    used, listed = catalogue_words(topics, out), listed_words(text)
     for word in set(used) - set(listed):
         rel, line, name, _field = used[word]
         out.fault("wrd-new", rel, line, "%s in entry %s is not in the word list" % (quoted(word), quoted(name)))
@@ -801,21 +912,24 @@ def replace_file(path, data):
 
 def mode_write_words(inputs, out):
     topics = inputs.topics()
-    text = inputs.read(WORDS_FILE) if os.path.exists(inputs.path(WORDS_FILE)) else None
+    text = inputs.read(WORDS_FILE) if there(inputs.path(WORDS_FILE)) else None
     inputs.stop()
     count(out, topics)
-    used = catalogue_words(topics)
+    used = catalogue_words(topics, out)
     listed = listed_words(text) if text else {}
     wanted = "".join(word + "\n" for word in sorted(used))
+    changes = ["NEW %s %s:%d: %s: %s" % ((word,) + used[word])
+               for word in sorted(set(used) - set(listed))]
+    changes += ["GONE " + word for word in sorted(set(listed) - set(used))]
+    # Printed before the list is replaced: a second run would not tell them again.
+    if not emit(changes):
+        out.lost = True
+        return
     if text is None or text.text != wanted:
         try:
             replace_file(inputs.path(WORDS_FILE), wanted.encode("utf-8"))
         except OSError as error:
             out.fault("in-unreadable", WORDS_FILE, 0, "cannot write: %s" % error.strerror)
-            return
-    for word in sorted(set(used) - set(listed)):
-        out.lines.append("NEW %s %s:%d: %s: %s" % ((word,) + used[word]))
-    out.lines += ["GONE " + word for word in sorted(set(listed) - set(used))]
 
 
 # ---- mode hygiene ---------------------------------------------------------------
@@ -882,6 +996,9 @@ def mode_hygiene(inputs, out):
     count(out, topics)
     for topic in topics:
         for line, _name, field in topic.fields():
+            if len(field) > FIELD_LIMIT:
+                out.fault("hyg-field-long", topic.rel, line, too_long(field))
+                continue
             for kind, text in private_matches(field):
                 out.fault("hyg-" + kind, topic.rel, line, "%s in %s" % (kind, quoted(text)))
 
@@ -1034,7 +1151,10 @@ def check_skill(name, text, expected, all_topics, inputs, out):
                   "names %s; the map gives %s" % (listing(found), listing(expected)))
     for topic, number in paths.items():
         rel = "%s/%s.md" % (TOPICS_DIR, topic)
-        if not os.path.isfile(inputs.path(rel)):
+        status, reason = look(inputs.path(rel))
+        if reason:
+            out.fault("in-unreadable", rel, 0, "cannot read: %s" % reason)
+        elif status is None or not stat.S_ISREG(status.st_mode):
             out.fault("ptr-skill-path", text.path, number, "no catalogue file for %s"
                       % quoted(".wave/lesson-catalogue/topics/%s.md" % topic))
 
@@ -1058,11 +1178,12 @@ def mode_pointers(inputs, out, serves):
     codes = [r["code"] for _n, r in inputs.table(PHASES_FILE, ["code"]) if "code" in r]
     pipeline = inputs.read(PIPELINE_FILE)
     orchestrator = inputs.read(ORCHESTRATOR_FILE)
-    folders = [n for n in inputs.names("skills") or [] if os.path.isdir(inputs.path("skills/" + n))]
-    if inputs.names("skills") is None:
+    listed = inputs.names("skills")
+    if listed is None:
         inputs.fault("in-missing", "skills", "file not found")
+    folders = [n for n in listed or [] if os.path.isdir(inputs.path("skills/" + n))]
     skills = {name: inputs.read("skills/%s/SKILL.md" % name) for name in serves
-              if os.path.exists(inputs.path("skills/%s/SKILL.md" % name))}
+              if there(inputs.path("skills/%s/SKILL.md" % name))}
     inputs.stop()
 
     topic_of, all_topics = {}, set()
@@ -1265,6 +1386,10 @@ def read_project(text, out):
         elif line.rstrip() == COVERED:
             state = "covered"
         elif state == "header":
+            # A heading that the readers' search for "### " does not find.
+            if re.match(r" {0,3}#+ *P-[0-9]{4}", line):
+                out.fault("prj-heading", path, number,
+                          "not `### P-<id> <weight> <trigger>`: %s" % quoted(line))
             continue
         elif line.startswith("## "):
             state = "none"
@@ -1335,7 +1460,11 @@ def check_second_file(given, out):
         if not (path == mine or path.endswith("/" + mine)):
             continue
         other = path[:-len(mine)] + theirs
-        if not os.path.isfile(other):
+        status, reason = look(other)
+        if reason:
+            out.fault("in-unreadable", other, 0, "cannot read: %s" % reason)
+            continue
+        if status is None or not stat.S_ISREG(status.st_mode):
             continue
         try:
             with open(other, "rb") as handle:
@@ -1402,7 +1531,7 @@ def mode_near(inputs, out, name):
     bags = []
     for entry in entries:
         fields = [entry.trigger] + [t for _n, t in entry.checks]
-        words = {w.lower() for f in fields for w in WORD.findall(f)
+        words = {w.lower() for f in fields if len(f) <= FIELD_LIMIT for w in WORD.findall(f)
                  if sum(c.isalpha() for c in w) >= 4}
         bags.append((entry.id or "-", words, entry.trigger))
     pairs = []
@@ -1490,9 +1619,12 @@ def run_mode(mode, call):
 def main(args):
     call = parse(args)
     out = Out()
+    status, reason = look(call.root)
     if call.wrong:
         out.fault(call.wrong[0], "-", 0, call.wrong[1])
-    elif not os.path.isdir(call.root):
+    elif reason:
+        out.fault("in-unreadable", call.root, 0, "cannot read: %s" % reason)
+    elif status is None or not stat.S_ISDIR(status.st_mode):
         out.fault("in-missing", call.root, 0, "file not found: the root is not a folder")
     else:
         for mode in ALL_MODES if call.mode == "all" else (call.mode,):

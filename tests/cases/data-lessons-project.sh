@@ -362,6 +362,48 @@ begin 'C29 a covered line without where the miss was seen'
 export BARE="- $CAT: "
 if edit 'L[at("- L-")] = E("BARE")'; then verdict prj-covered-form "$(line_of "- $CAT")" "$BARE"; fi
 
+# ---- a heading in the header that no search finds (CHK-01, SE-01) ----------------
+#
+# The readers search for lines that start with "### ". A line above the first
+# entry that looks like a heading but that this search does not find is a lost
+# lesson, not free text.
+declare -a HIDDEN=(
+  'one space before|1| ### |'
+  'two spaces before|2|  ### |'
+  'three spaces before|3|   ### |'
+  'one mark|0|# |'
+  'two marks|0|## |'
+  'four marks|0|#### |'
+  'five marks|0|##### |'
+  'six marks|0|###### |'
+  'seven marks|0|####### |'
+  'no space after the marks|0|###|'
+  'two marks and no space|0|##|'
+  'indented and no space after the marks|2|  ###|'
+)
+for row in "${HIDDEN[@]}"; do
+  IFS='|' read -r what _ marks _ <<< "$row"
+  begin "CHK-01 $what"
+  export HIDE="${marks}P-0001 must When a list gains a state"
+  if edit 'L.insert(2, E("HIDE"))'; then verdict prj-heading 3 P-0001; fi
+done
+
+# The first entry of a file is the one that is lost: no good entry anywhere.
+label='CHK-01 the only entry, headed with two marks'
+new_dir
+file="$dir/project.md"
+{ head_lines 8; entry 7 | sed '1s/^###/##/'; } > "$file"
+verdict prj-heading 4 P-0007
+
+begin 'CHK-01 control, a sample indented by four spaces'
+if edit 'L.insert(2, "    ### P-0001 must When a list gains a state")'; then passes 1; fi
+begin 'CHK-01 control, a heading named inside a sentence'
+if edit 'L.insert(2, "Write ### P-0001 at the start of a line.")'; then passes 1; fi
+
+# ---- a byte order mark is named (CHK-08) ------------------------------------------
+begin 'CHK-08 a byte order mark before the first line'
+if edit 'L[0] = "\ufeff" + L[0]'; then verdict prj-first-line 1 'byte order mark'; fi
+
 # ---- the other place ------------------------------------------------------------
 two_places() {
   # two_places <label> -- a project folder with the two places, both empty

@@ -934,4 +934,311 @@ else
   fail 'fault N53: could not be set up'
 fi
 
+# ---- a reader that closes early: exit 1, no traceback (CHK-02) -----------------------
+#
+# The read end of the pipe is closed before the checker starts, so every write
+# fails in the same way, whatever the size of the output and the load.
+cat > "$LESSONS_TMP/closed-reader.py" <<'PY'
+import os
+import subprocess
+import sys
+
+read_end, write_end = os.pipe()
+os.close(read_end)
+with open(sys.argv[1], "wb") as err:
+    done = subprocess.run([sys.executable, "-I"] + sys.argv[2:], stdin=subprocess.DEVNULL,
+                          stdout=write_end, stderr=err, timeout=300)
+print(done.returncode)
+PY
+lost_reader() {
+  # lost_reader <label> <arguments of the checker...> -- ends with 1, and
+  # standard error holds no traceback
+  local label="$1" got
+  shift
+  got="$(python3 -I "$LESSONS_TMP/closed-reader.py" "$LESSONS_TMP/lost-err" "$LESSONS_CHECK" "$@")"
+  [ "$got" = 1 ] || fail "$label: a reader that closed early: want exit 1, got ${got:-none}"
+  ! command grep -q 'Traceback' "$LESSONS_TMP/lost-err" || fail "$label: a reader that closed early: a traceback"
+}
+new_dir
+lost_reader 'CHK-02 format, a clean run' --root "$repo" format
+lost_reader 'CHK-02 a run with a fault' --root "$repo" project "$dir/none.md"
+lost_reader 'CHK-02 a wrong call' --root "$repo" bogusmode
+lessons_run "$repo" format
+lessons_expect_clean format || fail 'CHK-02 control: with a reader the run is not clean'
+
+# ---- words --write keeps the list when printing fails (CHK-03) ---------------------------
+root="$(full)" || lessons_done 1
+list="$root/tests/generated/lesson-words.txt"
+if lessons_copy_clean "$root" words &&
+  shape "$list" 'lines = s.read(p).split(b"\n"); del lines[0]; s.write(p, b"\n".join(lines))'; then
+  new_dir
+  cp "$list" "$dir/list-before"
+  lost_reader 'CHK-03 words --write' --root "$root" words --write
+  cmp -s "$dir/list-before" "$list" || fail 'CHK-03: the reader closed early and the word list was replaced'
+  if [ -c /dev/full ]; then
+    cp "$dir/list-before" "$list"
+    python3 -I "$LESSONS_CHECK" --root "$root" words --write > /dev/full 2> "$dir/full-err" < /dev/null
+    got=$?
+    [ "$got" = 1 ] || fail "CHK-03: output to a full device: want exit 1, got $got"
+    ! command grep -q 'Traceback' "$dir/full-err" || fail 'CHK-03: output to a full device: a traceback'
+    cmp -s "$dir/list-before" "$list" || fail 'CHK-03: output to a full device and the word list was replaced'
+  fi
+  cp "$dir/list-before" "$list"
+  lessons_run "$root" words --write
+  run_shape || fail "CHK-03 control: $WHY"
+  [ "$(command grep -c '^NEW ' "$LESSONS_OUT")" != 0 ] || fail 'CHK-03 control: with a reader no NEW line'
+  ! cmp -s "$dir/list-before" "$list" || fail 'CHK-03 control: with a reader the list was not written'
+else
+  fail 'CHK-03: could not be set up'
+fi
+
+# ---- a file that may not be read is in-unreadable, never absent (CHK-07, SE2-17) ----------
+locked_run() {
+  # locked_run <label> <path to lock> <root> <mode> [args] -- with that path
+  # closed to everybody: exit 1, at least one fault, every fault in-unreadable
+  local label="$1" locked="$2" root="$3" got was
+  shift 3
+  was="$(stat -c %a "$locked")" || { fail "$label: no such path"; return 1; }
+  chmod 000 "$locked"
+  lessons_run "$root" "$@"
+  chmod "$was" "$locked"
+  run_shape || { fail "$label: $WHY"; return 1; }
+  [ "$(lessons_exit_code)" = 1 ] || fail "$label: does not end with 1"
+  got="$(fault_codes | LC_ALL=C sort -u | tr '\n' ' ')"
+  [ "${got% }" = in-unreadable ] || fail "$label: want only in-unreadable, got [${got% }]"
+  ! command grep -q 'file not found' "$LESSONS_OUT" || fail "$label: a file that is there is called not found"
+}
+new_dir
+mkdir "$dir/shut"
+printf 'x\n' > "$dir/shut/file"
+chmod 000 "$dir/shut/file"
+if [ -r "$dir/shut/file" ]; then
+  chmod 644 "$dir/shut/file"
+  printf 'tool: this user can read every file: the unreadable legs are skipped\n'
+else
+  chmod 644 "$dir/shut/file"
+  root="$(full)" || lessons_done 1
+  lessons_copy_clean "$root" all || fail 'CHK-07: the copy was not clean'
+  locked_run 'CHK-07 control, a file of mode 000' "$root/framework/lessons/retired.tsv" "$root" ids
+  for mode in format ids topics size words hygiene pointers all; do
+    locked_run "CHK-07 topics folder shut, $mode" "$root/framework/lessons/topics" "$root" "$mode"
+  done
+  locked_run 'CHK-07 topics folder shut, near' "$root/framework/lessons/topics" "$root" near "$first_topic"
+  project_text > "$dir/shut/project.md"
+  locked_run 'CHK-07 topics folder shut, project' "$root/framework/lessons/topics" "$root" project "$dir/shut/project.md"
+  locked_run 'CHK-07 project file in a shut folder' "$dir/shut" "$root" project "$dir/shut/project.md"
+  for mode in ids size pointers; do
+    locked_run "CHK-07 lessons folder shut, $mode" "$root/framework/lessons" "$root" "$mode"
+  done
+  for mode in ids topics pointers block; do
+    locked_run "CHK-07 hooks folder shut, $mode" "$root/hooks" "$root" "$mode"
+  done
+  for mode in ids pointers block; do
+    locked_run "CHK-07 references folder shut, $mode" "$root/framework/references" "$root" "$mode"
+    locked_run "CHK-07 skills folder shut, $mode" "$root/skills" "$root" "$mode"
+  done
+  locked_run 'CHK-07 word list folder shut, words' "$root/tests/generated" "$root" words
+  mkdir -p "$dir/work/docs" "$dir/work/.wave"
+  project_text > "$dir/work/docs/wave-lessons.md"
+  project_text > "$dir/work/.wave/lessons.md"
+  locked_run 'CHK-07 the other place of the project file shut' "$dir/work/.wave" "$root" project "$dir/work/docs/wave-lessons.md"
+fi
+
+# ---- a byte order mark is named (CHK-08) ---------------------------------------------------
+marked() {
+  # marked <path below the copy> <mode> -- the mark at the start of that file:
+  # every fault that names the file says "byte order mark", and one does
+  local rel="$1" mode="$2" root lines
+  root="$(full)" || { fail "CHK-08 $rel: no copy"; return 1; }
+  lessons_copy_clean "$root" "$mode" || { fail "CHK-08 $rel: the copy was not clean"; return 1; }
+  shape "$root/$rel" 's.write(p, b"\xef\xbb\xbf" + s.read(p))' || return 1
+  lessons_run "$root" "$mode"
+  run_shape || { fail "CHK-08 $rel: $WHY"; return 1; }
+  lines="$(command grep '^FAULT ' "$LESSONS_OUT" | command grep -F " $rel:")"
+  [ -n "$lines" ] || { fail "CHK-08 $rel: no fault names the file"; return 1; }
+  if printf '%s\n' "$lines" | command grep -qvF 'byte order mark'; then
+    fail "CHK-08 $rel: the fault does not name the byte order mark: $(printf '%s\n' "$lines" | head -n 1)"
+  fi
+}
+marked "framework/lessons/topics/$first_topic.md" format
+marked framework/lessons/topics.tsv topics
+marked framework/lessons/retired.tsv ids
+marked hooks/phases.tsv topics
+marked tests/generated/lesson-words.txt words
+
+# ---- L-0000 is not an id (CHK-11) ------------------------------------------------------------
+root="$(full)" || lessons_done 1
+if lessons_copy_clean "$root" ids &&
+  lessons_append_entry "$root" "$first_topic" L-0000 should 'When an invented sample is numbered zero'; then
+  lessons_run "$root" ids
+  rel="$(lessons_topic_rel "$first_topic")"
+  lessons_expect_fault ids ids-zero "$rel" "$(lessons_line "$root/$rel" '### L-0000 ')" ||
+    fail 'CHK-11: an entry L-0000: want exactly one ids-zero'
+  lessons_expect_names L-0000 || fail 'CHK-11: the message does not name L-0000'
+else
+  fail 'CHK-11: an entry L-0000 could not be set up'
+fi
+zero_in_retired() {
+  # zero_in_retired <label> <statements> <line, or last>
+  local root at="$3"
+  root="$(full)" || { fail "$1: no copy"; return 1; }
+  lessons_copy_clean "$root" ids || { fail "$1: the copy was not clean"; return 1; }
+  shape "$root/$RETIRED" "$2" || return 1
+  [ "$at" != last ] || at="$(($(wc -l < "$root/$RETIRED")))"
+  lessons_run "$root" ids
+  lessons_expect_fault ids ids-retired-form "$RETIRED" "$at" || fail "$1: want exactly one ids-retired-form at line $at"
+}
+zero_in_retired 'CHK-11 the next free id L-0000' \
+  'lines = s.read(p).split(b"\n"); lines[0] = b"next\tL-0000"; s.write(p, b"\n".join(lines))' 1
+zero_in_retired 'CHK-11 a retired id L-0000' \
+  's.write(p, s.read(p).rstrip(b"\n") + b"\nL-0000\tv0.0.0\tdropped\n")' last
+
+# ---- the catalogue changes during a run (CHK-12) ----------------------------------------------
+#
+# The stand-in loads the real checker into its own process and removes a file or
+# the folder when the checker opens a given file. Nothing in the tool is needed.
+cat > "$LESSONS_TMP/changes.py" <<'PY'
+import importlib.util
+import os
+import shutil
+import sys
+
+sys.dont_write_bytecode = True
+me = os.path.realpath(__file__)
+spec = importlib.util.spec_from_file_location("checker", open(me + ".real").read())
+checker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(checker)
+args = sys.argv[1:]
+root = os.path.realpath(args[args.index("--root") + 1])
+topics = os.path.join(root, "framework", "lessons", "topics")
+kind = open(me + ".kind").read()
+done = []
+
+
+def opening(path, *rest, **more):
+    full = os.path.realpath(path) if isinstance(path, str) else ""
+    if not done and kind == "file" and os.path.dirname(full) == topics:
+        names = sorted(n for n in os.listdir(topics) if n.endswith(".md"))
+        os.remove(os.path.join(topics, names[-1]))
+        done.append(names[-1])
+    if not done and kind == "folder" and full == os.path.join(root, "hooks", "phases.tsv"):
+        shutil.rmtree(topics)
+        done.append("topics")
+    return open(path, *rest, **more)
+
+
+checker.open = opening
+code = checker.main(args)
+if not done:
+    sys.stderr.write("the stand-in changed nothing\n")
+sys.exit(code)
+PY
+changed_during() {
+  # changed_during <kind> -- sets $root, a clean copy, and runs mode topics on
+  # it while the stand-in changes it
+  root="$(full)" || return 1
+  lessons_copy_clean "$root" topics || return 1
+  cp "$LESSONS_TMP/changes.py" "$LESSONS_TMP/changes-$1.py" &&
+    printf '%s' "$1" > "$LESSONS_TMP/changes-$1.py.kind" &&
+    printf '%s' "$LESSONS_CHECK" > "$LESSONS_TMP/changes-$1.py.real" || return 1
+  lessons_run_at "$LESSONS_TMP/changes-$1.py" --root "$root" topics
+}
+if changed_during file; then
+  last_topic=""
+  for f in "$repo"/framework/lessons/topics/*.md; do last_topic="${f##*/}"; done
+  run_shape || fail "CHK-12 a listed file removed before it was read: $WHY"
+  lessons_expect_fault topics in-missing "framework/lessons/topics/$last_topic" 0 ||
+    fail 'CHK-12 a listed file removed before it was read: want one in-missing'
+else
+  fail 'CHK-12 a removed file: could not be set up'
+fi
+if changed_during folder; then
+  [ ! -e "$root/framework/lessons/topics" ] || fail 'CHK-12: the stand-in did not remove the folder'
+  ! command grep -q 'Traceback' "$LESSONS_ERR" || fail 'CHK-12 the folder removed during the run: a traceback'
+  run_shape || fail "CHK-12 the folder removed during the run: $WHY"
+  [ "$(lessons_exit_code)" = 1 ] || fail 'CHK-12 the folder removed during the run: does not end with 1'
+  lessons_expect_has_fault in-missing framework/lessons/topics 0 ||
+    fail 'CHK-12 the folder removed during the run: want in-missing for the folder'
+else
+  fail 'CHK-12 a removed folder: could not be set up'
+fi
+
+# ---- a field over 1,000 characters is a fault of its own, and no pattern sees it (CHK-04) ------
+long_entry() {
+  # long_entry <unit> <times> <tail> -- a clean copy with one more entry at the
+  # end of the first topic: the trigger and the reason of its first entry, and a
+  # check of the unit that many times and the tail. Sets long_root, long_rel
+  # and long_line.
+  long_root="$(full)" || return 1
+  lessons_copy_clean "$long_root" hygiene || return 1
+  lessons_copy_clean "$long_root" words || return 1
+  long_rel="$(lessons_topic_rel "$first_topic")"
+  LONG_UNIT="$1" LONG_TIMES="$2" LONG_TAIL="$3" shape "$long_root/$long_rel" 'r = s.regions(s.read(p))[0].split(b"\n")
+text = os.environ["LONG_UNIT"] * int(os.environ["LONG_TIMES"]) + os.environ["LONG_TAIL"]
+r[1] = b"- Check: " + text.encode()
+s.write(p, s.read(p) + b"\n" + b"\n".join(r) + b"\n")' || return 1
+  long_line="$(lessons_line "$long_root/$long_rel" '- Check: ' last)"
+}
+export LONG_UNIT LONG_TIMES LONG_TAIL
+long_fault() {
+  # long_fault <label> <mode> <code> <length> -- exactly that one fault
+  lessons_run "$long_root" "$2"
+  lessons_expect_fault "$2" "$3" "$long_rel" "$long_line" || { fail "$1: want exactly one $3"; return 1; }
+  lessons_expect_names "$4" 1000 || fail "$1: the message does not name $4 and 1000"
+}
+if long_entry 'the ' 249 'the.'; then
+  for mode in hygiene words; do
+    lessons_run "$long_root" "$mode"
+    lessons_expect_clean "$mode" || fail "CHK-04 a field of exactly 1000 characters ($mode): not clean"
+  done
+else
+  fail 'CHK-04 1000 characters: could not be set up'
+fi
+if long_entry 'the ' 250 '.'; then
+  long_fault 'CHK-04 a field of 1001 characters, hygiene' hygiene hyg-field-long 1001
+  long_fault 'CHK-04 a field of 1001 characters, words' words wrd-field-long 1001
+else
+  fail 'CHK-04 1001 characters: could not be set up'
+fi
+root="$(full)" || lessons_done 1
+rel="$(lessons_topic_rel "$first_topic")"
+if lessons_copy_clean "$root" hygiene &&
+  shape "$root/$rel" 'lines = s.read(p).split(b"\n"); lines[1] = b"Question: " + b"a" * 1001; s.write(p, b"\n".join(lines))'; then
+  lessons_run "$root" hygiene
+  lessons_expect_fault hygiene hyg-field-long "$rel" 2 || fail 'CHK-04 a question of 1001 characters: want one hyg-field-long'
+else
+  fail 'CHK-04 a long question: could not be set up'
+fi
+
+# A line of 200,000 characters. The stand-in only ends a run after 30 seconds,
+# so that a slow pattern fails this leg and does not hang the case.
+cat > "$LESSONS_TMP/limited.py" <<'PY'
+import subprocess
+import sys
+
+try:
+    done = subprocess.run([sys.executable, "-I", "@REAL@"] + sys.argv[1:], timeout=30)
+except subprocess.TimeoutExpired:
+    sys.stderr.write("stopped after 30 seconds\n")
+    sys.exit(124)
+sys.exit(done.returncode)
+PY
+limited="$LESSONS_TMP/limited-run.py"
+LIMITED_REAL="$LESSONS_CHECK" python3 -I -c 'import os, sys
+data = open(sys.argv[1]).read().replace("\"@REAL@\"", repr(os.environ["LIMITED_REAL"]))
+open(sys.argv[2], "w").write(data)' "$LESSONS_TMP/limited.py" "$limited"
+hostile() {
+  # hostile <label> <unit> <times> <mode> <code> -- answered in under 10 seconds
+  local label="$1" began took
+  long_entry "$2" "$3" '' || { fail "$label: could not be set up"; return 1; }
+  began=$SECONDS
+  lessons_run_at "$limited" --root "$long_root" "$4"
+  took=$((SECONDS - began))
+  [ "$took" -lt 10 ] || fail "$label: took $took seconds or more, want under 10"
+  lessons_expect_fault "$4" "$5" "$long_rel" "$long_line" || fail "$label: want exactly one $5"
+}
+hostile 'CHK-04 200,000 characters of open quotes, hygiene' '"A ' 66667 hygiene hyg-field-long
+hostile 'CHK-04 200,000 digits, hygiene' '1' 200000 hygiene hyg-field-long
+hostile 'CHK-04 200,000 characters of open quotes, words' '"A ' 66667 words wrd-field-long
+
 lessons_done "$rc"
