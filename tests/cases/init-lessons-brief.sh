@@ -200,6 +200,17 @@ leg_four() {
   go "$tree" "$p" "$id" --force
   started "an id of 24 characters" "$p" "$id"
   expect_brief "an id of 24 characters" "$p" "$id" "$p/.wave/lessons.md"
+  local flag
+  local -a how
+  for flag in demo solo; do
+    if [ "$flag" = "solo" ]; then how=(--solo); else how=(--mode demo); fi
+    p="$(proj)"
+    for n in 1 2; do
+      start "$tree" "$p" --wave "$n" "${how[@]}" --feature sample --force
+      started "$flag mode, wave $n" "$p" "$n"
+      expect_brief "$flag mode, wave $n" "$p" "$n" "$p/.wave/lessons.md"
+    done
+  done
 }
 
 # ---- leg: which file the third line names -------------------------------------
@@ -425,6 +436,32 @@ leg_seed() {
 
   m="$(proj)"
   commit_one "$m"
+  main_file "$m"
+  was="$(lessons_tree_state "$m/.wave/lessons.md")"
+  wt="$(linked "$m" tree)"
+  if [ -z "$wt" ]; then
+    bad "own shared file: setup: the work tree was not made"
+  else
+    mkdir -p "$wt/docs"
+    printf '# Project lessons\n' > "$wt/docs/wave-lessons.md"
+    go "$tree" "$wt" 1
+    started "own shared file" "$wt" 1
+    [ ! -e "$wt/.wave/lessons.md" ] || bad "own shared file: the main file was copied"
+    main_untouched "own shared file" "$m" "$was"
+  fi
+
+  m="$(proj)"
+  commit_one "$m"
+  main_file "$m"
+  was="$(lessons_tree_state "$m/.wave/lessons.md")"
+  mkdir -p "$m/part"
+  go "$tree" "$m/part" 1
+  started "subfolder project" "$m/part" 1
+  [ ! -e "$m/part/.wave/lessons.md" ] || bad "subfolder project: the file of the top folder was copied"
+  main_untouched "subfolder project" "$m" "$was"
+
+  m="$(proj)"
+  commit_one "$m"
   bare="$(mktemp -d "$LESSONS_TMP/bare.XXXXXX")/repo.git"
   git clone -q --bare "$m" "$bare" >/dev/null 2>&1
   main_file "$bare"
@@ -542,6 +579,10 @@ wrap K40 "a line that says whether the file exists" leg_four "lines, want 4" '' 
   '[ -f "$B" ] && printf "project lessons file exists: no\n" >> "$B"'
 wrap K41 "the path of the installed template" leg_four "the template: line reads" '' \
   'set_line template "$P/framework/lessons/project-lessons-template.md"'
+wrap E6 "no brief file in solo mode" leg_four "solo mode, wave 1: there is no file" '' \
+  'case " $* " in *" --solo "*) rm -f "$B" ;; esac'
+wrap E7 "no brief file in demo mode" leg_four "demo mode, wave 1: there is no file" '' \
+  'case " $* " in *" --mode demo "*) rm -f "$B" ;; esac'
 wrap K5 "only the beginning of the first line is compared" leg_third "first line longer-word: the project lessons:" '' \
   'f="$D/docs/wave-lessons.md"; [ -f "$f" ] && case "$(head -n 1 "$f")" in "# Project lessons"*) set_line "project lessons" "$f" ;; esac'
 wrap K16 "the shared file whenever it exists" leg_third "first line empty-file: the project lessons:" '' \
@@ -563,6 +604,10 @@ wrap K38 "a link in place of a copy" leg_seed "is a link, want a copy" "$HAD" \
   '[ "$rc" = 0 ] && [ "$had" = 0 ] && [ "$M" != "$D" ] && [ -f "$M/.wave/lessons.md" ] && ln -sfn "$M/.wave/lessons.md" "$W/lessons.md"'
 wrap K38-moved "the main file is moved" leg_seed "the main file is gone or changed" "$HAD" \
   '[ "$rc" = 0 ] && [ "$had" = 0 ] && [ "$M" != "$D" ] && [ -f "$W/lessons.md" ] && rm -f "$M/.wave/lessons.md"'
+wrap E8 "the main file copied beside an own shared file" leg_seed "own shared file: the main file was copied" '' \
+  '[ "$rc" = 0 ] && [ "$M" != "$D" ] && [ -f "$D/docs/wave-lessons.md" ] && [ ! -e "$W/lessons.md" ] && [ -f "$M/.wave/lessons.md" ] && cp "$M/.wave/lessons.md" "$W/lessons.md"'
+wrap E9 "the main file copied into a subfolder project" leg_seed "subfolder project: the file of the top folder was copied" '' \
+  'T="$(git -C "$D" rev-parse --show-toplevel 2>/dev/null)"; [ "$rc" = 0 ] && [ -n "$T" ] && [ "$T" != "$D" ] && [ ! -e "$W/lessons.md" ] && [ -f "$T/.wave/lessons.md" ] && cp "$T/.wave/lessons.md" "$W/lessons.md"'
 
 if [ "${#UNJUDGED[@]}" -gt 0 ]; then
   fail "planted faults not judged, because their check fails on the unchanged stand-in: ${UNJUDGED[*]}"

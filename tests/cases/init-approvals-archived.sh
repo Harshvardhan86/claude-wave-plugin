@@ -18,6 +18,8 @@ set -u
 
 # shellcheck source=tests/lib/assert.sh
 source "$(dirname "$0")/../lib/assert.sh"
+# shellcheck source=tests/lib/lessons.sh
+source "$(dirname "$0")/../lib/lessons.sh"
 
 name="$(basename "$0" .sh)"
 log="${WV_CASE_LOG:-$WV_RUN_TMP/logs/$name.log}"
@@ -28,8 +30,18 @@ fail() { printf 'ASSERT FAIL: %s\n' "$*" >&2; rc=1; }
 work="$(mktemp -d "$WV_RUN_TMP/$name.XXXXXX")" || { fail "no scratch folder"; exit 1; }
 wv_on_exit '[ "${WV_KEEP_TMP:-}" = "1" ] || rm -rf "$work"'
 
+# No git setting and no variable of the user or of the machine reaches a start.
+GIT_CONFIG_GLOBAL="$work/gitconfig"
+: > "$GIT_CONFIG_GLOBAL"
+GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+unset GIT_DIR GIT_WORK_TREE CLAUDE_PROJECT_DIR WV_LOCK_TIMEOUT_OVERRIDE
+
 S1="2001-02-03T04:05:06Z"
-FIVE="bf-BC.md budget-TDE-GREEN.md dr-open.md green-visual.md rerun-AC-executor.md"
+# The five kinds of approval, a second bug-fix approval of another phase and a
+# file whose name fits no kind: "every file except scope.md". In the order ls
+# gives them in the C locale.
+GIVEN="bf-BC.md bf-SEA.md budget-TDE-GREEN.md dr-open.md green-visual.md note.txt rerun-AC-executor.md"
 
 # ---- the stand-in plugin ------------------------------------------------
 stand="$work/plugin"
@@ -42,6 +54,20 @@ printf '# shell\n\n### L-0001 Quote every expansion\n' > "$cat/topics/shell.md"
 printf 'shell\tDoes the task edit a script?\n' > "$cat/topics.tsv"
 printf 'L-0003\tmerged into L-0001\n' > "$cat/retired.tsv"
 printf '# Project lessons\nNext id: P-0001\n' > "$cat/project-lessons-template.md"
+
+# The same plugin without the archive step: what a start prints without it.
+nostep="$work/nostep"
+cp -R "$stand" "$nostep" || fail "could not copy the stand-in plugin"
+lessons_plant "$nostep/scripts/wave-init.sh" <<'PY' || fail "the plugin without the archive step was not made"
+import sys
+path = sys.argv[1]
+with open(path, "rb") as handle:
+    lines = handle.read().split(b"\n")
+assert lines.count(b"wv_archive_approvals") == 1
+lines.remove(b"wv_archive_approvals")
+with open(path, "wb") as handle:
+    handle.write(b"\n".join(lines))
+PY
 
 # ---- helpers --------------------------------------------------------------
 TREE="$stand"
@@ -71,13 +97,13 @@ outcome() {
 }
 
 newproj() {
-  P="$(mktemp -d "$work/proj.XXXXXX")"
+  P="$(realpath "$(mktemp -d "$work/proj.XXXXXX")")"
   git -C "$P" init -q
   git -C "$P" config user.email "wave-test@example.invalid"
   git -C "$P" config user.name "Wave Test Harness"
   : > "$P/README.md"
   git -C "$P" add README.md
-  git -C "$P" commit -q -m init
+  git -C "$P" commit -q -m init || bad SETUP "could not make the first commit of a new project"
 }
 
 start() {
@@ -85,10 +111,35 @@ start() {
   local id="$1"; shift
   local errf="$work/start.err"
   ( cd "$P" && env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/wave-init.sh" --wave "$id" --mode full \
-      --ui --no-cr --no-vocabulary --no-behaviour-change --feature sample "$@" > /dev/null 2> "$errf" )
+      --ui --no-cr --no-vocabulary --no-behaviour-change --feature sample "$@" > "$work/start.out" 2> "$errf" )
   START_RC=$?
   START_ERR="$(cat "$errf")"
   printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$START_RC" >> "$log"
+}
+
+printed() {
+  # printed -- what the last start in $P wrote, without paths and times.
+  { printf 'stdout:\n'; cat "$work/start.out"; printf 'stderr:\n'; cat "$work/start.err"; } \
+    | sed "s|$P|<p>|g" | norm
+}
+
+quiet_start() {
+  # quiet_start <label> <wave id> <arguments...> -- the start prints what the
+  # same start of the plugin without the archive step prints, and no line more.
+  local label="$1" keep_p="$P" keep_tree="$TREE" want got; shift
+  rm -rf "$work/twin"; cp -a "$keep_p" "$work/twin"
+  P="$(realpath "$work/twin")"; TREE="$nostep"
+  start "$@"
+  want="$(printed)"
+  P="$keep_p"; TREE="$keep_tree"
+  start "$@"
+  got="$(printed)"
+  if [ "$want" = "$got" ]; then
+    printf 'printed as without the step\n' >> "$OUT"
+  else
+    bad NOISE "$label: the start printed something else than without the archive step: [$got]"
+    printf 'printed something else\n' >> "$OUT"
+  fi
 }
 
 edit_state() {
@@ -96,20 +147,22 @@ edit_state() {
     || bad SETUP "could not edit the state file"
 }
 
-give_five() {
-  # the five kinds of approval, each with its own bytes.
+give_all() {
+  # the files of $GIVEN, each with its own bytes.
   mkdir -p "$P/.wave/approvals"
   printf 'approved: fix the findings\n' > "$P/.wave/approvals/bf-BC.md"
   printf 'approved: one more budget, no final newline' > "$P/.wave/approvals/budget-TDE-GREEN.md"
   printf 'RESOLVED: the open question\n' > "$P/.wave/approvals/dr-open.md"
   printf 'approved: the screens were looked at\n' > "$P/.wave/approvals/green-visual.md"
   printf 'approved: one more round\n\n' > "$P/.wave/approvals/rerun-AC-executor.md"
+  printf 'approved: fix the findings of the silent-error scan\n' > "$P/.wave/approvals/bf-SEA.md"
+  printf 'a note the user left beside the approvals\n' > "$P/.wave/approvals/note.txt"
 }
 
-keep_five() {
-  rm -rf "$work/five"; mkdir -p "$work/five"
+keep_given() {
+  rm -rf "$work/given"; mkdir -p "$work/given"
   local f
-  for f in $FIVE; do cp "$P/.wave/approvals/$f" "$work/five/$f"; done
+  for f in $GIVEN; do cp "$P/.wave/approvals/$f" "$work/given/$f"; done
 }
 
 archives() { find "$P/.wave/archive" -maxdepth 1 -name '*-approvals' 2>/dev/null | LC_ALL=C sort; }
@@ -130,11 +183,11 @@ check_archived() {
     $pattern) : ;;
     *) bad ARCHIVE "$label: the archive folder is $(basename "$d"), want $pattern" ;;
   esac
-  for f in $FIVE; do
-    cmp -s "$work/five/$f" "$d/$f" || bad BYTES "$label: $f is missing from the archive folder or differs from the file that was given"
+  for f in $GIVEN; do
+    cmp -s "$work/given/$f" "$d/$f" || bad BYTES "$label: $f is missing from the archive folder or differs from the file that was given"
   done
   have="$(ls -A "$d" | LC_ALL=C sort | tr '\n' ' ')"
-  [ "$have" = "$(printf '%s ' $FIVE)" ] || bad SCOPE "$label: the archive folder holds [$have], want the five approvals only"
+  [ "$have" = "$(printf '%s ' $GIVEN)" ] || bad SCOPE "$label: the archive folder holds [$have], want [$GIVEN] only"
 }
 
 check_scope() {
@@ -197,8 +250,8 @@ earlier_wave() {
   newproj
   start 1
   [ "$START_RC" = "0" ] || bad SETUP "first start ended $START_RC: $START_ERR"
-  give_five
-  keep_five
+  give_all
+  keep_given
   cp "$P/.wave/approvals/scope.md" "$work/scope.old" 2>/dev/null || bad SETUP "the first start wrote no scope.md"
 }
 
@@ -208,14 +261,14 @@ sc_closed() {
   # control: without the approvals the hook refuses each of the five dispatches
   local f
   mkdir -p "$work/aside"
-  for f in $FIVE; do mv "$P/.wave/approvals/$f" "$work/aside/$f"; done
+  for f in $GIVEN; do mv "$P/.wave/approvals/$f" "$work/aside/$f"; done
   expect_dispatch SETUP "no approval" BC 1 W-VISUAL
   expect_dispatch SETUP "no approval" AC 1 W-ROUND
   expect_dispatch SETUP "no approval" TDE-GREEN 1 W-BUDGET
   expect_dispatch SETUP "no approval" TDE-RED 1 W-DR-OPEN
   cp "$work/aside/green-visual.md" "$P/.wave/approvals/"
   expect_dispatch SETUP "no bug-fix approval" BF-BC 1 W-BF-APPROVAL
-  for f in $FIVE; do mv "$work/aside/$f" "$P/.wave/approvals/$f"; done
+  for f in $GIVEN; do [ -f "$work/aside/$f" ] && mv "$work/aside/$f" "$P/.wave/approvals/$f"; done
   expect_dispatch SETUP "earlier wave" BF-BC 1 none
   expect_dispatch SETUP "earlier wave" BC 1 none
   expect_dispatch SETUP "earlier wave" AC 1 none
@@ -224,7 +277,7 @@ sc_closed() {
   ( cd "$P" && env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/wave-close.sh" > /dev/null 2>&1 )
   edit_state ".started = \"$S1\""
 
-  start 2
+  quiet_start "closed wave" 2
   [ "$START_RC" = "0" ] || bad SETUP "second start ended $START_RC: $START_ERR"
   check_archived "closed wave" "${S1}-approvals"
   check_scope "closed wave" "$work/scope.old" "$(jq -r .started "$P/.wave/state.json")"
@@ -249,7 +302,7 @@ sc_closed() {
 sc_forced() {
   earlier_wave
   edit_state ".started = \"$S1\""
-  start 2 --force
+  quiet_start "active wave replaced with --force" 2 --force
   [ "$START_RC" = "0" ] || bad SETUP "forced start ended $START_RC: $START_ERR"
   check_archived "active wave replaced with --force" "${S1}-approvals"
   check_scope "active wave replaced with --force" "$work/scope.old" "$(jq -r .started "$P/.wave/state.json")"
@@ -258,11 +311,11 @@ sc_forced() {
 
 sc_no_state() {
   newproj
-  give_five
-  keep_five
+  give_all
+  keep_given
   printf 'old answer line\n' > "$P/.wave/approvals/scope.md"
   cp "$P/.wave/approvals/scope.md" "$work/scope.old"
-  start 1
+  quiet_start "no earlier state" 1
   [ "$START_RC" = "0" ] || bad SETUP "start without an earlier state ended $START_RC: $START_ERR"
   check_archived "no earlier state" "unknown-*-approvals"
   check_scope "no earlier state" "$work/scope.old" "$(jq -r .started "$P/.wave/state.json")"
@@ -302,13 +355,34 @@ sc_nothing() {
   [ -z "$(archives)" ] || bad EMPTY "an empty approvals folder, yet an approvals archive folder was made"
   outcome
   # a second start after one that archived: the folder count stays at one
-  give_five
+  give_all
   edit_state '.status = "closed"'
   start 4
   edit_state '.status = "closed"'
   start 5
   [ "$(archives | command grep -c .)" = "1" ] \
     || bad SECOND "want one approvals archive folder after a start that archived and one with nothing to archive, got $(archives | command grep -c .)"
+  outcome
+}
+
+sc_same() {
+  # Two earlier waves with the same start time: both approvals must survive.
+  newproj
+  start 1
+  [ "$START_RC" = "0" ] || bad SETUP "first start ended $START_RC: $START_ERR"
+  printf 'approved: in the first of two waves\n' > "$P/.wave/approvals/bf-BC.md"
+  edit_state ".status = \"closed\" | .started = \"$S1\""
+  start 2
+  [ "$START_RC" = "0" ] || bad SETUP "second start ended $START_RC: $START_ERR"
+  printf 'approved: in the second of two waves\n' > "$P/.wave/approvals/bf-BC.md"
+  edit_state ".status = \"closed\" | .started = \"$S1\""
+  start 3
+  [ "$START_RC" = "0" ] || bad SETUP "third start ended $START_RC: $START_ERR"
+  local t
+  for t in 'approved: in the first of two waves' 'approved: in the second of two waves'; do
+    command grep -rqxF -- "$t" "$P/.wave/archive" 2>/dev/null \
+      || bad SAME "'$t' is in no file of .wave/archive/ after two starts with the same start time"
+  done
   outcome
 }
 
@@ -329,7 +403,7 @@ else
 fi
 
 # ---- the real scripts ------------------------------------------------------
-for sc in sc_closed sc_forced sc_no_state sc_refused sc_nothing; do
+for sc in sc_closed sc_forced sc_no_state sc_refused sc_nothing sc_same; do
   : > "$PROB"; : > "$OUT"
   "$sc"
   cp "$OUT" "$work/real-$sc.out"
@@ -343,17 +417,30 @@ plant_tree() {
   # plant_tree <id> ; the wrapper body on standard input. $real is the script.
   local d="$work/plant-$1"
   rm -rf "$d"; cp -R "$stand" "$d" || return 1
-  mv "$d/scripts/wave-init.sh" "$d/scripts/wave-init.real.sh" || return 1
-  { printf '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/wave-init.real.sh"\n'; cat; } > "$d/scripts/wave-init.sh"
+  cp "$d/scripts/wave-init.sh" "$d/scripts/wave-init.real.sh" || return 1
+  BODY="$(cat)" REAL="wave-init" lessons_plant "$d/scripts/wave-init.sh" <<'PY' || { fail "plant $1: not planted"; return 1; }
+import os
+import sys
+head = '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/%s.real.sh"\n' % os.environ["REAL"]
+with open(sys.argv[1], "w") as handle:
+    handle.write(head + os.environ["BODY"] + "\n")
+PY
   bash -n "$d/scripts/wave-init.sh" || { fail "plant $1: the wrapper does not parse"; return 1; }
 }
 
 judge() {
-  # judge <id> <scenario> <tag>...  -- every tag must turn red.
+  # judge <id> <scenario> <tag>...  -- the plant must start its waves as the
+  # real script does, and every tag must turn red.
   local id="$1" sc="$2" tag; shift 2
   : > "$PROB"; : > "$OUT"; TREE="$work/plant-$id"; "$sc"
   TREE="$stand"
-  if cmp -s "$work/real-$sc.out" "$OUT"; then
+  if command grep -q '^SETUP ' "$PROB"; then
+    fail "plant $id: the changed copy did not start a wave: $(command grep -m1 '^SETUP ' "$PROB")"
+    return
+  elif [ "$(command grep '^exit ' "$work/real-$sc.out")" != "$(command grep '^exit ' "$OUT")" ]; then
+    fail "plant $id: a start of the changed copy ends otherwise than with the real script"
+    return
+  elif cmp -s "$work/real-$sc.out" "$OUT"; then
     fail "plant $id: not planted -- the changed copy behaves like the real script (the behaviour it spoils does not exist)"
     return
   fi
@@ -419,6 +506,48 @@ fi
 exit $rc
 EOF
 judge empty-folder sc_nothing EMPTY
+
+# only the five known file names are moved
+plant_tree known-names <<'EOF'
+bash "$real" "$@"; rc=$?
+for d in .wave/archive/*-approvals; do
+  for f in bf-SEA.md note.txt; do [ -f "$d/$f" ] && mv "$d/$f" .wave/approvals/; done
+done
+exit $rc
+EOF
+judge known-names sc_closed LEFT BYTES
+
+# only the five name patterns are moved
+plant_tree known-patterns <<'EOF'
+bash "$real" "$@"; rc=$?
+for d in .wave/archive/*-approvals; do
+  [ -f "$d/note.txt" ] && mv "$d/note.txt" .wave/approvals/
+done
+exit $rc
+EOF
+judge known-patterns sc_closed LEFT BYTES
+
+# a second set of approvals lands on the folder of the first
+plant_tree reused-folder <<'EOF'
+bash "$real" "$@"; rc=$?
+for d in .wave/archive/*.[0-9]-approvals; do
+  [ -d "$d" ] || continue
+  mv -f "$d"/* "${d%.[0-9]-approvals}-approvals/" && rmdir "$d"
+done
+exit $rc
+EOF
+judge reused-folder sc_same SAME
+
+# a line for each approval on one of the two streams
+for stream in 1 2; do
+  plant_tree "noise-$stream" <<EOF
+for f in .wave/approvals/*; do
+  [ -f "\$f" ] && [ "\${f##*/}" != "scope.md" ] && printf 'moved %s\n' "\${f##*/}" >&$stream
+done
+exec bash "\$real" "\$@"
+EOF
+  judge "noise-$stream" sc_closed NOISE
+done
 
 printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$rc" >> "$log"
 exit $rc

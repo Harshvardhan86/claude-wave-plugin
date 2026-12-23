@@ -15,6 +15,8 @@ set -u
 
 # shellcheck source=tests/lib/assert.sh
 source "$(dirname "$0")/../lib/assert.sh"
+# shellcheck source=tests/lib/lessons.sh
+source "$(dirname "$0")/../lib/lessons.sh"
 
 name="$(basename "$0" .sh)"
 log="${WV_CASE_LOG:-$WV_RUN_TMP/logs/$name.log}"
@@ -24,6 +26,13 @@ fail() { printf 'ASSERT FAIL: %s\n' "$*" >&2; rc=1; }
 
 work="$(mktemp -d "$WV_RUN_TMP/$name.XXXXXX")" || { fail "no scratch folder"; exit 1; }
 wv_on_exit '[ "${WV_KEEP_TMP:-}" = "1" ] || rm -rf "$work"'
+
+# No git setting and no variable of the user or of the machine reaches a start.
+GIT_CONFIG_GLOBAL="$work/gitconfig"
+: > "$GIT_CONFIG_GLOBAL"
+GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+unset GIT_DIR GIT_WORK_TREE CLAUDE_PROJECT_DIR WV_LOCK_TIMEOUT_OVERRIDE
 
 fixture="$WV_TESTS_DIR/fixtures/state/full-all-done.json"
 
@@ -56,7 +65,7 @@ newproj() {
   git -C "$P" config user.name "Wave Test Harness"
   : > "$P/README.md"
   git -C "$P" add README.md
-  git -C "$P" commit -q -m init
+  git -C "$P" commit -q -m init || bad SETUP "could not make the first commit of a new project"
 }
 
 start() {
@@ -160,22 +169,24 @@ sc_linked() {
 }
 
 sc_refused() {
-  local before label
-  newproj
-  ok_start 1 --mode full
-  write_lessons both
-  before="$(lessons_marks "$P")"
-  for label in active argument long-id broken-state; do
-    case "$label" in
-      active) start 2 --mode full ;;
-      argument) start 2 --mode full --no-such-flag ;;
-      long-id) start abcdefghijklmnopqrstuvwxy --mode full --force ;;
-      broken-state) printf 'no json\n' > "$P/.wave/state.json"; start 2 --mode full --force ;;
-    esac
-    [ "$START_RC" != "0" ] || bad SETUP "refusal ($label): the start was not refused"
-    [ "$before" = "$(lessons_marks "$P")" ] \
-      || bad REFUSED "$label: a refused start changed the project lessons file"
-    printf 'refused %s %s %s\n' "$label" "$START_RC" "$(lessons_marks "$P")" >> "$OUT"
+  local before label state
+  for state in both untouched; do
+    newproj
+    ok_start 1 --mode full
+    write_lessons "$state"
+    before="$(lessons_marks "$P")"
+    for label in active argument long-id broken-state; do
+      case "$label" in
+        active) start 2 --mode full ;;
+        argument) start 2 --mode full --no-such-flag ;;
+        long-id) start abcdefghijklmnopqrstuvwxy --mode full --force ;;
+        broken-state) printf 'no json\n' > "$P/.wave/state.json"; start 2 --mode full --force ;;
+      esac
+      [ "$START_RC" != "0" ] || bad SETUP "refusal ($state, $label): the start was not refused"
+      [ "$before" = "$(lessons_marks "$P")" ] \
+        || bad REFUSED "$state, $label: a refused start changed the project lessons file"
+      printf 'refused %s %s %s %s\n' "$state" "$label" "$START_RC" "$(lessons_marks "$P")" >> "$OUT"
+    done
   done
 }
 
@@ -250,8 +261,14 @@ plant_tree() {
   # plant_tree <id> <script name> ; the wrapper body on standard input.
   local d="$work/plant-$1" s="$2"
   rm -rf "$d"; cp -R "$stand" "$d" || return 1
-  mv "$d/scripts/$s.sh" "$d/scripts/$s.real.sh" || return 1
-  { printf '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/%s.real.sh"\n' "$s"; cat; } > "$d/scripts/$s.sh"
+  cp "$d/scripts/$s.sh" "$d/scripts/$s.real.sh" || return 1
+  BODY="$(cat)" REAL="$s" lessons_plant "$d/scripts/$s.sh" <<'PY' || { fail "plant $1: not planted"; return 1; }
+import os
+import sys
+head = '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/%s.real.sh"\n' % os.environ["REAL"]
+with open(sys.argv[1], "w") as handle:
+    handle.write(head + os.environ["BODY"] + "\n")
+PY
   bash -n "$d/scripts/$s.sh" || { fail "plant $1: the wrapper does not parse"; return 1; }
 }
 
@@ -294,6 +311,15 @@ bash "$real" "$@"; rc=$?
 exit $rc
 EOF
 judge K3 sc_refused REFUSED
+
+# only a file that is still the untouched template is lost on a refused start
+plant_tree refused-untouched wave-init <<'EOF'
+bash "$real" "$@"; rc=$?
+[ "$rc" != "0" ] && cmp -s "$(dirname "$0")/../framework/lessons/project-lessons-template.md" .wave/lessons.md \
+  && rm -f .wave/lessons.md
+exit $rc
+EOF
+judge refused-untouched sc_refused REFUSED
 
 plant_close N15 'rm -rf .wave/reports && mkdir .wave/reports'
 judge N15 sc_left CLOSE-BLOCKS

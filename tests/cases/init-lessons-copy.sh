@@ -247,7 +247,7 @@ brief_value() {
 # ---- leg: a first start -------------------------------------------------------
 
 leg_fresh() {
-  local tree="$1" p want
+  local tree="$1" p q want off said unsaid
   p="$(proj 'two words')"
   go "$tree" "$p" 1
   started "first start" "$p" 1
@@ -256,6 +256,22 @@ leg_fresh() {
   [ "$(cat "$START_OUT")" = "$want" ] || bad "first start: standard output changed, got '$(cat "$START_OUT")'"
   [ -z "$(find "$p" -path "$p/.git" -prune -o -name check.py -print)" ] \
     || bad "first start: the checker was put into the project"
+  # The same start with the lessons step taken out says the same on standard error.
+  said="$(cat "$START_ERR")"
+  said="${said//"$p"/@P}"
+  said="${said//"$tree"/@T}"
+  off="$(dup "$TREE")"
+  command grep -qxF 'wv_prepare_lessons' "$TREE/scripts/wave-init.sh" \
+    || bad "first start: setup: there is no line wv_prepare_lessons to take out"
+  command grep -vxF 'wv_prepare_lessons' "$TREE/scripts/wave-init.sh" > "$off/scripts/wave-init.sh"
+  q="$(proj 'two words')"
+  go "$off" "$q" 1
+  started "first start without the lessons step" "$q" 1
+  unsaid="$(cat "$START_ERR")"
+  unsaid="${unsaid//"$q"/@P}"
+  unsaid="${unsaid//"$off"/@T}"
+  [ "$said" = "$unsaid" ] \
+    || bad "first start: standard error of a good start differs from a start without the lessons step: $(diff <(printf '%s\n' "$unsaid") <(printf '%s\n' "$said") | tr '\n' ' ')"
 }
 
 # ---- leg: every mode, a later wave, a start from a subfolder ------------------
@@ -507,6 +523,10 @@ leg_other() {
       bad "$kind: the thing did not arrive in the archive as one entry .wave/archive/<time>-lesson-catalogue"
     else
       [ "$(lessons_tree_state "$got")" = "$thing" ] || bad "$kind: the thing in the archive differs from what stood there"
+      case "${got##*/}" in
+        [0-9]*-lesson-catalogue) : ;;
+        *) bad "$kind: the name in the archive is not <time>-lesson-catalogue: ${got##*/}" ;;
+      esac
     fi
     [ "$(lessons_tree_state "$far")" = "$behind" ] || bad "$kind: the folder behind the link changed"
     [ "$(err_lines)" = "$want_err" ] \
@@ -546,8 +566,8 @@ leg_other() {
 
 # ---- leg: a start that is stopped in the middle of the copy -------------------
 
-# A cp that copies one file at a time and, after the third file that lands below
-# the project's .wave/, stops the whole start (its own process group only).
+# A cp that copies one file at a time and, after file number WV_CP_STOP that lands
+# below the project's .wave/, stops the whole start (its own process group only).
 STOP_DIR="$LESSONS_TMP/stopping-cp"
 mkdir -p "$STOP_DIR"
 cat > "$STOP_DIR/cp" <<'PY'
@@ -592,54 +612,78 @@ for source, dest in pairs:
         continue
     with open(counter, "a") as handle:
         handle.write("x")
-    if os.path.getsize(counter) >= 3 and os.getpgrp() != int(os.environ["WV_CASE_PGRP"]):
+    if os.path.getsize(counter) >= int(os.environ["WV_CP_STOP"]) and os.getpgrp() != int(os.environ["WV_CASE_PGRP"]):
         open(counter + ".stopped", "w").close()
         os.killpg(os.getpgrp(), signal.SIGKILL)
 PY
 chmod +x "$STOP_DIR/cp"
 CASE_PGRP="$(ps -o pgid= -p $$ | tr -d ' ')"
 
+# The stop falls after the third file that lands below .wave/, then after the
+# fourth, and so on until a start runs to its end: so it also falls while the new
+# copy is put in place. At every stop the folder is absent, the old copy, or the
+# whole new one.
 leg_stopped() {
-  local tree="$1" t when control p id old new count
+  local tree="$1" t when control p id old count stop whole seen
   for when in first-wave earlier-copy; do
     t="$(dup "$tree")"
     control="$(proj)"
-    p="$(proj)"
-    mkdir -p "$control/.wave/lesson-catalogue-notes" "$p/.wave/lesson-catalogue-notes"
-    printf 'own notes\n' > "$p/.wave/lesson-catalogue-notes/one.md"
+    mkdir -p "$control/.wave/lesson-catalogue-notes"
     id=1
-    old=""
     if [ "$when" = "earlier-copy" ]; then
-      go "$t" "$control" 1
-      go "$t" "$p" 1
-      same_copy "stopped, $when, the wave before" "$t" "$p"
-      old="$(lessons_tree_state "$p/.wave/lesson-catalogue")"
+      go "$tree" "$control" 1
       printf 'a changed line\n' >> "$t/framework/lessons/topics/alpha.md"
       printf 'a changed line\n' >> "$t/framework/lessons/topics/beta.md"
       id=2
     fi
     go "$t" "$control" "$id" --mode full --force
-    count="$(mktemp "$LESSONS_TMP/count.XXXXXX")"
-    rm -f "$count.stopped"
-    ( cd "$p" && exec setsid -w env CLAUDE_PROJECT_DIR="$p" PATH="$STOP_DIR:$PATH" WV_CP_PROJECT="$p" WV_CP_COUNT="$count" WV_CASE_PGRP="$CASE_PGRP" \
-        bash "$t/scripts/wave-init.sh" --wave "$id" --mode full --force --feature sample ) >"$START_OUT" 2>"$START_ERR"
-    if [ ! -e "$count.stopped" ]; then
-      bad "stopped, $when: the copy was not stopped: no cp call brought three files below .wave/"
-      continue
-    fi
-    if [ -e "$p/.wave/lesson-catalogue" ]; then
-      new="$(lessons_tree_state "$p/.wave/lesson-catalogue")"
-      [ "$new" = "$old" ] || bad "stopped, $when: .wave/lesson-catalogue is half written or a mixture"
-    fi
-    [ -n "$(LC_ALL=C comm -23 <(entries "$p") <({ entries "$control"; printf 'lesson-catalogue\n'; } | LC_ALL=C sort -u))" ] \
-      || bad "stopped, $when: the stopped copy left no new folder below .wave/, so the copy was not made there"
-    go "$t" "$p" "$id" --mode full --force
-    started "stopped, $when, the next start" "$p" "$id"
-    same_copy "stopped, $when, the next start" "$t" "$p"
-    [ "$(entries "$p")" = "$(entries "$control")" ] \
-      || bad "stopped, $when: something of the stopped copy is still below .wave/: $(entries "$p" | tr '\n' ' ')"
-    [ "$(cat "$p/.wave/lesson-catalogue-notes/one.md" 2>/dev/null)" = "own notes" ] \
-      || bad "stopped, $when: the folder of the user beside the copy changed"
+    stop=3
+    while :; do
+      seen="$(wc -l < "$PROBLEMS")"
+      p="$(proj)"
+      mkdir -p "$p/.wave/lesson-catalogue-notes"
+      printf 'own notes\n' > "$p/.wave/lesson-catalogue-notes/one.md"
+      old=""
+      if [ "$when" = "earlier-copy" ]; then
+        go "$tree" "$p" 1
+        same_copy "stopped, $when, the wave before" "$tree" "$p"
+        old="$(lessons_tree_state "$p/.wave/lesson-catalogue")"
+      fi
+      count="$(mktemp "$LESSONS_TMP/count.XXXXXX")"
+      rm -f "$count.stopped"
+      ( cd "$p" && exec setsid -w env CLAUDE_PROJECT_DIR="$p" PATH="$STOP_DIR:$PATH" WV_CP_PROJECT="$p" WV_CP_COUNT="$count" WV_CP_STOP="$stop" WV_CASE_PGRP="$CASE_PGRP" \
+          timeout 300 bash "$t/scripts/wave-init.sh" --wave "$id" --mode full --force --feature sample ) >"$START_OUT" 2>"$START_ERR"
+      if [ ! -e "$count.stopped" ]; then
+        [ "$stop" -gt 3 ] || bad "stopped, $when: the copy was not stopped: no cp call brought three files below .wave/"
+        break
+      fi
+      whole=""
+      if [ -e "$p/.wave/lesson-catalogue" ] || [ -L "$p/.wave/lesson-catalogue" ]; then
+        if [ -z "$(python3 -I "$LOOK" copy "$t" "$p" "$COPY_TEXT" 2>&1)" ]; then
+          whole=1
+        elif [ "$(lessons_tree_state "$p/.wave/lesson-catalogue")" != "$old" ]; then
+          bad "stopped, $when, after file $stop: .wave/lesson-catalogue is half written or a mixture"
+        fi
+      fi
+      if [ -z "$whole" ]; then
+        [ -n "$(LC_ALL=C comm -23 <(entries "$p") <({ entries "$control"; printf 'lesson-catalogue\n'; } | LC_ALL=C sort -u))" ] \
+          || bad "stopped, $when, after file $stop: the stopped copy left no new folder below .wave/, so the copy was not made there"
+      fi
+      go "$t" "$p" "$id" --mode full --force
+      started "stopped, $when, the next start" "$p" "$id"
+      same_copy "stopped, $when, the next start" "$t" "$p"
+      [ "$(entries "$p")" = "$(entries "$control")" ] \
+        || bad "stopped, $when, after file $stop: something of the stopped copy is still below .wave/: $(entries "$p" | tr '\n' ' ')"
+      [ "$(cat "$p/.wave/lesson-catalogue-notes/one.md" 2>/dev/null)" = "own notes" ] \
+        || bad "stopped, $when: the folder of the user beside the copy changed"
+      # One stop with a problem is enough; the later ones would repeat it.
+      [ "$(wc -l < "$PROBLEMS")" = "$seen" ] || break
+      stop=$((stop + 1))
+      if [ "$stop" -gt 40 ]; then
+        bad "stopped, $when: the start was still stopped after 40 files"
+        break
+      fi
+    done
   done
 }
 
@@ -877,6 +921,12 @@ wrap K35 "copied file by file into the folder itself" leg_stopped "half written 
 wrap K50 "the folder of a stopped copy stays" leg_stopped "something of the stopped copy is still below" \
   'if [ -d "$W" ] && [ -z "${WV_CP_COUNT:-}" ]; then "$realcp" -R "$W/." "$S/old"; fi' \
   'if [ -d "$S/old" ]; then for f in "$S"/old/* "$S"/old/.[!.]*; do [ -e "$f" ] && [ ! -e "$W/${f##*/}" ] && "$realcp" -R "$f" "$W/"; done; fi'
+wrap E3 "installed by a second copy" leg_stopped "half written or a mixture" \
+  'if [ -n "${WV_CP_COUNT:-}" ]; then N="$W/.lesson-catalogue.stage"; mkdir -p "$N"; cp "$P/framework/lessons/topics.tsv" "$P/framework/lessons/retired.tsv" "$P/framework/lessons/project-lessons-template.md" "$N/"; cp -R "$P/framework/lessons/topics" "$N/"; rm -rf "$C"; cp -R "$N" "$C"; fi' ''
+wrap E4 "a new line on standard error" leg_fresh "standard error of a good start differs" '' \
+  'echo "lessons copied" >&2'
+wrap E5 "a fixed name in the archive" leg_other "own-folder: the name in the archive is not" '' \
+  'for f in "$W"/archive/[0-9]*-lesson-catalogue; do if [ -e "$f" ] || [ -L "$f" ]; then mv "$f" "$W/archive/old-lesson-catalogue"; fi; done'
 edit K39 "lessons prepared after the lock is released" leg_moment "the lock was not held" move-after-release
 edit E2 "the start needs Python" leg_no_python "without Python, wave 1: the start ended with 1" needs-python
 

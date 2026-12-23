@@ -16,6 +16,8 @@ set -u
 
 # shellcheck source=tests/lib/assert.sh
 source "$(dirname "$0")/../lib/assert.sh"
+# shellcheck source=tests/lib/lessons.sh
+source "$(dirname "$0")/../lib/lessons.sh"
 
 name="$(basename "$0" .sh)"
 log="${WV_CASE_LOG:-$WV_RUN_TMP/logs/$name.log}"
@@ -26,9 +28,20 @@ fail() { printf 'ASSERT FAIL: %s\n' "$*" >&2; rc=1; }
 work="$(mktemp -d "$WV_RUN_TMP/$name.XXXXXX")" || { fail "no scratch folder"; exit 1; }
 wv_on_exit '[ "${WV_KEEP_TMP:-}" = "1" ] || rm -rf "$work"'
 
+# No git setting and no variable of the user or of the machine reaches a start.
+GIT_CONFIG_GLOBAL="$work/gitconfig"
+: > "$GIT_CONFIG_GLOBAL"
+GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+unset GIT_DIR GIT_WORK_TREE CLAUDE_PROJECT_DIR WV_LOCK_TIMEOUT_OVERRIDE
+
 S1="2001-02-03T04:05:06Z"
 S2="2001-02-04T04:05:06Z"
 S3="2001-02-05T04:05:06Z"
+
+WV_FAULT_TMP="$work/faults"
+mkdir -p "$WV_FAULT_TMP"
+export WV_FAULT_TMP
 
 # ---- the stand-in plugin ------------------------------------------------
 stand="$work/plugin"
@@ -42,6 +55,20 @@ printf '# review\n\n### L-0002 Read the whole change\n' > "$cat/topics/review.md
 printf 'shell\tDoes the task edit a script?\nreview\tDoes the task review a change?\n' > "$cat/topics.tsv"
 printf 'L-0003\tmerged into L-0001\n' > "$cat/retired.tsv"
 printf '# Project lessons\nNext id: P-0001\n' > "$cat/project-lessons-template.md"
+
+# The same plugin without the lessons step: what a start prints without it.
+nostep="$work/nostep"
+cp -R "$stand" "$nostep" || fail "could not copy the stand-in plugin"
+lessons_plant "$nostep/scripts/wave-init.sh" <<'PY' || fail "the plugin without the lessons step was not made"
+import sys
+path = sys.argv[1]
+with open(path, "rb") as handle:
+    lines = handle.read().split(b"\n")
+assert lines.count(b"wv_prepare_lessons") == 1
+lines.remove(b"wv_prepare_lessons")
+with open(path, "wb") as handle:
+    handle.write(b"\n".join(lines))
+PY
 
 # ---- helpers --------------------------------------------------------------
 TREE="$stand"
@@ -72,13 +99,13 @@ outcome() {
 }
 
 newproj() {
-  P="$(mktemp -d "$work/proj.XXXXXX")"
+  P="$(realpath "$(mktemp -d "$work/proj.XXXXXX")")"
   git -C "$P" init -q
   git -C "$P" config user.email "wave-test@example.invalid"
   git -C "$P" config user.name "Wave Test Harness"
   : > "$P/README.md"
   git -C "$P" add README.md
-  git -C "$P" commit -q -m init
+  git -C "$P" commit -q -m init || bad SETUP "could not make the first commit of a new project"
 }
 
 start() {
@@ -86,10 +113,35 @@ start() {
   local id="$1"; shift
   local errf="$work/start.err"
   ( cd "$P" && env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/wave-init.sh" --wave "$id" --feature sample "$@" \
-      > /dev/null 2> "$errf" )
+      > "$work/start.out" 2> "$errf" )
   START_RC=$?
   START_ERR="$(cat "$errf")"
   printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$START_RC" >> "$log"
+}
+
+printed() {
+  # printed -- what the last start in $P wrote, without paths and times.
+  { printf 'stdout:\n'; cat "$work/start.out"; printf 'stderr:\n'; cat "$work/start.err"; } \
+    | sed "s|$P|<p>|g" | norm
+}
+
+quiet_start() {
+  # quiet_start <label> <wave id> <arguments...> -- the start prints what the
+  # same start of the plugin without the lessons step prints, and no line more.
+  local label="$1" keep_p="$P" keep_tree="$TREE" want got; shift
+  rm -rf "$work/twin"; cp -a "$keep_p" "$work/twin"
+  P="$(realpath "$work/twin")"; TREE="$nostep"
+  start "$@"
+  want="$(printed)"
+  P="$keep_p"; TREE="$keep_tree"
+  start "$@"
+  got="$(printed)"
+  if [ "$want" = "$got" ]; then
+    printf 'printed as without the step\n' >> "$OUT"
+  else
+    bad NOISE "$label: the start printed something else than without the lessons step: [$got]"
+    printf 'printed something else\n' >> "$OUT"
+  fi
 }
 
 close_wave() {
@@ -110,16 +162,27 @@ closed_wave() {
   edit_state ".status = \"closed\" | .started = \"$S1\""
 }
 
-section() {
-  # section <archive file> <block name> -- the text under "## <name>".
-  awk -v h="## $2" '$0 == h { f = 1; next } f && /^## / { f = 0 } f' "$1" | sed '/./,$!d'
-}
-
 check_block() {
   # check_block <tag> <archive file> <name> <original>
+  # The bytes under "## <name>", up to the next "## " line, are the saved block;
+  # a block without a final newline is followed by one.
   if ! command grep -qxF -- "## $3" "$2"; then
     bad "$1" "$(basename "$2") has no line '## $3'"
-  elif [ "$(section "$2" "$3")" != "$(cat "$4")" ]; then
+  elif ! python3 -I - "$2" "$3" "$4" <<'PY'
+import sys
+with open(sys.argv[1], "rb") as handle:
+    lines = handle.read().splitlines(True)
+with open(sys.argv[3], "rb") as handle:
+    block = handle.read()
+at = lines.index(b"## " + sys.argv[2].encode() + b"\n") + 1
+end = at
+while end < len(lines) and not lines[end].startswith(b"## "):
+    end += 1
+text = b"".join(lines[at:end])
+same = text == block or (not block.endswith(b"\n") and text == block + b"\n")
+sys.exit(0 if same else 1)
+PY
+  then
     bad "$1" "the text under '## $3' is not the saved block byte for byte"
   fi
 }
@@ -131,7 +194,7 @@ lessons_files() { find "$P/.wave/archive" -maxdepth 1 -name '*-lessons.md' 2>/de
 sc_none() {
   closed_wave
   printf 'note\n' > "$P/.wave/reports/AC-lead-x.md"
-  start 2 --mode full
+  quiet_start "no saved block" 2 --mode full
   [ "$START_RC" = "0" ] || bad NONE "no saved block: the start ended $START_RC"
   [ -z "$(lessons_files)" ] || bad NONE "no saved block, yet an archive lessons file was made: $(lessons_files)"
   case "$START_ERR" in *-lessons.md*|*'saved block'*) bad NONE "no saved block, yet something was printed about it: $START_ERR" ;; esac
@@ -148,7 +211,7 @@ blocks_run() {
     printf 'LESSONS: wave=1 applied=L-0001\nL-0001: quoted it\n' > "$P/.wave/reports/BC-lessons.md"
   else
     names=(AC-lessons.md BC-lessons.md TEET-lessons.md)
-    printf 'LESSONS: wave=1 applied=L-0001\nL-0001: first block\n' > "$P/.wave/reports/AC-lessons.md"
+    printf '\nLESSONS: wave=1 applied=L-0001\nL-0001: first block\n\n\n' > "$P/.wave/reports/AC-lessons.md"
     printf 'LESSONS: wave=1 applied=L-0002\nL-0002: no final newline' > "$P/.wave/reports/BC-lessons.md"
     printf 'LESSONS: wave=1 applied=none\n\nlonger reasons, third block\n' > "$P/.wave/reports/TEET-lessons.md"
   fi
@@ -158,7 +221,7 @@ blocks_run() {
   for f in "${names[@]}"; do cp "$P/.wave/reports/$f" "$work/blocks/$f"; done
   before="$(cd "$P/.wave/reports" && sha256sum AC-lead-x.md lessons-notes.txt)"
 
-  start 2 --mode full
+  quiet_start "$kind saved block(s)" 2 --mode full
   [ "$START_RC" = "0" ] || bad BLOCKS-EXIT "$kind: the start ended $START_RC: $START_ERR"
   a="$P/.wave/archive/${S1}-lessons.md"
   if [ ! -f "$a" ]; then
@@ -306,6 +369,21 @@ copy_is_catalogue() {
   done
 }
 
+check_brief() {
+  # check_brief <label> <wave> -- the brief file is the one of this wave.
+  local f="$P/.wave/lessons-brief.md" want got
+  want="$(printf 'wave: %s\ntopics: %s/.wave/lesson-catalogue/topics/\nproject lessons: %s/.wave/lessons.md\ntemplate: %s/.wave/lesson-catalogue/project-lessons-template.md' "$2" "$P" "$P" "$P")"
+  if [ ! -f "$f" ]; then
+    bad THREE-BRIEF "$1: missing file .wave/lessons-brief.md"
+    printf 'brief %s absent\n' "$2" >> "$OUT"
+    return
+  fi
+  got="$(cat "$f")"
+  [ "$(head -n 1 "$f")" = "wave: $2" ] || bad THREE-BRIEF "$1: the first line of the brief file is not 'wave: $2'"
+  [ "$got" = "$want" ] || bad THREE-BRIEF "$1: the brief file is not the one of this wave: [$got]"
+  printf 'brief %s %s\n' "$2" "$(sed "s|$P|<p>|g" "$f" | sha256sum | cut -c1-16)" >> "$OUT"
+}
+
 sc_three() {
   local own="$work/three-plugin" keep="$TREE" w s a fixture="$WV_TESTS_DIR/fixtures/state/full-all-done.json"
   rm -rf "$own"; cp -R "$keep" "$own"
@@ -317,6 +395,7 @@ sc_three() {
   [ "$START_RC" = "0" ] || bad SETUP "three: start 1 ended $START_RC: $START_ERR"
   cp "$work/three-head" "$P/.wave/lessons.md"
   copy_is_catalogue "wave 1"
+  check_brief "wave 1 (full)" 1
   two_blocks 1
   jq --slurpfile f "$fixture" '.phases = $f[0].phases | .ui = $f[0].ui | .behaviour_change = $f[0].behaviour_change | .cr_enabled = $f[0].cr_enabled | .vocabulary = $f[0].vocabulary' \
     "$P/.wave/state.json" > "$work/state.tmp" && mv "$work/state.tmp" "$P/.wave/state.json"
@@ -327,6 +406,7 @@ sc_three() {
   start 2 --mode demo
   [ "$START_RC" = "0" ] || bad SETUP "three: start 2 ended $START_RC: $START_ERR"
   copy_is_catalogue "wave 2"
+  check_brief "wave 2 (demo)" 2
   two_blocks 2
   edit_state ".started = \"$S2\""
   close_wave
@@ -335,12 +415,14 @@ sc_three() {
   start 3 --solo
   [ "$START_RC" = "0" ] || bad SETUP "three: start 3 ended $START_RC: $START_ERR"
   copy_is_catalogue "wave 3 (solo)"
+  check_brief "wave 3 (solo)" 3
   two_blocks 3
   edit_state ".started = \"$S3\""
 
   start 4 --mode full --force
   [ "$START_RC" = "0" ] || bad SETUP "three: start 4 ended $START_RC: $START_ERR"
   copy_is_catalogue "wave 4 (forced)"
+  check_brief "wave 4 (forced)" 4
 
   for w in 1 2 3; do
     case "$w" in 1) s="$S1" ;; 2) s="$S2" ;; *) s="$S3" ;; esac
@@ -375,18 +457,32 @@ plant_tree() {
   # plant_tree <id> ; the wrapper body on standard input. $real is the script.
   local d="$work/plant-$1"
   rm -rf "$d"; cp -R "$stand" "$d" || return 1
-  mv "$d/scripts/wave-init.sh" "$d/scripts/wave-init.real.sh" || return 1
-  { printf '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/wave-init.real.sh"\n'; cat; } > "$d/scripts/wave-init.sh"
+  cp "$d/scripts/wave-init.sh" "$d/scripts/wave-init.real.sh" || return 1
+  BODY="$(cat)" REAL="wave-init" lessons_plant "$d/scripts/wave-init.sh" <<'PY' || { fail "plant $1: not planted"; return 1; }
+import os
+import sys
+head = '#!/usr/bin/env bash\nset -u\nreal="$(dirname "$0")/%s.real.sh"\n' % os.environ["REAL"]
+with open(sys.argv[1], "w") as handle:
+    handle.write(head + os.environ["BODY"] + "\n")
+PY
   bash -n "$d/scripts/wave-init.sh" || { fail "plant $1: the wrapper does not parse"; return 1; }
 }
 
 judge() {
-  # judge <id> <scenario> <tag> -- the plant must change the outcome and be caught.
+  # judge <id> <scenario> <tag> -- the plant must start its waves as the real
+  # script does, change the outcome and be caught. K44 is the one fault that
+  # changes how a start ends: it must end with 1.
   local id="$1" sc="$2" tag="$3"
   [ -s "$work/real-$sc.out" ] || { fail "plant $id: no outcome of the real scripts for $sc"; return 1; }
   : > "$PROB"; : > "$OUT"; TREE="$work/plant-$id"; "$sc"
   TREE="$stand"
-  if cmp -s "$work/real-$sc.out" "$OUT"; then
+  if command grep -q '^SETUP ' "$PROB"; then
+    fail "plant $id: the changed copy did not start a wave: $(command grep -m1 '^SETUP ' "$PROB")"
+  elif [ "$id" != "K44" ] && [ "$(command grep '^exit ' "$work/real-$sc.out")" != "$(command grep '^exit ' "$OUT")" ]; then
+    fail "plant $id: a start of the changed copy ends otherwise than with the real script"
+  elif [ "$id" = "K44" ] && ! command grep -qx 'exit 1' "$OUT"; then
+    fail "plant $id: no start of the changed copy ended with 1"
+  elif cmp -s "$work/real-$sc.out" "$OUT"; then
     fail "plant $id: not planted -- the changed copy behaves like the real script (the behaviour it spoils does not exist)"
   elif ! command grep -q "^$tag " "$PROB"; then
     fail "plant $id: not caught by the $tag check"
@@ -411,7 +507,7 @@ EOF
 judge K22 sc_blocks BLOCKS-OTHERS
 
 plant_tree K23 <<'EOF'
-keep="$(mktemp -d)"
+keep="$(mktemp -d "$WV_FAULT_TMP/k.XXXXXX")"
 for f in .wave/reports/*-lessons.md; do [ -f "$f" ] && cp "$f" "$keep/"; done
 bash "$real" "$@"; rc=$?
 for f in "$keep"/*; do [ -f "$f" ] && cp "$f" .wave/reports/; done
@@ -459,7 +555,7 @@ plant_tree K29 <<'EOF'
 if [ ! -d .wave/lesson-catalogue ]; then
   bash "$real" "$@"; exit $?
 fi
-keep="$(mktemp -d)"
+keep="$(mktemp -d "$WV_FAULT_TMP/k.XXXXXX")"
 cp -R .wave/lesson-catalogue "$keep/copy"
 for f in .wave/reports/*-lessons.md; do [ -f "$f" ] && mv "$f" "$keep/"; done
 bash "$real" "$@"; rc=$?
@@ -504,6 +600,45 @@ fi
 exit $rc
 EOF
 judge overwritten sc_same SAME
+
+# blank lines at the end of a block are dropped
+plant_tree blank-ends <<'EOF'
+bash "$real" "$@"; rc=$?
+for a in .wave/archive/*-lessons.md; do
+  [ -f "$a" ] || continue
+  awk '/^$/ { held++; next } /^## / { held = 0 } { while (held > 0) { print ""; held-- } print }' "$a" > "$a.new"
+  mv "$a.new" "$a"
+done
+exit $rc
+EOF
+judge blank-ends sc_blocks BLOCKS-BYTES
+
+plant_tree noise-always <<'EOF'
+bash "$real" "$@"; rc=$?
+[ "$rc" = "0" ] && printf 'wave-init.sh: lessons prepared\n' >&2
+exit $rc
+EOF
+judge noise-always sc_none NOISE
+
+plant_tree noise-archive <<'EOF'
+blocks=0
+for f in .wave/reports/*-lessons.md; do [ -f "$f" ] && blocks=1; done
+bash "$real" "$@"; rc=$?
+[ "$rc$blocks" = "01" ] && printf 'wave-init.sh: archived the saved blocks\n' >&2
+exit $rc
+EOF
+judge noise-archive sc_blocks NOISE
+
+for mode in solo demo; do
+  flag='--solo'
+  [ "$mode" = "demo" ] && flag='--mode demo'
+  plant_tree "no-brief-$mode" <<EOF
+bash "\$real" "\$@"; rc=\$?
+case " \$* " in *' $flag '*) [ "\$rc" = "0" ] && rm -f .wave/lessons-brief.md ;; esac
+exit \$rc
+EOF
+  judge "no-brief-$mode" sc_three THREE-BRIEF
+done
 
 printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$rc" >> "$log"
 exit $rc
