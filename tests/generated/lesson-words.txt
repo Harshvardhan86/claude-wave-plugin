@@ -70,6 +70,7 @@ adopted
 adopting
 adopts
 advance
+advanced
 advances
 advancing
 adversarial
@@ -518,6 +519,7 @@ claimed
 claiming
 claims
 clash
+clashing
 class
 classes
 classifier
@@ -564,6 +566,7 @@ code's
 codebase
 coded
 codes
+coding
 cold
 collaborator
 collect
@@ -724,6 +727,7 @@ core
 cores
 correct
 corrected
+correcting
 correction
 corrections
 correctly
@@ -873,6 +877,7 @@ deployment
 deployments
 deploys
 depth
+derail
 derive
 derived
 derives
@@ -1379,6 +1384,7 @@ generations
 generator
 generator's
 generic
+genuine
 gesture
 get
 gets
@@ -1513,9 +1519,11 @@ hosts
 hotfix
 hour
 hours
+housekeeping
 how
 however
 huge
+hung
 hunk
 hurried
 icons
@@ -1621,6 +1629,7 @@ instructions
 instrument
 intake
 integer
+integrate
 integrated
 integrates
 integration
@@ -1916,6 +1925,7 @@ md
 mean
 meaning
 meaningless
+meanings
 means
 meant
 measurable
@@ -2181,6 +2191,7 @@ outdated
 outer
 outgoing
 outlast
+outlasts
 outlier
 outlive
 outlives
@@ -2284,6 +2295,7 @@ paused
 pauses
 payload
 peak
+peer
 pending
 people
 people's
@@ -2572,6 +2584,7 @@ receiving
 recent
 recently
 recheck
+recipient
 recipients
 reclaimable
 recognise
@@ -2686,6 +2699,7 @@ removing
 rename
 renamed
 renames
+renaming
 render
 rendered
 rendering
@@ -2708,6 +2722,7 @@ replace
 replaced
 replacement
 replaces
+replacing
 replay
 replayed
 replaying
@@ -2755,6 +2770,7 @@ reserve
 reserved
 reset
 resets
+resetting
 reshapes
 residue
 resize
@@ -2939,6 +2955,7 @@ scripted
 scripts
 scroll
 scrub
+seam
 search
 searchable
 searched
@@ -2987,6 +3004,7 @@ separation
 separators
 sequence
 sequences
+sequential
 serial
 series
 serious
@@ -3024,6 +3042,7 @@ shards
 share
 shared
 shares
+sharing
 sheet
 shell
 shift
@@ -3089,6 +3108,7 @@ skipped
 skipping
 skips
 sleeps
+slices
 slide
 slightly
 slot
@@ -3215,6 +3235,7 @@ straight
 strategy
 stray
 stream
+streams
 stretched
 stretching
 strict
@@ -3343,6 +3364,7 @@ talking
 tally
 target
 target's
+targeted
 targets
 task
 task's
@@ -3412,6 +3434,7 @@ thrown
 throws
 tickets
 tidier
+tidies
 tidy
 tidying
 tie
@@ -3620,6 +3643,7 @@ unused
 unusual
 unverifiable
 unverified
+unwanted
 up
 update
 updated
@@ -3629,6 +3653,7 @@ upgrades
 upkeep
 upload
 uploads
+ups
 upstream
 urgent
 us
