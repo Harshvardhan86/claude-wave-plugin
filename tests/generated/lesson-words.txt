@@ -45,6 +45,7 @@ administrators
 admission
 adopted
 advance
+advances
 advancing
 adversarial
 advice
@@ -72,6 +73,7 @@ alert
 alerts
 alive
 all
+allocate
 allow
 allowance
 allowed
@@ -131,6 +133,7 @@ archived
 archives
 are
 area
+argument
 arguments
 arise
 arms
@@ -178,6 +181,7 @@ attaches
 attempt
 attempts
 attention
+attribute
 attributes
 audience
 audit
@@ -247,6 +251,7 @@ best
 better
 between
 bit
+blame
 blamed
 blank
 blanket
@@ -319,6 +324,7 @@ calculations
 call
 called
 caller
+caller's
 callers
 calling
 calls
@@ -334,6 +340,7 @@ capability
 capped
 capture
 captured
+captures
 careful
 carried
 carries
@@ -390,6 +397,7 @@ circle
 cite
 cited
 cites
+citing
 claim
 claimed
 claiming
@@ -438,6 +446,7 @@ collect
 collected
 collection
 collects
+collides
 colour
 column
 columns
@@ -464,6 +473,7 @@ compares
 comparing
 comparison
 comparisons
+competing
 compile
 compiled
 compiler
@@ -478,6 +488,7 @@ completions
 complexity
 compliance
 component
+component's
 components
 compute
 computed
@@ -497,6 +508,7 @@ conditional
 conditions
 confidence
 confident
+confidential
 confidently
 configuration
 configurations
@@ -591,6 +603,7 @@ critical
 critics
 cure
 current
+custom
 cut
 cutoff
 cuts
@@ -605,6 +618,7 @@ databases
 dataset
 date
 dated
+dates
 day
 days
 dead
@@ -619,12 +633,14 @@ deciding
 decision
 decisions
 decisive
+declaration
 declarations
 declare
 declared
 declares
 decoder
 decodes
+decoding
 dedicated
 default
 defaults
@@ -692,6 +708,7 @@ destructive
 details
 detect
 detector
+detectors
 deterministic
 developer
 development
@@ -736,6 +753,7 @@ dismissed
 dispatch
 dispatched
 display
+displayed
 disposable
 disprove
 disproved
@@ -837,6 +855,7 @@ environment's
 environmental
 environments
 equal
+equalities
 equally
 equals
 equivalent
@@ -913,6 +932,7 @@ exposed
 exposes
 exposure
 expressions
+extend
 external
 extra
 extract
@@ -982,6 +1002,7 @@ fixer's
 fixes
 fixing
 fixture
+fixture's
 fixtures
 flag
 flagged
@@ -1051,6 +1072,7 @@ general
 generate
 generated
 generates
+generator
 generic
 gesture
 get
@@ -1174,6 +1196,8 @@ ignored
 ignores
 image
 images
+imitates
+imitation
 immediate
 immediately
 impersonation
@@ -1243,6 +1267,7 @@ intentions
 interactions
 interface
 interfaces
+interim
 intermediate
 intermittent
 internal
@@ -1254,6 +1279,7 @@ introduces
 introducing
 invalid
 invariant
+invent
 invented
 invents
 inverse
@@ -1262,6 +1288,7 @@ investment
 invisible
 involved
 involves
+irregularities
 irreversible
 is
 isolate
@@ -1524,6 +1551,7 @@ misses
 missing
 misspelt
 mistake
+mistaken
 mistyped
 misunderstanding
 mix
@@ -1628,6 +1656,7 @@ offer
 offered
 offering
 offers
+offset
 often
 old
 older
@@ -1661,6 +1690,8 @@ ordering
 orderings
 orders
 ordinary
+organisation
+origin
 original
 originals
 other
@@ -1808,6 +1839,7 @@ points
 policy
 polling
 polls
+pool
 pooled
 port
 ported
@@ -1824,6 +1856,7 @@ powerful
 pre
 precedence
 precondition
+preconditions
 predicting
 predicts
 prefix
@@ -1831,11 +1864,13 @@ premise
 preparation
 prepare
 prepared
+prepares
 prescribes
 presence
 present
 presented
 preserve
+preserved
 presses
 pressure
 prevent
@@ -1901,6 +1936,7 @@ published
 publishes
 publishing
 pulls
+pure
 purge
 purpose
 push
@@ -1997,6 +2033,7 @@ recording
 recordings
 records
 recount
+recover
 recovered
 recovery
 recurring
@@ -2024,6 +2061,8 @@ refute
 refuted
 refutes
 regenerate
+regenerated
+regenerating
 register
 registered
 registers
@@ -2126,6 +2165,7 @@ resend
 resent
 reservation
 reserve
+reserved
 reset
 resets
 reshapes
@@ -2190,6 +2230,7 @@ reviewing
 reviews
 revised
 revision
+revisions
 revoke
 revoked
 reword
@@ -2252,6 +2293,7 @@ saw
 say
 saying
 says
+scale
 scan
 scanned
 scanner
@@ -2334,6 +2376,7 @@ session
 sessions
 set
 sets
+setters
 setting
 settings
 settle
@@ -2343,6 +2386,7 @@ several
 severe
 severity
 shape
+shaped
 shapes
 shard
 shards
@@ -2415,6 +2459,7 @@ small
 smallest
 smoke
 snapshot
+snapshots
 snippet
 so
 solution
@@ -2495,6 +2540,7 @@ stored
 stores
 straight
 strategy
+stream
 stretching
 strict
 stricter
@@ -2559,6 +2605,7 @@ suspect
 suspected
 suspicion
 swallowed
+swallows
 swap
 swapped
 swapping
@@ -2571,6 +2618,7 @@ symptom
 sync
 synchronisation
 syncs
+synthetic
 system
 systems
 tab
@@ -2644,6 +2692,7 @@ throwaway
 thrown
 throws
 tickets
+tidier
 tidy
 tie
 tied
