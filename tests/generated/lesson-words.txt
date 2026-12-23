@@ -45,6 +45,7 @@ adversarial
 advice
 advise
 advisories
+affect
 affected
 affects
 after
@@ -86,6 +87,9 @@ among
 an
 analyses
 analysis
+ancestor
+ancestors
+ancestry
 and
 animation
 announced
@@ -127,6 +131,7 @@ artefact
 artefacts
 artificial
 as
+aside
 ask
 asked
 asking
@@ -156,6 +161,7 @@ attach
 attaches
 attempt
 attempts
+attention
 attributes
 audience
 audit
@@ -164,6 +170,7 @@ author's
 authors
 automated
 automatic
+automation
 available
 avoid
 aware
@@ -234,7 +241,9 @@ both
 boundary
 bounded
 branch
+branch's
 branches
+breach
 breadth
 break
 breaking
@@ -267,6 +276,7 @@ busy
 but
 button
 by
+bypass
 bypassed
 bypasses
 cache
@@ -290,6 +300,7 @@ candidate
 cannot
 cap
 capability
+capture
 captured
 careful
 carries
@@ -312,6 +323,7 @@ certify
 chain
 chance
 change
+change's
 changed
 changes
 changing
@@ -322,10 +334,12 @@ check
 checked
 checking
 checklist
+checkout
 checkpoints
 checks
 checksum
 checksums
+cherry
 child
 choice
 choices
@@ -359,6 +373,7 @@ clients
 clock
 clocks
 clone
+clones
 close
 closed
 closely
@@ -389,6 +404,7 @@ comments
 commit
 commits
 committed
+committer
 common
 compare
 compared
@@ -439,6 +455,7 @@ connect
 connected
 connection
 connections
+consent
 consequence
 consider
 considered
@@ -518,6 +535,7 @@ database
 dataset
 date
 dated
+day
 days
 dead
 deadline
@@ -580,6 +598,7 @@ derives
 described
 describes
 description
+descriptions
 design
 designed
 designs
@@ -614,10 +633,12 @@ disabled
 disables
 disagree
 disagrees
+disappear
 disappeared
 disappearing
 disappears
 discard
+discarded
 discards
 disconnects
 disk
@@ -632,6 +653,7 @@ disproved
 disputed
 distance
 distinct
+distinctive
 disturb
 do
 document
@@ -673,6 +695,7 @@ edit
 edited
 edits
 effect
+effective
 effects
 effort
 efforts
@@ -718,6 +741,7 @@ equal
 equally
 equals
 erase
+erases
 error
 errors
 escape
@@ -736,9 +760,12 @@ everything
 evidence
 exact
 exactly
+examined
 example
 examples
 exceed
+exceeds
+exception
 exceptions
 exchange
 exchanges
@@ -832,6 +859,7 @@ fit
 fitting
 five
 fix
+fix's
 fixed
 fixer's
 fixes
@@ -843,6 +871,7 @@ flagged
 flags
 flaky
 flattens
+flood
 floods
 flow
 focus
@@ -850,6 +879,7 @@ folded
 folder
 folders
 follow
+following
 follows
 fonts
 for
@@ -859,8 +889,11 @@ forbidden
 force
 forced
 forces
+forcing
 forever
 forgotten
+fork
+forks
 form
 format
 formats
@@ -953,6 +986,7 @@ hash
 hashes
 have
 having
+head
 header
 headers
 heading
@@ -977,7 +1011,9 @@ holes
 home
 honest
 hook
+hooks
 host
+hosting
 hours
 how
 however
@@ -1022,6 +1058,7 @@ indexes
 indicator
 indirect
 inert
+informed
 infrastructure
 inherit
 initial
@@ -1041,6 +1078,7 @@ install
 installation
 installed
 installer
+installer's
 instance
 instances
 instant
@@ -1072,11 +1110,13 @@ invents
 investigate
 investment
 invisible
+involved
 involves
 is
 isolate
 isolated
 isolation
+issue
 issues
 it
 item
@@ -1104,11 +1144,13 @@ killed
 kind
 kinds
 know
+knowing
 known
 knows
 label
 labelled
 lacks
+land
 lands
 language
 large
@@ -1130,6 +1172,7 @@ leads
 leaked
 leaks
 learns
+lease
 least
 leave
 leaves
@@ -1137,6 +1180,7 @@ leaving
 left
 leftover
 leftovers
+legitimate
 length
 lens
 let
@@ -1156,6 +1200,7 @@ limits
 line
 lines
 link
+linked
 links
 lint
 list
@@ -1271,8 +1316,10 @@ menu
 mere
 merely
 merge
+mergeability
 merged
 merges
+merging
 message
 messages
 met
@@ -1304,6 +1351,7 @@ mockup
 mode
 model
 modes
+modified
 module
 modules
 moment
@@ -1338,6 +1386,7 @@ neighbour
 neighbouring
 neither
 nesting
+net
 network
 networks
 never
@@ -1354,13 +1403,16 @@ non
 none
 nor
 normal
+normally
 not
 note
+notes
 nothing
 notice
 noticed
 notices
 now
+nowhere
 null
 number
 numbered
@@ -1430,6 +1482,7 @@ outlier
 outlive
 output
 outputs
+outranks
 outside
 over
 overall
@@ -1493,6 +1546,7 @@ pause
 payload
 pending
 people
+people's
 per
 percentage
 performed
@@ -1508,6 +1562,7 @@ phase
 phases
 phrase
 phrases
+pick
 picked
 picker
 picture
@@ -1543,12 +1598,14 @@ polling
 polls
 pooled
 port
+ported
 porting
 ports
 position
 positions
 positive
 possible
+possibly
 postponed
 pre
 precedence
@@ -1563,6 +1620,7 @@ prescribes
 presence
 present
 presses
+pressure
 prevents
 previous
 print
@@ -1617,8 +1675,10 @@ published
 publishes
 purpose
 push
+pushing
 put
 puts
+qualified
 queries
 query
 question
@@ -1667,6 +1727,7 @@ ready
 real
 realistic
 really
+reapply
 rearrange
 reason
 reason's
@@ -1697,6 +1758,8 @@ recount
 recovery
 recurring
 red
+redact
+redacted
 redirect
 reduces
 redundant
@@ -1729,6 +1792,7 @@ rejections
 rejects
 related
 relations
+relative
 release
 released
 releases
@@ -1744,6 +1808,7 @@ remaining
 remains
 remedy
 remote
+remotes
 removal
 remove
 removed
@@ -1780,6 +1845,7 @@ reporter
 reporter's
 reporting
 reports
+repositories
 repository
 represent
 reprocessing
@@ -1859,10 +1925,12 @@ reviewing
 reviews
 revised
 revision
+revoke
 revoked
 reword
 rewrite
 rewrites
+rewriting
 rewritten
 right
 rights
@@ -1873,6 +1941,7 @@ roll
 rollback
 root
 rotate
+rotated
 rotation
 round
 rounds
@@ -2088,19 +2157,23 @@ staff
 stage
 staged
 stages
+staging
 stakes
 stale
 stall
 stalled
 stalling
+stalls
 stand
 standard
+standing
 start
 started
 starting
 starts
 startup
 starvation
+stash
 state
 stated
 statement
@@ -2124,6 +2197,7 @@ stored
 stores
 straight
 strategy
+stretching
 strict
 stricter
 strictest
@@ -2207,6 +2281,7 @@ task
 tasks
 taught
 teach
+teaches
 team
 teardown
 technical
@@ -2270,6 +2345,7 @@ timestamp
 timing
 tip
 title
+titles
 to
 today
 today's
@@ -2283,19 +2359,24 @@ tolerated
 too
 took
 tool
+tool's
+tools
 top
 total
 totals
 touch
 touched
 touches
+touching
 trace
 traced
+track
 traffic
 transfer
 transforms
 transition
 traps
+travel
 travels
 treat
 tree
@@ -2311,6 +2392,7 @@ trivial
 true
 truncated
 truncates
+trunk
 trust
 trusts
 truth
@@ -2326,12 +2408,14 @@ typed
 typical
 unable
 unannounced
+unapproved
 unattended
 unauthorised
 unavailable
 unchanged
 unchecked
 unclear
+uncommitted
 unconfirmed
 uncovered
 uncovers
@@ -2353,11 +2437,13 @@ unit
 units
 unknown
 unless
+unmerged
 unmet
 unnecessary
 unnoticed
 unprotected
 unproven
+unpushed
 unreachable
 unread
 unreadable
@@ -2373,6 +2459,7 @@ untestable
 untested
 until
 untouched
+untracked
 untrue
 unused
 unverifiable
@@ -2413,6 +2500,7 @@ verb
 verdict
 verifications
 verified
+verifier
 verify
 version
 versioned
@@ -2436,6 +2524,8 @@ wakes
 walk
 walked
 walks
+wanted
+warn
 warned
 warning
 warnings
@@ -2504,6 +2594,7 @@ working
 works
 workspace
 worktree
+worktrees
 worse
 worst
 worth
@@ -2524,5 +2615,6 @@ yes
 yet
 you
 your
+yourself
 zero
 zeros
