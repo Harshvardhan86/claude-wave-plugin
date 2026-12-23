@@ -27,6 +27,7 @@ action
 active
 acts
 actual
+ad
 add
 added
 adding
@@ -35,6 +36,7 @@ addressed
 addresses
 adds
 adjusting
+admin
 administrator
 administrators
 admission
@@ -92,6 +94,7 @@ ancestors
 ancestry
 and
 animation
+announce
 announced
 announces
 another
@@ -113,6 +116,7 @@ approach
 approval
 approve
 approved
+approver
 approves
 approving
 arbitrary
@@ -200,6 +204,7 @@ become
 becomes
 been
 before
+beforehand
 begin
 begins
 behaves
@@ -255,10 +260,12 @@ briefed
 briefs
 bring
 brings
+broad
 broader
 broke
 broken
 browser
+browsers
 bucket
 budget
 buffer
@@ -270,6 +277,7 @@ builder
 building
 builds
 built
+bulk
 bundle
 bundled
 bundles
@@ -282,6 +290,7 @@ bypass
 bypassed
 bypasses
 cache
+cached
 caches
 calculated
 calculates
@@ -415,6 +424,7 @@ compared
 compares
 comparing
 comparison
+comparisons
 compile
 compiled
 compiler
@@ -434,6 +444,7 @@ compute
 computed
 computer
 computes
+concerned
 concerns
 concluded
 conclusion
@@ -445,10 +456,12 @@ concurrently
 condition
 conditional
 conditions
+confidence
 confident
 confidently
 configuration
 configurations
+configure
 configured
 confirm
 confirmation
@@ -501,6 +514,7 @@ copy
 core
 correct
 corrected
+correction
 correctly
 cost
 costs
@@ -546,6 +560,7 @@ dead
 deadline
 deadlock
 deadlocks
+debug
 decide
 decided
 decides
@@ -571,12 +586,14 @@ defined
 defines
 definition
 delay
+delayed
 delegated
 delete
 deleted
 deletes
 deleting
 deletion
+deletions
 deliberate
 deliberately
 delimiter
@@ -597,6 +614,7 @@ dependent
 depends
 deploy
 deployed
+deploying
 deployment
 deployments
 derive
@@ -720,6 +738,7 @@ empty
 enable
 enabled
 enables
+enabling
 encoder
 encodes
 end
@@ -758,6 +777,7 @@ escapes
 estimate
 estimating
 evaluate
+evaluated
 evaluation
 even
 event
@@ -774,6 +794,7 @@ example
 examples
 exceed
 exceeds
+except
 exception
 exceptions
 exchange
@@ -788,6 +809,7 @@ executed
 executes
 execution
 exempts
+exercise
 exercised
 exhaustive
 exist
@@ -801,6 +823,9 @@ expectation
 expected
 expects
 experiment
+expire
+expired
+expires
 expiry
 explain
 explained
@@ -910,6 +935,7 @@ forks
 form
 format
 formats
+formed
 forms
 forward
 forwards
@@ -919,6 +945,7 @@ framework
 frameworks
 framing
 free
+freeze
 frequency
 fresh
 friction
@@ -935,6 +962,7 @@ gate
 gate's
 gates
 gave
+general
 generate
 generated
 generates
@@ -974,6 +1002,7 @@ guide
 habit
 had
 half
+halfway
 hand
 handle
 handled
@@ -1002,6 +1031,7 @@ hash
 hashes
 have
 having
+hazard
 head
 header
 headers
@@ -1021,6 +1051,8 @@ hint
 historical
 history
 hit
+hits
+hoc
 hold
 holds
 holes
@@ -1035,6 +1067,7 @@ hours
 how
 however
 hunk
+hurried
 id
 idea
 ideal
@@ -1063,6 +1096,7 @@ impossible
 in
 inaction
 inactive
+incident
 include
 included
 includes
@@ -1124,11 +1158,13 @@ invalid
 invariant
 invented
 invents
+inverse
 investigate
 investment
 invisible
 involved
 involves
+irreversible
 is
 isolate
 isolated
@@ -1158,6 +1194,7 @@ keyed
 keys
 kill
 killed
+kills
 kind
 kinds
 know
@@ -1176,6 +1213,7 @@ larger
 largest
 last
 lasting
+lasts
 latch
 late
 later
@@ -1226,6 +1264,7 @@ listed
 listener
 listening
 listing
+listings
 lists
 literal
 little
@@ -1265,6 +1304,7 @@ lookup
 lookups
 loopback
 loops
+loose
 lose
 loses
 losing
@@ -1290,6 +1330,7 @@ malformed
 manager
 mandatory
 manifest
+manual
 many
 map
 mapped
@@ -1349,10 +1390,15 @@ methods
 metric
 middle
 migrated
+migrates
 migration
 migrations
 minimal
+minute
+minutes
 mirror
+mirrors
+misconfigured
 misleading
 misleads
 mismatch
@@ -1363,6 +1409,7 @@ misses
 missing
 misspelt
 mistake
+mistyped
 misunderstanding
 mix
 mixes
@@ -1396,6 +1443,7 @@ names
 naming
 narrow
 narrowest
+native
 navigation
 near
 nearby
@@ -1504,6 +1552,7 @@ outdated
 outer
 outlier
 outlive
+outlives
 output
 outputs
 outranks
@@ -1562,6 +1611,7 @@ passing
 password
 passwords
 past
+paste
 patch
 patched
 path
@@ -1575,6 +1625,7 @@ people
 people's
 per
 percentage
+perform
 performed
 performs
 permanent
@@ -1604,6 +1655,7 @@ pipeline's
 pipelines
 place
 place's
+placed
 placeholder
 places
 plain
@@ -1635,6 +1687,7 @@ possible
 possibly
 post
 postponed
+powerful
 pre
 precedence
 precondition
@@ -1648,8 +1701,10 @@ prepared
 prescribes
 presence
 present
+preserve
 presses
 pressure
+prevent
 prevents
 previous
 print
@@ -1678,6 +1733,7 @@ project
 project's
 projects
 promises
+promoted
 proof
 property
 proposal
@@ -1705,8 +1761,11 @@ publish
 published
 publishes
 publishing
+pulls
+purge
 purpose
 push
+pushes
 pushing
 put
 puts
@@ -1746,6 +1805,7 @@ reachable
 reached
 reaches
 reaching
+react
 reacts
 read
 readable
@@ -1767,6 +1827,8 @@ reasons
 reassurance
 rebuild
 rebuilds
+rebuilt
+recalled
 receive
 received
 receiver
@@ -1787,12 +1849,15 @@ recording
 recordings
 records
 recount
+recovered
 recovery
 recurring
 red
 redact
 redacted
+redeploy
 redirect
+redirects
 reduces
 redundant
 refactor
@@ -1850,6 +1915,7 @@ removes
 removing
 renamed
 renames
+rendered
 rendering
 renders
 renew
@@ -1940,6 +2006,7 @@ retries
 retry
 retrying
 return
+returned
 returning
 returns
 retyped
@@ -1970,10 +2037,13 @@ rewritten
 right
 rights
 risk
+risky
 role
 role's
 roll
 rollback
+rolled
+rollout
 root
 rotate
 rotated
@@ -2025,6 +2095,7 @@ scans
 scenario
 schedule
 scheduled
+schedulers
 schema
 scope
 scoped
@@ -2043,8 +2114,10 @@ search
 searchable
 searched
 searches
+searching
 second
 secondary
+seconds
 secret
 secrets
 sections
@@ -2086,6 +2159,7 @@ servers
 serves
 service
 services
+serving
 session
 sessions
 set
@@ -2165,6 +2239,8 @@ slowest
 slowness
 small
 smallest
+smoke
+snapshot
 snippet
 so
 solution
@@ -2229,6 +2305,7 @@ still
 stimulus
 stop
 stopped
+stopping
 stops
 storage
 store
@@ -2277,9 +2354,11 @@ suites
 summarise
 summarises
 summary
+supplies
 support
 supported
 supports
+supposedly
 suppressed
 suppresses
 surely
@@ -2366,6 +2445,7 @@ throttle
 throttling
 through
 throw
+throwaway
 thrown
 throws
 tickets
@@ -2400,6 +2480,7 @@ took
 tool
 tool's
 toolchain
+tooling
 tools
 top
 total
@@ -2457,6 +2538,7 @@ unavailable
 unchanged
 unchecked
 unclear
+uncleared
 uncommitted
 unconfirmed
 uncovered
@@ -2464,6 +2546,7 @@ uncovers
 undecided
 under
 understand
+understood
 undo
 undoes
 undone
@@ -2486,6 +2569,7 @@ unmerged
 unmet
 unnecessary
 unnoticed
+unplanned
 unprotected
 unproven
 unpushed
@@ -2517,6 +2601,7 @@ updates
 upgrade
 upload
 upstream
+urgent
 usage
 use
 used
@@ -2621,11 +2706,13 @@ will
 win
 window
 wins
+wipe
 wipes
 wire
 wired
 wiring
 with
+withdraw
 withholds
 without
 word
