@@ -98,6 +98,7 @@ agents
 agree
 agreed
 agreement
+agrees
 ahead
 aim
 aimed
@@ -812,6 +813,7 @@ dead
 deadline
 deadlock
 deadlocks
+death
 debounce
 debug
 decide
@@ -1298,6 +1300,7 @@ finished
 finishes
 finite
 fire
+fired
 fires
 firing
 first
@@ -1639,6 +1642,7 @@ inner
 innocent
 input
 inputs
+ins
 insecure
 insert
 inserted
@@ -1895,6 +1899,7 @@ looks
 lookup
 lookups
 loop
+loop's
 loopback
 looped
 loops
@@ -2426,6 +2431,7 @@ pointer
 pointless
 points
 policy
+poll
 polling
 polls
 pool
@@ -3175,6 +3181,7 @@ skip
 skipped
 skipping
 skips
+sleep
 sleeps
 slices
 slide
@@ -3395,6 +3402,8 @@ surviving
 survivor
 suspect
 suspected
+suspended
+suspension
 suspicion
 sustained
 swallowed
@@ -3817,6 +3826,7 @@ waking
 walk
 walked
 walks
+wall
 want
 wanted
 wants
@@ -3831,6 +3841,7 @@ watch
 watchdog
 watched
 watcher
+watchers
 watches
 watching
 wave
