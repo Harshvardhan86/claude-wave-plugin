@@ -6,7 +6,7 @@
 # case cuts those functions out of it by name and runs them offline, against
 # folders, transcripts and results made by hand: a good state that must give no
 # fault, then one planted fault at a time, each of which must be reported in its
-# own words. No session is started: the one function that would start one is run
+# own words. No session is started: each function that would start one is run
 # with 'timeout' and the host CLI replaced by a recorder of their words.
 set -u
 
@@ -175,7 +175,7 @@ expect 'a result without the field' 'has no list .permission_denials' "$(wv_e2e_
 expect 'a result whose field is no list' 'has no list .permission_denials' "$(wv_e2e_denials_fault '{"permission_denials":null}')"
 expect 'a result that is no JSON' 'has no list .permission_denials' "$(wv_e2e_denials_fault 'sample text')"
 
-# ---- the session without the bypass flag -----------------------------------
+# ---- the two session functions ---------------------------------------------
 
 stubs="$work/stubs"
 mkdir -p "$stubs"
@@ -185,25 +185,28 @@ printf '#!/usr/bin/env bash\nprintf "%%s\\0" claude "$@" > "$WV_SAID"\n' > "$stu
 chmod +x "$stubs/claude"
 
 flags_fault() {
-  # flags_fault <copy of tests/e2e.sh> — runs its session function with a
-  # recorder in place of the programs, and prints what its words lack.
-  local body said="$work/said" i sources=0
+  # flags_fault <copy of tests/e2e.sh> [session function] [bypass: no|yes] —
+  # runs the session function with a recorder in place of the programs, and
+  # prints what its words lack. Default: the function without the bypass flag.
+  local fn="${2:-wv_e2e_run_session_no_bypass}" bypass="${3:-no}"
+  local body said="$work/said" i sources=0 passed=no
   local -a words=()
-  body="$(cut_fn "$1" wv_e2e_run_session_no_bypass)" \
-    || { printf 'no function wv_e2e_run_session_no_bypass'; return; }
+  body="$(cut_fn "$1" "$fn")" || { printf 'no function %s' "$fn"; return; }
   rm -f "$said"
   (
     export WV_SAID="$said" PATH="$stubs:$PATH"
     timeout() { printf '%s\0' "$@" > "$WV_SAID"; }
     claude() { printf '%s\0' claude "$@" > "$WV_SAID"; }
     eval "$body"
-    wv_e2e_run_session_no_bypass "$work" 'sample prompt' 5 "$work/session.err"
+    "$fn" "$work" 'sample prompt' 5 "$work/session.err"
   )
   [ -s "$said" ] || { printf 'the function ran no session that could be recorded'; return; }
   mapfile -d '' -t words < "$said"
   for i in "${!words[@]}"; do
     case "${words[$i]}" in
-      --dangerously-skip-permissions) printf 'the session passes the bypass flag'; return ;;
+      --dangerously-skip-permissions)
+        [ "$bypass" = yes ] || { printf 'the session passes the bypass flag'; return; }
+        passed=yes ;;
       --setting-sources=) sources=1 ;;
       --setting-sources=*) printf 'the session loads settings'; return ;;
       --setting-sources)
@@ -211,7 +214,8 @@ flags_fault() {
         sources=1 ;;
     esac
   done
-  [ "$sources" = 1 ] || printf 'the session does not pass --setting-sources ""'
+  [ "$sources" = 1 ] || { printf 'the session does not pass --setting-sources ""'; return; }
+  [ "$passed" = "$bypass" ] || printf 'the session does not pass the bypass flag'
 }
 
 spoiled_e2e() {
@@ -229,6 +233,19 @@ spoiled_e2e "$work/user.sh" "s/$anchor/--plugin-dir \"\$WV_REPO_ROOT\" --setting
   && expect 'the settings of the user' 'the session loads settings' "$(flags_fault "$work/user.sh")"
 spoiled_e2e "$work/bypass.sh" "s/$anchor/& --dangerously-skip-permissions/" \
   && expect 'the bypass flag added' 'passes the bypass flag' "$(flags_fault "$work/bypass.sh")"
+
+# The function with the bypass flag, of scenarios a, b, c, d, e and g: the flag
+# answers the permission prompts, it does not keep the hooks and rules of the
+# developer's own settings out of the session.
+with=wv_e2e_run_session
+anchor_with='--dangerously-skip-permissions --setting-sources ""'
+expect 'the session function with the bypass flag' '' "$(flags_fault "$e2e" "$with" yes)"
+spoiled_e2e "$work/with-none.sh" "s/$anchor_with/--dangerously-skip-permissions/" \
+  && expect 'no --setting-sources beside the bypass flag' 'does not pass --setting-sources' \
+    "$(flags_fault "$work/with-none.sh" "$with" yes)"
+spoiled_e2e "$work/with-user.sh" "s/$anchor_with/--dangerously-skip-permissions --setting-sources user/" \
+  && expect 'the settings of the user beside the bypass flag' 'the session loads settings' \
+    "$(flags_fault "$work/with-user.sh" "$with" yes)"
 
 # ---- the scenarios use these checks ----------------------------------------
 # A check that no scenario calls proves nothing about a live run.
@@ -260,5 +277,58 @@ spoiled_e2e "$work/old-count.sh" 's/denied="\$(wv_e2e_denials_fault "\$WV_E2E_JS
 # shellcheck disable=SC2086
 spoiled_e2e "$work/no-heading.sh" 's/fault="\$(wv_e2e_heading_fault "\$child" "\$topic")"/fault=""/' \
   && expect 'scenario h without the heading check' 'does not call wv_e2e_heading_fault' "$(uses_fault "$work/no-heading.sh" wv_e2e_scenario_h $h_calls)"
+
+# ---- scenarios c and e judge refused calls by the shared check -------------
+# Each is run as it stands, with every step around its judgement replaced, so
+# that what it does with a result is seen and not only which names it holds.
+
+judge() {
+  # judge <copy of tests/e2e.sh> <wv_e2e_scenario_c_attempt|wv_e2e_scenario_e>
+  # <result of the session> — prints the verdict of the scenario. Scenario c, let
+  # past the refused calls, stops at the next step: it cannot tell the mode.
+  local body
+  body="$(cut_fn "$1" "$2")" || { printf 'no function %s' "$2"; return; }
+  # The names set here are read by the body that eval brings in.
+  # shellcheck disable=SC2034
+  (
+    result="$3"
+    wv_tmp="$work" wv_e2e_pl="" WV_E2E_SCRATCH_DIRS=() WV_SC_C_MSG=""
+    wv_e2e_new_scratch() { printf '%s' "$work/no-project"; }
+    wv_e2e_seed_wave() { :; }
+    wv_e2e_run_session() { WV_E2E_JSON="$result"; WV_E2E_RC=0; }
+    wv_e2e_session_id() { printf 'sample'; }
+    wv_e2e_find_transcript() { printf '%s' "$work/absent.jsonl"; }
+    wv_e2e_dispatch_mode() { printf 'undetermined'; }
+    wv_sc_pass() { printf 'PASS'; }
+    wv_sc_fail() { printf 'FAIL %s' "$2"; }
+    eval "$body"
+    "$2"
+    printf '%s' "$WV_SC_C_MSG"
+  )
+}
+
+none='{"result":"x","permission_denials":[]}'
+one='{"result":"x","permission_denials":[{"tool_name":"Task"}]}'
+unlisted='{"result":"x"}'
+for pair in 'c wv_e2e_scenario_c_attempt could not tell whether' 'e wv_e2e_scenario_e PASS'; do
+  read -r letter scenario clean <<<"$pair"
+  expect "scenario $letter goes on when nothing was refused" "$clean" "$(judge "$e2e" "$scenario" "$none")"
+  expect "scenario $letter with one refused call" '1 permission decision(s)' "$(judge "$e2e" "$scenario" "$one")"
+  expect "scenario $letter with a result without the list" 'is not known' "$(judge "$e2e" "$scenario" "$unlisted")"
+  [ -s "$work/old-count.sh" ] \
+    && expect "scenario $letter without the count lets a refused call by" "$clean" \
+      "$(judge "$work/old-count.sh" "$scenario" "$one")"
+done
+
+own_count_fault() {
+  # own_count_fault <copy of tests/e2e.sh> — the lines outside the shared check
+  # that read the list of refused calls themselves.
+  awk '$0 == "wv_e2e_denials_fault() {" { inside = 1 }
+    inside { if ($0 == "}") inside = 0; next }
+    !/^[[:space:]]*#/ && /jq[^#]*\.permission_denials/ { printf "line %d counts refused calls itself; ", NR }' "$1"
+}
+expect 'no scenario counts refused calls itself' '' "$(own_count_fault "$e2e")"
+{ cat "$e2e"; printf '%s\n' "n=\"\$(printf '%s' \"\$WV_E2E_JSON\" | jq '.permission_denials | length')\""; } > "$work/own.sh"
+expect 'a count of its own added' 'counts refused calls itself' "$(own_count_fault "$work/own.sh")"
 
 exit $rc

@@ -27,6 +27,10 @@
 #   --keep   do not delete the scratch git projects / debug log this run
 #            creates; print their paths instead, for post-mortem debugging.
 #
+# Settings: the sessions of all nine scenarios run with --setting-sources "",
+# so they load no user, project or local settings. The load proof is not a
+# scenario and loads them as usual.
+#
 # Environment: WV_E2E_PROMPT_LINES (optional, default empty) is text appended,
 # line breaks kept, to the prompt of each probe agent that a scenario
 # dispatches (scenarios a, b, c, d, g and h), for setups that need extra text
@@ -336,12 +340,15 @@ wv_e2e_run_session() {
   # (the orchestrating session AND every dispatch this file's prompts name),
   # --dangerously-skip-permissions (there is no terminal to answer a
   # permission prompt in -p mode, and the whole point is to reach this
-  # plugin's OWN gates rather than the generic permission system's). Sets
+  # plugin's OWN gates rather than the generic permission system's).
+  # --setting-sources "" loads no user, project or local settings: a hook or a
+  # rule of the developer's own machine must not decide a scenario. The hooks of
+  # this plugin come from the plugin folder and are not affected. Sets
   # WV_E2E_JSON (stdout) and WV_E2E_RC; stderr goes to <errfile> so a
   # non-JSON stdout is never produced by interleaved noise.
   local d="$1" prompt="$2" secs="$3" errfile="$4"
   WV_E2E_JSON="$(cd "$d" && timeout "$secs" claude -p "$prompt" --model haiku \
-    --plugin-dir "$WV_REPO_ROOT" --dangerously-skip-permissions \
+    --plugin-dir "$WV_REPO_ROOT" --dangerously-skip-permissions --setting-sources "" \
     --output-format json < /dev/null 2>"$errfile")"
   WV_E2E_RC=$?
 }
@@ -710,10 +717,10 @@ wv_e2e_scenario_c_attempt() {
   transcript="$(wv_e2e_find_transcript "$sid")"
   [ -n "$transcript" ] || { WV_SC_C_MSG="no transcript found for session $sid"; return; }
 
-  local denials
-  denials="$(printf '%s' "$WV_E2E_JSON" | jq '.permission_denials | length' 2>/dev/null)"
-  if [ "$denials" != "0" ]; then
-    WV_SC_C_MSG="the correctly tagged AD/executor/haiku dispatch was denied $denials time(s); result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
+  local denied
+  denied="$(wv_e2e_denials_fault "$WV_E2E_JSON")"
+  if [ -n "$denied" ]; then
+    WV_SC_C_MSG="the correctly tagged AD/executor/haiku dispatch: $denied; result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
     return
   fi
 
@@ -936,10 +943,10 @@ wv_e2e_scenario_e() {
   sid="$(wv_e2e_session_id)"
   [ -n "$sid" ] || { wv_sc_fail "$name" "no session_id in output: $WV_E2E_JSON"; return; }
 
-  local denials
-  denials="$(printf '%s' "$WV_E2E_JSON" | jq '.permission_denials | length' 2>/dev/null)"
-  if [ "$denials" != "0" ]; then
-    wv_sc_fail "$name" "the untagged dispatch was denied $denials time(s) with no .wave/ present at all; result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
+  local denied
+  denied="$(wv_e2e_denials_fault "$WV_E2E_JSON")"
+  if [ -n "$denied" ]; then
+    wv_sc_fail "$name" "the untagged dispatch with no .wave/ present at all: $denied; result: $(printf '%s' "$WV_E2E_JSON" | jq -r '.result')"
     return
   fi
 
