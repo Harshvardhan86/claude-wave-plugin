@@ -20,6 +20,7 @@ access
 accessibility
 account
 account's
+accounts
 achieved
 across
 act
@@ -560,6 +561,7 @@ consumer's
 consumers
 consumes
 consuming
+contact
 contacts
 contain
 container
@@ -719,6 +721,7 @@ deployments
 derive
 derived
 derives
+describe
 described
 describes
 description
@@ -839,6 +842,8 @@ easy
 echoes
 edit
 edited
+edition
+editions
 edits
 effect
 effective
@@ -1192,6 +1197,7 @@ head
 header
 headers
 heading
+headings
 heads
 health
 healthy
@@ -1414,6 +1420,7 @@ leads
 leaked
 leaking
 leaks
+learn
 learns
 lease
 least
@@ -1708,6 +1715,7 @@ observation
 observe
 observed
 observes
+obtain
 obvious
 occur
 occurrences
@@ -1933,6 +1941,7 @@ preparation
 prepare
 prepared
 prepares
+prerequisite
 prescribes
 presence
 present
@@ -2408,6 +2417,7 @@ secondary
 seconds
 secret
 secrets
+section
 sections
 secure
 security
@@ -2962,6 +2972,7 @@ upgrade
 upload
 upstream
 urgent
+us
 usage
 use
 used
