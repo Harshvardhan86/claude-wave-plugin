@@ -612,6 +612,28 @@ p_not_recorded() {
   return $ok
 }
 
+# A solo wave has no rows, so no file of it is read for MISSES lines: "not
+# recorded" would be said of a task that recorded its miss as told. The state is
+# the one the real start script leaves.
+p_solo_misses() { # p_solo_misses <script>
+  local ok=0 d
+  [ -d "$WORK/plug-solo" ] || mkrealplug solo >/dev/null
+  d="$(mkproj)"
+  P="$WORK/solo-${d##*/}"
+  mv "$d" "$P" || { why "not planted: no scratch project"; return 1; }
+  (cd "$P" && env CLAUDE_PROJECT_DIR="$P" bash "$WORK/plug-solo/scripts/wave-init.sh" --wave 1 --solo --feature sample) \
+    > "$WORK/start.out" 2>&1 || { why "not planted: the solo start failed: $(tr '\n' ' ' < "$WORK/start.out")"; return 1; }
+  [ "$(jq -r .mode "$P/.wave/state.json")" = solo ] || { why "not planted: the state is not solo"; return 1; }
+  printf '{"agent":"a1","phase":"solo","role":"lead","output":1}\n' > "$P/.wave/ledger.jsonl"
+  # The task records its miss in the project lessons file, as it is told.
+  printf '# Project lessons\nNext id: P-0001\n\n## Covered by the catalogue\n- L-0001: a sample miss.\n' > "$P/.wave/lessons.md"
+  run_sc "$1"
+  read_section || return 1
+  body || return 1
+  same "$BODY" '- misses: not counted in solo mode' || ok=1
+  return $ok
+}
+
 # AC-L198, S13.
 p_block_decides_misses() {
   local ok=0
@@ -642,6 +664,70 @@ p_no_map() {
     esac
     expect_only "$1" '- lessons: no topic map found' || { why "map $kind"; ok=1; }
     command grep -qx '## Passing tests' <<<"$OUT" || { why "map $kind: the other sections are gone"; ok=1; }
+  done
+  return $ok
+}
+
+# A map that is there and may not be read is not a map that is missing.
+p_map_unreadable() {
+  local ok=0 map
+  fix; clean "$1" || ok=1
+  map="$P/.wave/lesson-catalogue/topics.tsv"
+  chmod 000 "$map"
+  if [ -r "$map" ]; then why "not planted: the map can still be read"; return 1; fi
+  expect_only "$1" "- lessons: the topic map cannot be read: $map" || ok=1
+  chmod 600 "$map"
+  return $ok
+}
+
+# No row line can be written when the rows of the state have a wrong shape, or
+# the table of the rows in the plugin folder cannot be read. The section says so
+# and names the file; it claims nothing about misses, whose files it did not
+# read. The line on the project lessons file stays.
+rows_said() { # rows_said <file to be named>
+  local line="- lessons: rows not readable: $1"
+  read_section || return 1
+  body || return 1
+  command grep -qxF -- "$line" <<<"$BODY" || { why "section differs: want the line '$line', got [$(printf '%s' "$BODY" | tr '\n' ';')]"; return 1; }
+  if command grep -qE '^- [A-Z][A-Z0-9-]*: |^- misses: (total=|not recorded)' <<<"$BODY"; then
+    why "section differs: a row or a misses figure beside rows that cannot be read: [$(printf '%s' "$BODY" | tr '\n' ';')]"; return 1
+  fi
+}
+p_rows_state() { # p_rows_state <script>: a list of rows of a wrong shape in the state
+  local ok=0 filter
+  fix; clean "$1" || ok=1
+  # The control: a list with no row is a good list.
+  fix; state_edit '.phases = {}'
+  run_sc "$1"
+  if read_section; then
+    if command grep -q '^- lessons: rows not readable' <<<"$SECTION"; then why "an empty list of rows is reported: $SECTION"; ok=1; fi
+  else ok=1; fi
+  for filter in '.phases = "done"' '.phases = ["AC","DR"]' '.phases = {AC: "done", DR: "done"}'; do
+    fix; state_edit "$filter"
+    run_sc "$1"
+    rows_said "$P/.wave/state.json" || { why "state $filter"; ok=1; }
+  done
+  return $ok
+}
+p_rows_table() { # p_rows_table: the plugin folder's hooks/phases.tsv
+  local ok=0 kind plug table
+  for kind in absent unreadable empty; do
+    plug="$WORK/plug-rows-$kind"
+    [ -d "$plug" ] || mkrealplug "rows-$kind" >/dev/null
+    table="$plug/hooks/phases.tsv"
+    # The control: with the table this plugin folder gives the good section.
+    fix; expect_body "$plug/scripts/wave-scorecard.sh" "$BASE" || { why "not planted: the copied plugin does not give the good section"; return 1; }
+    cp "$table" "$WORK/phases.saved"
+    case "$kind" in
+      absent) rm -f "$table" ;;
+      empty) : > "$table" ;;
+      unreadable)
+        chmod 000 "$table"
+        if [ -r "$table" ]; then why "not planted: the table can still be read"; return 1; fi ;;
+    esac
+    run_sc "$plug/scripts/wave-scorecard.sh"
+    rows_said "$table" || { why "table $kind"; ok=1; }
+    rm -f "$table"; cp "$WORK/phases.saved" "$table"
   done
   return $ok
 }
@@ -1113,7 +1199,7 @@ not_checked_as() { # not_checked_as <script> <reason>
 
 # SE2-06, SE-14, ES-05: a result with files=0 is no result on the project file.
 p_read_nothing() { # p_read_nothing <script of the plugin whose checker reads no file>
-  fix; not_checked_as "$1" 'no topic file'
+  fix; not_checked_as "$1" 'topics: no topic file'
 }
 # The same with the real checker and a project file that may not be read.
 p_project_unreadable() {
@@ -1121,10 +1207,20 @@ p_project_unreadable() {
   fix; clean "$1" || ok=1
   chmod 000 "$P/.wave/lessons.md"
   if [ -r "$P/.wave/lessons.md" ]; then why "not planted: the file can still be read"; return 1; fi
-  first="$(python3 -I "$CHECKER" project "$P/.wave/lessons.md" 2>/dev/null | sed -n 's/^FAULT [^ ]* .*:[0-9][0-9]*: //p' | head -n 1)"
+  first="$(python3 -I "$CHECKER" project "$P/.wave/lessons.md" 2>/dev/null | sed -n 's/^FAULT [^ ]* \(.*\):[0-9][0-9]*: /\1: /p' | head -n 1)"
   [ -n "$first" ] || { why "the checker gives no fault for a file that cannot be read"; return 1; }
   not_checked_as "$1" "$first" || ok=1
   chmod 600 "$P/.wave/lessons.md"
+  return $ok
+}
+# A plugin folder without its topic files: the reason names the path of the
+# fault, so it is not taken for a fault of the project lessons file.
+p_damaged_plugin() { # p_damaged_plugin: the real checker in a damaged plugin folder
+  local ok=0 plug
+  plug="$WORK/plug-no-topic-files"
+  [ -d "$plug" ] || mkrealplug no-topic-files >/dev/null
+  rm -rf "$plug/framework/lessons/topics"
+  fix; not_checked_as "$plug/scripts/wave-scorecard.sh" 'framework/lessons/topics: no topic file' || ok=1
   return $ok
 }
 # SE2-08: something that is not a file stands where the file belongs.
@@ -1224,6 +1320,10 @@ N_AGE="$(mkwrap age "$SC" 'jq "del(.started)" .wave/state.json > .wave/state.n &
 N_STATE="$(mkwrap state "$SC" '' 'printf "x\n" >> .wave/scorecard.md')"
 N_EMPTY="$(mkwrap empty-cl "$SC" '' 'out="$(printf "%s\n" "$out" | sed "s/^- CL: empty file$/- CL: no file/")"')"
 N_UNKNOWN="$(mkwrap unknown "$SC" '' 'out="$(printf "%s\n" "$out" | sed "s/findings: unknown/findings: 0/")"')"
+PLUG_SOLO="$(mkrealplug solo)"
+N_SOLO="$(mkwrap solo "$PLUG_SOLO/scripts/wave-scorecard.sh" '' 'out="$(printf "%s\n" "$out" | sed "s/^- misses: not counted in solo mode$/- misses: not recorded (findings: unknown)/")"')"
+N_MAP="$(mkwrap map "$SC" '' 'out="$(printf "%s\n" "$out" | sed "s/^- lessons: the topic map cannot be read: .*/- lessons: no topic map found/")"')"
+N_ROWS="$(mkwrap rows "$SC" '' 'out="$(printf "%s\n" "$out" | sed "/^- lessons: rows not readable/d")"')"
 
 # Stand-in checkers: one reads no file, one ends 3 after a result, one raises.
 PLUG_BLIND="$(mkplug blind)"
@@ -1233,6 +1333,7 @@ print("FAULT in-no-entries topics:0: no entry in the catalogue")
 print("RESULT project faults=2 files=0 entries=0")
 raise SystemExit(1)
 PY
+N_PATH="$(mkwrap path "$PLUG_BLIND/scripts/wave-scorecard.sh" '' 'out="$(printf "%s\n" "$out" | sed "s/(topics: no topic file)/(no topic file)/")"')"
 PLUG_EXIT3="$(mkplug exit3)"
 printf 'print("RESULT project faults=0 files=1 entries=0")\nraise SystemExit(3)\n' > "$PLUG_EXIT3/framework/lessons/check.py"
 PLUG_CRASH="$(mkplug crash)"
@@ -1285,8 +1386,12 @@ prop 'S10 line not readable' p_unreadable "$SC"
 prop 'L113 no record' p_no_record "$SC"
 prop 'DEP-3 long lines in a report' p_long_blank_lines "$SC"
 prop 'S7 misses not recorded' p_not_recorded "$SC"
+prop 'misses in a solo wave' p_solo_misses "$PLUG_SOLO/scripts/wave-scorecard.sh"
 prop 'S13 block of another wave beside MISSES' p_block_decides_misses "$SC"
 prop 'S8 S11 no topic map' p_no_map "$SC"
+prop 'topic map not readable' p_map_unreadable "$SC"
+prop 'rows of a wrong shape in the state' p_rows_state "$SC"
+prop 'table of the rows not readable' p_rows_table
 NP_KINDS='no-copy old-start';         prop 'S14 not prepared: no copy' p_not_prepared "$SC"
 NP_KINDS='no-brief';                  prop 'S14 not prepared: no brief file' p_not_prepared "$SC"
 NP_KINDS='other longer earlier-copy'; prop 'S14 not prepared: brief of another wave' p_not_prepared "$SC"
@@ -1313,6 +1418,7 @@ prop 'D-176 age without date -r' p_age_tool "$SC" "$NO_R" may-not-tell
 prop 'D-176 state file not JSON' p_bad_state "$SC"
 prop 'T3 state file no object' p_no_object "$SC"
 prop 'D-176 checker read no file' p_read_nothing "$PLUG_BLIND/scripts/wave-scorecard.sh"
+prop 'damaged plugin folder named' p_damaged_plugin
 prop 'D-176 project file not readable' p_project_unreadable "$SC"
 prop 'D-176 project path is a folder' p_project_folder "$SC"
 prop 'D-176 checker ends 3' p_checker_exit "$PLUG_EXIT3/scripts/wave-scorecard.sh"
@@ -1326,6 +1432,10 @@ spoiled 'D-176 state file not JSON' "$N_STATE" 'scorecard' p_bad_state
 spoiled 'T3 state file no object' "$N_STATE" 'scorecard' p_no_object
 spoiled 'D-176 cl.md empty' "$N_EMPTY" 'section differs' p_cleanup_named empty
 spoiled 'D-176 findings unknown' "$N_UNKNOWN" 'section differs' p_findings_unknown
+spoiled 'misses in a solo wave' "$N_SOLO" 'section differs' p_solo_misses
+spoiled 'topic map not readable' "$N_MAP" 'section differs' p_map_unreadable
+spoiled 'rows of a wrong shape in the state' "$N_ROWS" 'section differs' p_rows_state
+spoiled 'D-176 checker read no file' "$N_PATH" 'section differs' p_read_nothing
 spoiled 'L106 place and modes' "$N17" 'does not stand below' p_place
 spoiled 'S4 block of an earlier wave' "$N19" 'section differs' p_earlier_block
 spoiled 'L112 several blocks' "$N20" 'section differs' p_many_blocks

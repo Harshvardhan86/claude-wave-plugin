@@ -5,8 +5,10 @@
 # `git diff --shortstat <base_sha>` and the passing-test count from
 # .wave/green.md, and it ends with the section "## Lessons": for each done row that
 # has a lessons topic and a file, whether that file holds a lessons block of this
-# wave; the wave's MISSES figures; and the checker's result for the project
-# lessons file.
+# wave; the wave's MISSES figures (not counted in a solo wave, which has no
+# rows); and the checker's result for the project lessons file. When the topic
+# map, the rows of the state or the table of the rows cannot be read, the section
+# says so and names the file.
 #
 # Usage:
 #   wave-scorecard.sh [--out <path>]
@@ -95,7 +97,7 @@ wv_sc_delivery="$(jq -r 'if has("delivery") then (.delivery|tostring) else empty
 
 lo_section="$(wv_lo_latest_section "$wave_dir")"
 if [ ! -s "$ledger" ] && [ -z "$lo_section" ] && [ -z "$wv_sc_delivery" ]; then
-  printf 'wave-scorecard.sh: no ledger at %s; nothing has been dispatched yet.\n' "$ledger"
+  printf 'wave-scorecard.sh: no ledger at %s; no spend is recorded, so there is nothing to score.\n' "$ledger"
   exit 0
 fi
 
@@ -441,7 +443,7 @@ wv_sc_project_lessons() {
     case "$result" in
       'RESULT project faults='*' files=0 '*)
         # It read no file, so the figures say nothing about this one.
-        reason="$(printf '%s\n' "$out" | sed -n 's/^FAULT [^ ]* .*:[0-9][0-9]*: //p' | head -n 1)"
+        reason="$(printf '%s\n' "$out" | sed -n 's/^FAULT [^ ]* \(.*\):[0-9][0-9]*: /\1: /p' | head -n 1)"
         [ -n "$reason" ] || reason="the checker read no file" ;;
       'RESULT project faults='*)
         case "$result" in
@@ -511,6 +513,10 @@ wv_scorecard_lessons() {
   fi
 
   # The codes of every row that has a topic.
+  if [ -f "$copy/topics.tsv" ] && [ ! -r "$copy/topics.tsv" ]; then
+    wv_sc_append "- lessons: the topic map cannot be read: $copy/topics.tsv"
+    return 0
+  fi
   # Only a regular file is read: a pipe at this path would never end.
   [ ! -f "$copy/topics.tsv" ] || rows="$(awk -F'\t' '
     { sub(/\r$/, "") }
@@ -520,6 +526,22 @@ wv_scorecard_lessons() {
     }' "$copy/topics.tsv" 2>/dev/null)"
   if [ -z "$rows" ]; then
     wv_sc_append "- lessons: no topic map found"
+    return 0
+  fi
+
+  # Rows of a wrong shape, or a table of the rows that cannot be read, would
+  # look like a wave with no done row. No file of a row is read then, so nothing
+  # is said about misses.
+  local table="$WV_PLUGIN_DIR/hooks/phases.tsv" rows_bad=""
+  if [ -f "$state_file" ] && ! jq -e '.phases == null or (.phases | type == "object" and all(.[]; type == "object"))' \
+      "$state_file" >/dev/null 2>&1; then
+    rows_bad="$state_file"
+  elif [ ! -f "$table" ] || [ ! -r "$table" ] || [ ! -s "$table" ]; then
+    rows_bad="$table"
+  fi
+  if [ -n "$rows_bad" ]; then
+    wv_sc_append "- lessons: rows not readable: $rows_bad"
+    wv_sc_project_lessons
     return 0
   fi
 
@@ -574,6 +596,9 @@ wv_scorecard_lessons() {
 
   if [ "$wv_sc_miss_lines" -gt 0 ]; then
     wv_sc_append "- misses: total=$wv_sc_total new=$wv_sc_new known=$wv_sc_known covered=$wv_sc_covered single=$wv_sc_single"
+  elif [ "${#wv_sc_miss_faults[@]}" -eq 0 ] && [ "$(jq -r '.mode // empty' "$state_file" 2>/dev/null)" = solo ]; then
+    # A solo wave has no rows, so no file of it is read for MISSES lines.
+    wv_sc_append "- misses: not counted in solo mode"
   elif [ "${#wv_sc_miss_faults[@]}" -eq 0 ]; then
     findings="$(jq -r '[.phases // {} | .[] | .findings? | numbers] | if length == 0 then "unknown" else add end' "$state_file" 2>/dev/null)"
     wv_sc_append "- misses: not recorded (findings: ${findings:-unknown})"
