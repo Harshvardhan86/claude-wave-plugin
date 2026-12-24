@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   paths an agent needs. It does so in full, demo and solo mode. If the copy cannot be
   made, one line says why and the wave starts without lessons.
 - **Lessons in the guidance.** The orchestrator skill and the new section 3.5 of
-  `03-wave-pipeline.md` give fixed lines for each brief: which files to search, how
+  `03-wave-pipeline.md` give fixed lines for the briefs: which files to search, how
   many entries to read, what to return. Six phase skills name their topic, so a demo
   agent finds it without a line in its brief.
 - **A project lessons file** for a project's own misses, `.wave/lessons.md`, or
@@ -26,8 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the wave's own tests did not catch. The bug-fix reviewer, or the end-to-end agent of
   a demo wave, records it there or writes down why it is a single case; what no
   bug-fix row counts is written down at cleanup. A start never changes an existing
-  file, says so when it cannot be read or written, and gives a linked worktree without
-  one a copy of the main one.
+  file, says so when it cannot be read, and for `.wave/lessons.md` also when it cannot be
+  written, and gives a linked worktree without one a copy of the main one.
 - **`framework/lessons/check.py`,** a checker for the catalogue and for a project
   lessons file. It needs Python 3.8 or later; everything else works without it.
 - **A `## Lessons` section in the scorecard:** which finished rows hold a lessons
@@ -63,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   start said it had been archived and wrote over it. The start is now refused, and
   the message names the path and what to do.
 - **A start that failed or was interrupted part way left no wave active.** A start that
-  fails now puts the earlier wave back and names the command that failed. An interrupt
+  fails now puts the earlier wave back and says what failed. An interrupt
   key, a time limit or a closing terminal either ends a start before it has touched the
   earlier wave, or no longer stops it.
 - **A reader that stopped reading ended the start.** Piping the start and its messages
@@ -87,8 +87,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   write no file.
 - It has not been measured in live waves whether results are better with the catalogue.
 - From the moment it holds the wave lock, a start ignores TERM, INT and HUP. That took
-  less than a second in our trials. A start that hangs there does not end by these
-  signals; a hard kill ends it.
+  less than a second in our trials. These signals do not end a
+  start that hangs there; a hard kill does. End the program it was waiting for as well:
+  until then the next start is refused, because the wave lock is still held.
 - A time limit placed around a start can report a failure for a start that completed.
   Look at `.wave/state.json` before you start again.
 - A start ended by a hard kill can leave a part of the earlier wave in

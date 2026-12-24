@@ -135,7 +135,7 @@ This plugin **vendors the complete Wave Execution Framework v2** — refined ove
 
 The catalogue is a set of field lessons for the agent that does the work: one file per topic, and in each entry a trigger the reader can see, a check to make and the reason for it. An agent reads only the entries whose trigger matches its work.
 
-The guidance tells the orchestrator to put a fixed line into each brief that names the files to search; in a demo wave the phase skill names its topic too. The project lessons file is `.wave/lessons.md`, or `docs/wave-lessons.md` in a project that shares it. No hook checks that an agent looked: the scorecard shows which finished rows that write a file have no lessons block.
+The guidance tells the orchestrator to put fixed lines into the briefs that name the files to search or the entries to read; in a demo wave the phase skill names its topic too. The project lessons file is `.wave/lessons.md`, or `docs/wave-lessons.md` in a project that shares it. No hook checks that an agent looked: the scorecard shows which finished rows that write a file have no lessons block.
 
 Every wave keeps a copy of the catalogue, about 0.6 MB, in `.wave/lesson-catalogue/`. The copy is written again at every start, so never write into it: a project's own lessons go into the project lessons file. [CONTRIBUTING.md](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md) says how to propose a lesson for the catalogue.
 
@@ -381,7 +381,7 @@ wave-orchestrator/
 │       ├── topics.tsv                           # the question that selects each topic
 │       ├── retired.tsv                          # where a retired id leads
 │       ├── project-lessons-template.md          # format of a project's own lessons file
-│       └── check.py                             # read-only checker (Python, optional)
+│       └── check.py                             # checker (Python, optional)
 │
 ├── skills/                                      # demo on-ramps + orchestrator
 │   ├── wave-orchestrator/SKILL.md

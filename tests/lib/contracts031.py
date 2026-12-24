@@ -776,6 +776,8 @@ lesson("saved-block.orchestrator", OSL,
         "`.wave/reports/<PHASE>-lessons.md`;",
         "the lines for the closing agent, for the recorder of misses and for `[CL]` are in the section "
         "\"Lessons\" of reference 03.",
+        "Blocks of agents that started in parallel stand one after the other in that file, each with its own "
+        "first line.",
         "In a demo wave the agent writes the block into its own artifact, so nothing is saved.",
         "An agent that writes its artifact again writes the block again.",
         "If a phase returns without its LESSONS block, note it for the close; ask only while the agent can "
@@ -793,9 +795,10 @@ lesson("at-the-close.orchestrator", OSL,
         "reason.", ALREADY_WRITTEN,
         "In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`.",
         "After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts",
-        "its Lessons section shows the rows without a block, and no hook runs it for you.",
+        "its Lessons section shows which finished rows that write a file have no lessons block, and no hook runs it "
+        "for you.",
         "A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts."],
-       gone=["`covered by <L-id>`, or `single`"])
+       gone=["`covered by <L-id>`, or `single`", "shows the rows without a block"])
 # each is pinned together with the end of the rule it extends, so it cannot land in another rule
 lesson("part-of-the-need.orchestrator-rule1", md(OS, RULES),
        ["Each Agent gets only what its phase needs. The `Lessons` line is part of what a phase needs."])
@@ -980,7 +983,8 @@ lesson("approvals-belong-to-a-wave.R11", md(R11, "11.4 Rule ids and remedies"),
        gone=["An approval belongs to the wave it was given in"])
 lesson("signals-at-a-start.R11", md(R11, "11.4 Rule ids and remedies"),
        ["From the moment it holds the wave lock to its end `wave-init.sh` ignores TERM, INT and HUP, so such a "
-        "signal does not stop a start part way; a start that hangs there does not end by them; KILL ends it."])
+        "signal does not stop a start part way; these signals do not end a start that hangs there; KILL does."],
+       gone=["does not end by them"])
 lesson("paste-gate-skips-the-copy.R11", md(R11, "11.4 Rule ids and remedies"),
        [Together("`W-PASTE`", " not ", "`.wave/lesson-catalogue/`")])
 lesson("review-records.R12", md(R12, "12.2 CodeRabbit plugin"),

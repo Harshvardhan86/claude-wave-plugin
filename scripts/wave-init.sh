@@ -37,8 +37,8 @@
 # nothing of an earlier wave was touched. The programs it runs in that stretch
 # (jq, git, mv, cp and others) inherit the ignored signals, so a signal to the
 # whole process group does not end them either, unless a program sets its own
-# handling. The price: a start that hangs there, or a program it waits for, can
-# only be ended by KILL, and after a KILL nothing is put back.
+# handling. The price: these signals do not end a start that hangs there; KILL
+# does, and after a KILL nothing is put back.
 #
 # This is a lifecycle script, not a hook: it prints plain human-readable
 # lines (never the hook JSON shapes in scripts/hooks/lib.sh), uses `set -u`
