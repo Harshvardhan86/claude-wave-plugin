@@ -323,6 +323,47 @@ row("compact-fresh-terminal.R04-compact", md(R04, "4.5 Auto-Compact Handling"),
 row("checkpoint-command.wave-checkpoint", whole("commands/wave-checkpoint.md"),
     ["the code of the phase in progress"],
     gone=["which of AC / DR / RED / GREEN / TEET"])
+# the manual checkpoint saves its file without a permission decision: the script
+# writes it while the command text is rendered, and the session fills in the rest
+row("checkpoint-allow.wave-checkpoint", top("commands/wave-checkpoint.md"),
+    ['Bash("${CLAUDE_PLUGIN_ROOT}"/scripts/wave-checkpoint.sh:*)',
+     "Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-checkpoint.sh:*)",
+     'Bash(bash "${CLAUDE_PLUGIN_ROOT}"/scripts/wave-checkpoint.sh:*)',
+     "Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-checkpoint.sh:*)",
+     "Edit(//**/.wave/checkpoints/**)"],
+    gone=["Bash(mkdir:*)", "Bash(date:*)", "Bash(git:*)"])
+row("checkpoint-render.wave-checkpoint", md("commands/wave-checkpoint.md", "The file"),
+    ["A script has just written this checkpoint.",
+     '!`"${CLAUDE_PLUGIN_ROOT}"/scripts/wave-checkpoint.sh --render`'], new=True)
+row("checkpoint-fallback.wave-checkpoint", md("commands/wave-checkpoint.md", "Instructions"),
+    ["The last line above says whether there is a file: `CHECKPOINT: <path>` or `NOT SAVED: <reason>`.",
+     "If there is no such line, make this one plain call and read its last line instead, with nothing in front "
+     "of it and nothing after it:",
+     '``` "${CLAUDE_PLUGIN_ROOT}"/scripts/wave-checkpoint.sh ```'])
+row("checkpoint-fill.wave-checkpoint", md("commands/wave-checkpoint.md", "Instructions"),
+    ["replace each line that begins `(not filled in by the session:` with the text for its part, one call of "
+     "the Edit tool for each line.",
+     "Do not search the project, run no other command, and write no other file.",
+     "In part 5, a subject or a miss that this session cannot tell about is not known, never none: say so and "
+     "leave the lines the script printed to the next session.",
+     "If an Edit is refused, leave that line as it is."],
+    gone=["Save a wave checkpoint to `.wave/checkpoints/<timestamp>.md` containing:",
+          "If `.wave/` does not exist, create it."])
+row("checkpoint-reply.wave-checkpoint", md("commands/wave-checkpoint.md", "Instructions"),
+    ["`Checkpoint saved: <path>`",
+     "`NO CHECKPOINT WAS SAVED: <reason>`",
+     "with the six parts written out in the reply",
+     "this command to run in a terminal in the project folder: "
+     '`"${CLAUDE_PLUGIN_ROOT}"/scripts/wave-checkpoint.sh`',
+     "Do not commit checkpoints."])
+# the session may not call the command by itself: the skill says what to do then,
+# and the hook reference says how the manual file is written
+row("checkpoint-refused.orchestrator", whole("skills/wave-orchestrator/SKILL.md"),
+    ["If that call is refused, ask the user to type `/wave-orchestrator:wave-checkpoint`",
+     "during an active wave the `PreCompact` hook writes its own checkpoint before a compaction"])
+row("checkpoint-script.R11", whole("framework/references/11-hooks-and-automation.md"),
+    ["`scripts/wave-checkpoint.sh` writes the manual form",
+     "`(not filled in by the session: <part>)`"])
 row("readme-example.readme", whole("README.md"), ["let users save a search"])
 row("readme-install.readme-install", md("README.md", "Install"),
     ["/plugin install wave-orchestrator --marketplace Harshvardhan86/claude-wave-plugin",

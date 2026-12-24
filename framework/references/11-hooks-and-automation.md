@@ -315,7 +315,11 @@ agent. An unwritable directory warns and allows compaction. The platform ignores
 PreCompact output, so the hook cannot prevent compaction. On `SessionStart`
 with source `compact`, the latest checkpoint is named with a fresh-terminal
 advisory. `/wave-orchestrator:wave-checkpoint` is the manual form; CCP separately requires a
-`*-ccp.md` file.
+`*-ccp.md` file. `scripts/wave-checkpoint.sh` writes the manual form, with or
+without a wave, while the command text is rendered: a new file with what the wave
+folder and the repository can tell. The session then replaces each line
+`(not filled in by the session: <part>)` with what only it knows; a line that
+still stands there was not filled in.
 
 Invariant 6 uses `scripts/hooks/pre-commit-guard.sh` on `Bash`. It recognises git
 commit command shapes, checks staged paths against `hooks/planning-paths.tsv`

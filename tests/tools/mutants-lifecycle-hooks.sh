@@ -123,6 +123,8 @@ wv_register_target() {
 wv_register_target scripts/hooks/pre-commit-guard.sh
 wv_register_target scripts/hooks/lib.sh
 wv_register_target scripts/hooks/pre-compact.sh
+# the manual form of the checkpoint; absent in a tree that does not ship it
+[ ! -f "$WV_TREE/scripts/wave-checkpoint.sh" ] || wv_register_target scripts/wave-checkpoint.sh
 wv_register_target scripts/hooks/stop.sh
 wv_register_target scripts/hooks/subagent-stop.sh
 wv_register_target scripts/hooks/user-prompt.sh
@@ -387,6 +389,39 @@ wv_run_mutant globunanchored        scripts/hooks/pre-commit-guard.sh wv_body_gl
 wv_run_mutant trailerloosened       scripts/hooks/lib.sh wv_body_trailerloosened       'commit-*' 'solo-guard-*'
 wv_run_mutant agentidguardremoved   scripts/hooks/pre-commit-guard.sh wv_body_agentidguardremoved   'commit-*' 'solo-guard-*'
 wv_run_mutant noledgersection       scripts/hooks/pre-compact.sh      wv_body_noledgersection       'compact-*' 'solo-guard-336*'
+
+# --- the manual checkpoint (scripts/wave-checkpoint.sh) ---------------------
+# A file of the same second is overwritten; a linked checkpoints folder is
+# followed; a refusal with --render stops the command. All three are killed by
+# checkpoint-command.
+wv_body_checkpointoverwrites() { cat <<'PY'
+old = 'if (set -C; : > "$file") 2>/dev/null; then break; fi'
+assert old in s, "anchor missing: the checkpoint file is created only if it does not exist"
+s = s.replace(old, 'if : > "$file" 2>/dev/null; then break; fi', 1)
+PY
+}
+wv_body_checkpointlinkfollowed() { cat <<'PY'
+old = '[ ! -L "$dir" ] || not_saved'
+assert old in s, "anchor missing: the refusal of a linked checkpoints folder"
+s = s.replace(old, 'true || not_saved', 1)
+PY
+}
+wv_body_checkpointrenderfails() { cat <<'PY'
+old = '[ "$render" = 1 ] && exit 0; '
+assert old in s, "anchor missing: a rendered refusal ends with 0"
+s = s.replace(old, '', 1)
+PY
+}
+if [ -f "$WV_TREE/scripts/wave-checkpoint.sh" ]; then
+  for wv_label in checkpointoverwrites checkpointlinkfollowed checkpointrenderfails; do
+    WV_EXPECT[$wv_label]=checkpoint-command
+    wv_run_mutant "$wv_label" scripts/wave-checkpoint.sh "wv_body_$wv_label" 'checkpoint-command'
+  done
+elif [ -z "$WV_ONLY_MUTANT" ]; then
+  wv_total=$((wv_total + 1))
+  wv_survived=$((wv_survived + 1))
+  wv_rows+=("checkpoint|NOT-APPLIED|scripts/wave-checkpoint.sh is missing|-")
+fi
 wv_run_mutant scorecardtwice        scripts/hooks/lib.sh              wv_body_scorecardtwice        'stopcard-*'
 wv_run_mutant reminderwithnowave    scripts/hooks/user-prompt.sh      wv_body_reminderwithnowave    'prompt-inject-*'
 wv_run_mutant waveidbound           scripts/wave-init.sh              wv_body_waveidbound           'init-36*'

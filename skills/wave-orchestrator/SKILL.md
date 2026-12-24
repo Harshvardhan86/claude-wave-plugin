@@ -148,6 +148,7 @@ Keep it terse. Artifacts live in files; the user reads those, not your play-by-p
 ## When auto-compact looms
 
 Invoke `/wave-orchestrator:wave-checkpoint` before context fills. The next session resumes from `.wave/checkpoints/<latest>.md`.
+If that call is refused, ask the user to type `/wave-orchestrator:wave-checkpoint`; during an active wave the `PreCompact` hook writes its own checkpoint before a compaction.
 
 ## Hook-enforced contract
 

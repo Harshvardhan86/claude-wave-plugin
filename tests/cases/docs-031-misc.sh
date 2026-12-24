@@ -88,7 +88,7 @@ done < <(cd "$root" && git ls-files -co --exclude-standard)
 # ---- e. guards that must stay true ----------------------------------------
 command grep -qF 'Every criterion that asserts on a user-visible surface must hold in three pinned data states:' "$root/skills/ac-writer/SKILL.md" \
   || fail "ac-writer: the sentence naming the three pinned data states is missing or changed; the two situational states sit next to it, not in its place"
-command grep -qF 'allowed-tools: "Bash(mkdir:*), Bash(date:*), Bash(git:*)"' "$root/commands/wave-checkpoint.md" \
+command grep -qxF "allowed-tools: 'Bash(\"\${CLAUDE_PLUGIN_ROOT}\"/scripts/wave-checkpoint.sh:*), Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/wave-checkpoint.sh:*), Bash(bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/wave-checkpoint.sh:*), Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/wave-checkpoint.sh:*), Edit(//**/.wave/checkpoints/**)'" "$root/commands/wave-checkpoint.md" \
   || fail "commands/wave-checkpoint.md: its allowed tools changed; the command needs no more than these"
 command grep -qF '**No commit yet.**' "$root/skills/green-impl/SKILL.md" \
   || fail "green-impl lost its 'No commit yet' rule"
