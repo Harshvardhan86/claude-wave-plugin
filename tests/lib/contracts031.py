@@ -313,10 +313,10 @@ row("reasons-state.reasons", whole("hooks/reasons.tsv"),
     ["repair a damaged .wave/state.json by hand, or move it aside and run `scripts/wave-init.sh`."],
     gone=["rewrites a damaged .wave/state.json"])
 row("release-030-next.", md("docs/releases/v0.3.0.md", "What is next"),
-    ["0.4.0 is planned to add the two checks that have to happen after a deploy"],
-    gone=["0.3.1 is planned"])
+    ["A later release is planned to add the two checks that have to happen after a deploy"],
+    gone=["0.3.1 is planned", "0.4.0 is planned"])
 row("design-030-scope.", whole("docs/design/2026-09-18-benefit-contract-phases.md"),
-    ["Out of scope, planned for 0.4.0:"], gone=["planned for 0.3.1"])
+    ["Out of scope, planned for a later release:"], gone=["planned for 0.3.1", "planned for 0.4.0"])
 row("compact-fresh-terminal.R04-compact", md(R04, "4.5 Auto-Compact Handling"),
     ["start a fresh terminal and read the newest file in `.wave/checkpoints/`"],
     gone=["{decision: \"block\"}", "--resume"])
@@ -378,7 +378,26 @@ row("release-notes.changelog-demo-phases", whole("CHANGELOG.md"),
     ["and, for the five demo phases, in the matching skill"],
     gone=["so full and demo waves both receive it"])
 row("release-notes.release-notes", whole("docs/releases/v0.3.1.md"),
-    ["0.3.1", "0.4.0", "icon"])
+    ["0.3.1", "A later release is planned to add the checks that happen after a deploy", "icon"],
+    gone=["0.4.0 is planned"])
+row("release-notes.lessons-release", whole("docs/releases/v0.4.0.md"),
+    ["It adds no phase row, no scope flag and no hook rule.",
+     "## Known limits",
+     "No hook checks that an agent looked up its lessons.",
+     "It has not been measured in live waves whether results are better with the catalogue.",
+     "From the moment it locks the wave folder, a start ignores the signals TERM, INT and HUP.",
+     "A time limit placed around a start can report a failure for a start that completed.",
+     "**Run the scorecard of a wave before you start the next one.**",
+     "**Links are refused.**",
+     "They are not part of this release and are planned for a later one."])
+row("release-notes.readme-lessons-delivery", md("README.md", "What you get"),
+    ["The project lessons file is `.wave/lessons.md`, or `docs/wave-lessons.md` in a project that shares it.",
+     "No hook checks that an agent looked: the scorecard shows which finished rows that write a file have no lessons block."])
+row("release-notes.readme-checkpoint", md("README.md", "Quickstart"),
+    ["A fresh session reads that file and goes on from there; a part that was not filled in says so in the file."],
+    gone=["picks up exactly where you left off"])
+row("release-notes.readme-checkpoint-script", md("README.md", "Repository structure"),
+    ["wave-checkpoint.sh # writes the checkpoint file"])
 
 
 # ---------------------------------------------------------------------------

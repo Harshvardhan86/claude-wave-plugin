@@ -1,6 +1,6 @@
 # wave-orchestrator
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/LICENSE) [![Version](https://img.shields.io/badge/version-0.3.1-blue.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CHANGELOG.md) [![Plugin](https://img.shields.io/badge/plugin-ready-7C3AED.svg)](https://docs.claude.com/en/docs/claude-code/plugins) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/LICENSE) [![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CHANGELOG.md) [![Plugin](https://img.shields.io/badge/plugin-ready-7C3AED.svg)](https://docs.claude.com/en/docs/claude-code/plugins) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md)
 
 > Run your coding agent like an engineering org. Wave-based execution with dedicated sub-agents per phase, computed-style visual verification, no "tsc passes" lies.
 
@@ -123,7 +123,7 @@ This invokes the canonical pipeline: 31 phase rows, 18 of which run in every ful
 
 Before that first dispatch the command asks whether the wave introduces new vocabulary and whether it changes existing behaviour. Both answers are required: they decide four of the conditional rows, and an unanswered scope flag is never read as "no".
 
-If context fills before completion, `/wave-orchestrator:wave-checkpoint` writes resume state to `.wave/checkpoints/`. A fresh session picks up exactly where you left off.
+If context fills before completion, `/wave-orchestrator:wave-checkpoint` writes resume state to `.wave/checkpoints/`. A fresh session reads that file and goes on from there; a part that was not filled in says so in the file.
 
 ## What you get
 
@@ -134,6 +134,8 @@ This plugin **vendors the complete Wave Execution Framework v2** — refined ove
 ### The lessons catalogue (`framework/lessons/`)
 
 The catalogue is a set of field lessons for the agent that does the work: one file per topic, and in each entry a trigger the reader can see, a check to make and the reason for it. An agent reads only the entries whose trigger matches its work.
+
+The guidance tells the orchestrator to put a fixed line into each brief that names the files to search; in a demo wave the phase skill names its topic too. The project lessons file is `.wave/lessons.md`, or `docs/wave-lessons.md` in a project that shares it. No hook checks that an agent looked: the scorecard shows which finished rows that write a file have no lessons block.
 
 Every wave keeps a copy of the catalogue, about 0.6 MB, in `.wave/lesson-catalogue/`. The copy is written again at every start, so never write into it: a project's own lessons go into the project lessons file. [CONTRIBUTING.md](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md) says how to propose a lesson for the catalogue.
 
@@ -409,6 +411,7 @@ wave-orchestrator/
 │   ├── wave-init.sh                            # state, local exclude, commit-msg guard
 │   ├── wave-set.sh                             # scope answers
 │   ├── wave-close.sh                           # wave lifetime
+│   ├── wave-checkpoint.sh                      # writes the checkpoint file
 │   ├── wave-scorecard.sh                       # ledger report
 │   └── qr.html                                 # parametric QR-code generator
 │
@@ -452,8 +455,8 @@ This plugin is in early public release. If you're using this plugin in a real en
 
 ## Status
 
-**v0.3.1** — guidance and upkeep: new checks written into the phases where they are
-cheapest, and a corrected install block. v0.3.0 added
+**v0.4.0** — a catalogue of lessons for the agents of a wave, and a new wave that
+starts clean. v0.3.1 added checks to the phases where they are cheapest; v0.3.0 added
 the benefit contract and the wave-complete close. See the contract and declared bounds above.
 Issues and PRs are welcome.
 

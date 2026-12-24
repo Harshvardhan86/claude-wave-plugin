@@ -5,6 +5,118 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] — 2026-12-24
+
+### Added
+
+- **A catalogue of lessons** in `framework/lessons/`: 1,399 entries in 50 topics.
+  Each entry has a trigger the reader can see before the mistake, a check to make
+  and the reason for it. Fifteen topics belong to phases, 23 to a kind of work, such
+  as data models or packaging, and 12 to the orchestrator.
+- **Lessons at a wave start.** `wave-init.sh` copies the catalogue, about 0.6 MB, to
+  `.wave/lesson-catalogue/` and writes `.wave/lessons-brief.md`, four lines with the
+  paths an agent needs. It does so in full, demo and solo mode. If the copy cannot be
+  made, one line says why and the wave starts without lessons.
+- **Lessons in the guidance.** The orchestrator skill and the new section 3.5 of
+  `03-wave-pipeline.md` give fixed lines for each brief: which files to search, how
+  many entries to read, what to return. Six phase skills name their topic, so a demo
+  agent finds it without a line in its brief.
+- **A project lessons file** for a project's own misses, `.wave/lessons.md`, or
+  `docs/wave-lessons.md` for a team that shares it. A miss is a confirmed defect that
+  the wave's own tests did not catch. The bug-fix reviewer, or the end-to-end agent of
+  a demo wave, records it there or writes down why it is a single case; what no
+  bug-fix row counts is written down at cleanup. A start never changes an existing
+  file, says so when it cannot be read or written, and gives a linked worktree without
+  one a copy of the main one.
+- **`framework/lessons/check.py`,** a checker for the catalogue and for a project
+  lessons file. It needs Python 3.8 or later; everything else works without it.
+- **A `## Lessons` section in the scorecard:** which finished rows hold a lessons
+  block of this wave, the misses recorded, and the checker's result for the project
+  lessons file. It names a file it needs and cannot read. The scorecard of a solo
+  task that dispatched an agent says that misses are not counted; without a dispatch there
+  is no ledger, and no scorecard is written.
+- `CONTRIBUTING.md` says how to propose a lesson.
+
+### Changed
+
+- The Bug Fix Team has three members. Its reviewer records the miss; the separate
+  learning recorder is gone.
+- `/wave-orchestrator:wave-start` gives one form for calling its scripts and
+  pre-approves it, and takes the next wave id from the state and the archived states.
+- The `W-PASTE` check does not search the copy of the catalogue, and passes over small
+  files below `.wave/` before it starts any program for them.
+- Without a ledger the scorecard says that no spend is recorded. It used to say that
+  nothing had been dispatched.
+- The live scenarios in `tests/e2e.sh` load no user, project or local settings, so a
+  rule of the machine they run on cannot decide a result.
+- The checks that happen after a deploy are planned for a later release, not
+  0.4.0, in the 0.3.0 and 0.3.1 notes and the design document.
+
+### Fixed
+
+- **A new wave inherited the approvals of the earlier one.** An approval opens its
+  gate by being there, so a later wave in the same folder began with those gates open.
+  A start now moves the approval files, except the scope log, to `.wave/archive/`.
+- **A new wave counted the tokens of the earlier one.** The token ledger is now
+  archived the same way, so the budget check starts at zero.
+- **An earlier state could be lost.** When it could not be moved to the archive, the
+  start said it had been archived and wrote over it. The start is now refused, and
+  the message names the path and what to do.
+- **A start that failed or was interrupted part way left no wave active.** A start that
+  fails now puts the earlier wave back and names the command that failed. An interrupt
+  key, a time limit or a closing terminal either ends a start before it has touched the
+  earlier wave, or no longer stops it.
+- **A reader that stopped reading ended the start.** Piping the start and its messages
+  into a command that reads one line could leave no wave active. The start now goes on
+  to its end.
+- **Starting a wave asked for permission to run its scripts.** With default
+  permissions some of these calls were refused, and with nobody to answer no wave
+  started.
+- **The checkpoint command could save nothing.** With default permissions and nobody
+  to answer, writing the file was refused and the run still ended as a success. A
+  script of the plugin, `scripts/wave-checkpoint.sh`, now writes a new file as soon as
+  you type the command, or prints `NOT SAVED` with the reason. The session then adds
+  what only it knows; a part it did not fill in says so in the file.
+- **The scorecard replaced a good report when the state file was damaged.** It now says
+  so, exits 1 and leaves the earlier scorecard as it was.
+
+### Known limits
+
+- No hook checks that an agent looked up its lessons. The scorecard shows the rows
+  without a lessons block when you run it, but not the version bump and the commit, which
+  write no file.
+- It has not been measured in live waves whether results are better with the catalogue.
+- From the moment it holds the wave lock, a start ignores TERM, INT and HUP. That took
+  less than a second in our trials. A start that hangs there does not end by these
+  signals; a hard kill ends it.
+- A time limit placed around a start can report a failure for a start that completed.
+  Look at `.wave/state.json` before you start again.
+- A start ended by a hard kill can leave a part of the earlier wave in
+  `.wave/archive/`. The next start names that part. If the earlier wave is closed or you
+  pass `--force`, it also puts the rest beside it. If the earlier state had been moved
+  as well, no wave is active and nothing names the part: start again.
+- After a start with `--force` while an agent of the earlier wave still runs, that
+  agent's late report can be counted in the new wave. The start prints a line about it.
+- A wave start can still ask for permission when the session chains status checks of
+  its own. This was seen in 1 of 20 live starts with default permissions: the checks
+  were refused and the wave started all the same.
+- With default permissions a session's own call of the checkpoint command can be
+  refused. Type the command yourself.
+- Not tried: a disk that is really full, basic tools other than the common Linux ones,
+  and older versions of the shell.
+
+### Upgrade notes
+
+- The state schema stays at 1. There is no migration.
+- A wave already in flight goes on without lessons; they begin with the next start.
+- Approvals and the token ledger of an earlier wave are in `.wave/archive/` once a new
+  wave has started. A script that reads them has to look there. Run the scorecard of a
+  wave before you start the next one, because it reads the ledger.
+- A start is now refused when `.wave/approvals`, `.wave/ledger.jsonl`,
+  `.wave/state.json` or a waiting ledger file in `.wave/ledger.pending/` is a link.
+  Put a real folder or file there first.
+- The checkpoint command now needs `jq` and `flock`, as the hooks do.
+
 ## [0.3.1] — 2026-12-04
 
 ### Added
