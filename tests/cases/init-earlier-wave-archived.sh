@@ -14,8 +14,8 @@
 #
 #   Every way out leaves one of two states. A step after the archive that fails
 #   (mktemp, jq, the last mv) puts the earlier wave back and refuses. An
-#   approvals folder entry that may not be written, and a ledger or state that
-#   is a link, refuse before anything is moved. A move that failed half way
+#   approvals folder entry that may not be written, and a ledger, state or
+#   waiting ledger file that is a link, refuse before anything is moved. A move that failed half way
 #   names the copy; the put-back replaces nothing. A forced start over running
 #   agents says on one line that their reports count in the new wave.
 #
@@ -90,6 +90,22 @@ if [ -n "\$src" ] && [ "\$src" != "\$last" ]; then
   rm -f -- "\$src/a.md"
   printf 'mv: cannot move: Permission denied\n' >&2
   exit 1
+fi
+if [ -n "\${WV_MV_SHORT:-}" ]; then
+  src="" last=""
+  for a in "\$@"; do
+    # shellcheck disable=SC2254
+    case "\$a" in \$WV_MV_SHORT) last="\$a" ;; *) src="\$a" ;; esac
+  done
+  if [ -n "\$last" ] && [ -f "\$src" ]; then
+    printf 'hit\n' >> "\$WV_MV_MARK"
+    head -c 20 -- "\$src" > "\$last"
+    printf "mv: error writing '%s': File too large\n" "\$last" >&2
+    exit 1
+  fi
+fi
+if [ -n "\${WV_MV_FAILBACK:-}" ] && [ "\$1" = "--" ]; then
+  case "\$2" in */.wave/archive/*) printf 'mv: cannot move: Permission denied\n' >&2; exit 1 ;; esac
 fi
 for a in "\$@"; do
   # shellcheck disable=SC2254
@@ -357,6 +373,83 @@ sc_pending() {
   done
 }
 
+pending_wave() {
+  # a closed earlier wave that left one approval and one pending ledger line.
+  earlier_wave
+  printf 'approved: fix the findings\n' > "$P/.wave/approvals/bf-BC.md"
+  mkdir -p "$P/.wave/ledger.pending"
+  printf '%s\n' "$LATE" > "$P/.wave/ledger.pending/agent-earlier-2.json"
+  close_wave
+}
+
+sc_pending_refused() {
+  # a move fails after the pending lines: the ledger and the pending lines are
+  # as they were, and the next start counts each line once.
+  local label="a refused start with a pending line" before
+  pending_wave
+  printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+  printf '%s\n%s\n' "$SPEND" "$LATE" > "$work/want"
+  before="$(snap)"
+  rm -f "$work/mv.hit"
+  MV_FAIL='*/.wave/archive/*-state.json'
+  start 2
+  MV_FAIL=""
+  [ -s "$work/mv.hit" ] || bad SETUP "$label: the start never moved the state with mv"
+  check_refused "$label" "$before" "$P/.wave/" ""
+  must_start "$label, then a good start" 2
+  same_file LEDGER "$label, then a good start" "$work/want" "$P/.wave/archive/${S1}-ledger.jsonl"
+}
+
+sc_drain_short() {
+  # a file size limit cuts the adding of the pending lines: nothing is changed,
+  # and the next start neither doubles nor cuts a line. Without the limit this
+  # start runs (sc_pending).
+  local label="adding the pending lines is cut short" before pad code
+  pending_wave
+  pad="$(printf '%0880d' 0)"
+  printf '{"agent":"agent-earlier-1","phase":"AC","output":1,"n":"%s"}\n' "$pad" > "$P/.wave/ledger.jsonl"
+  printf '{"agent":"agent-earlier-2","phase":"AC","output":2,"n":"%0300d"}\n' 0 > "$P/.wave/ledger.pending/agent-earlier-2.json"
+  cat "$P/.wave/ledger.jsonl" "$P/.wave/ledger.pending/agent-earlier-2.json" > "$work/want"
+  before="$(snap)"
+  ( cd "$P" || exit 97
+    trap '' XFSZ
+    ulimit -f 1 || exit 97
+    env -u CLAUDE_PROJECT_DIR bash "$TREE/scripts/wave-init.sh" --wave 2 "${FLAGS[@]}" \
+      > "$work/start.out" 2> "$work/start.err" )
+  code=$?
+  START_RC=$code
+  printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$code" >> "$log"
+  [ "$code" != "97" ] || bad SETUP "$label: the limit could not be set"
+  check_refused "$label" "$before" "$P/.wave/" ""
+  must_start "$label, then without the limit" 2
+  same_file LEDGER "$label, then without the limit" "$work/want" "$P/.wave/archive/${S1}-ledger.jsonl"
+  [ -z "$(holds "$P/.wave/ledger.pending")" ] || bad LEDGER "$label: a pending line is still there after the good start"
+}
+
+sc_pending_wave_locked() {
+  # no ledger yet and .wave/ cannot be written: the line names .wave/ as the
+  # folder to repair, not a ledger that does not exist.
+  local label="a pending line, no ledger, .wave not writable" before
+  pending_wave
+  chmod a-w "$P/.wave"
+  if may_write "$P/.wave"; then
+    note "leg skipped ($label): this user may write everywhere"
+    chmod u+w "$P/.wave"; return
+  fi
+  before="$(snap)"
+  start 2
+  chmod u+w "$P/.wave"
+  [ "$START_RC" != "0" ] || bad REFUSED "$label: the start was not refused (exit 0)"
+  [ "$before" = "$(snap)" ] || bad REFUSED "$label: something of the earlier wave changed"
+  command grep -F 'then start again' "$work/start.err" \
+    | command grep -qE -- "make [^ ]*/\.wave (writable|and [^ ]*/\.wave/archive writable)" \
+    || bad WHERE "$label: no line says to make $P/.wave writable: [$(tr '\n' ' ' < "$work/start.err")]"
+  if command grep -qE 'lib\.sh: line [0-9]+' "$work/start.err"; then
+    bad WHERE "$label: an error of the shell is printed before the refusal"
+  fi
+  must_start "$label, made writable" 2
+}
+
 sc_gates() {
   # an approval of the earlier wave no longer opens its gate.
   earlier_wave
@@ -439,6 +532,25 @@ sc_same() {
   done
 }
 
+sc_long_start() {
+  # a start time too long for a file name is as unusable as none; one of 64
+  # characters still names the archive.
+  local label="a start time of 260 digits" long got
+  prepared
+  long="$(printf '%0260d' 0)"
+  edit_state ".started = \"$long\""
+  start 2
+  [ "$START_RC" = "0" ] || bad LONG "$label: the start ended $START_RC: [$(head -c 300 "$work/start.err")]"
+  got="$(holds "$P/.wave/archive" | sed -E 's/[0-9]{8}T[0-9]{6}Z/<t>/g')"
+  [ "$got" = "unknown-<t>-approvals unknown-<t>-ledger.jsonl unknown-<t>-state.json " ] \
+    || bad LONG "$label: want the three parts under unknown-<time>, got [$(printf '%s' "$got" | head -c 300)]"
+  long="$(printf '%064d' 0)"
+  prepared
+  edit_state ".started = \"$long\""
+  must_start "a start time of 64 characters" 2
+  [ -f "$P/.wave/archive/${long}-state.json" ] || bad LONG "a start time of 64 characters no longer names the archive"
+}
+
 # may_write <folder> -- true when this user can still write there.
 may_write() { if ( : > "$1/.probe" ) 2>/dev/null; then rm -f "$1/.probe"; return 0; fi; return 1; }
 
@@ -512,6 +624,21 @@ sc_appr_file() {
   before="$(snap)"
   start 2
   check_refused "approvals is a file" "$before" "$P/.wave/approvals" ""
+}
+
+sc_dotglob() {
+  # BASHOPTS=dotglob in the environment: a hidden file is moved once.
+  local label="BASHOPTS=dotglob and a hidden file" code
+  prepared
+  printf 'left by an editor\n' > "$P/.wave/approvals/.x.swp"
+  ( cd "$P" && env -u CLAUDE_PROJECT_DIR BASHOPTS=dotglob bash "$TREE/scripts/wave-init.sh" --wave 2 "${FLAGS[@]}" \
+      > "$work/start.out" 2> "$work/start.err" )
+  code=$?
+  printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$code" >> "$log"
+  [ "$code" = "0" ] || bad DOTGLOB "$label: the start ended $code: [$(tr '\n' ' ' < "$work/start.err")]"
+  [ -f "$P/.wave/archive/${S1}-approvals/.x.swp" ] || bad DOTGLOB "$label: the hidden file is not in the archive"
+  [ "$(holds "$P/.wave/approvals")" = "scope.md " ] \
+    || bad DOTGLOB "$label: .wave/approvals/ holds [$(holds "$P/.wave/approvals")]"
 }
 
 sc_ledger_folder() {
@@ -659,6 +786,76 @@ sc_half() {
   err_line HALF "$label" "wave-init.sh: could not move $src to $copy: mv: cannot move: Permission denied; a copy is at $copy: make $P/.wave/approvals and $P/.wave/archive writable, then start again"
 }
 
+# ---- a copy that is cut short -------------------------------------------------
+sc_short_copy() {
+  local label="the copy of the ledger is cut short" before copy
+  prepared
+  copy="$P/.wave/archive/${S1}-ledger.jsonl"
+  before="$(cat "$P/.wave/ledger.jsonl")"
+  rm -f "$work/mv.hit"
+  STUB="$work/bin"
+  export WV_MV_SHORT='*/.wave/archive/*-ledger.jsonl'
+  start 2
+  STUB=""
+  unset WV_MV_SHORT
+  [ -s "$work/mv.hit" ] || bad SETUP "$label: the start never moved the ledger with mv"
+  [ "$START_RC" != "0" ] || bad SHORT "$label: the start was not refused (exit 0)"
+  [ "$(cat "$P/.wave/ledger.jsonl" 2>/dev/null)" = "$before" ] || bad SHORT "$label: the ledger is not as it was"
+  command grep -F 'File too large' "$work/start.err" | command grep -F 'then start again' | command grep -qF 'remove the cause' \
+    || bad SHORT "$label: the advice does not fit the error: [$(tr '\n' ' ' < "$work/start.err")]"
+  if command grep -qF 'writable' "$work/start.err"; then
+    bad SHORT "$label: it asks to make something writable, but the error is File too large"
+  fi
+  if [ -e "$copy" ]; then
+    command grep -qF -- "a copy is at $copy" "$work/start.err" || bad SHORT "$label: the cut copy stays and is not named"
+  fi
+}
+
+# ---- a cut copy of a refused start is not taken for a part ---------------------
+cut_start() {
+  # cut_start <label> <pattern of the file whose copy is cut>
+  # A forced start over the active wave is refused: the copy is cut short and
+  # the file stays at its place.
+  rm -f "$work/mv.hit"
+  STUB="$work/bin"
+  export WV_MV_SHORT="$2"
+  start 2 --force
+  STUB=""
+  unset WV_MV_SHORT
+  [ -s "$work/mv.hit" ] || bad SETUP "$1: the start never moved that file with mv"
+  [ "$START_RC" != "0" ] || bad CUT "$1: the start was not refused (exit 0)"
+}
+
+sc_cut_line() {
+  # The wave goes on: a hook adds the waiting line to the ledger. The next
+  # forced start archives each line once, whole.
+  local label="a waiting line was copied in part"
+  active_prepared
+  mkdir -p "$P/.wave/ledger.pending"
+  printf '%s\n' "$LATE" > "$P/.wave/ledger.pending/agent-earlier-2.json"
+  printf '%s\n%s\n' "$SPEND" "$LATE" > "$work/want"
+  cut_start "$label" '*/.wave/archive/*-ledger.pending/agent-earlier-2.json'
+  # shellcheck disable=SC2016
+  ( cd "$P" && bash -c 'source "$1"; WV_ROOT="$PWD"; wv_state_read && wv_ledger_drain' _ "$TREE/scripts/hooks/lib.sh" ) \
+    || bad SETUP "$label: the hook library did not add the waiting line"
+  [ -z "$(holds "$P/.wave/ledger.pending")" ] || bad SETUP "$label: the line is still waiting"
+  must_start "$label, then a forced start" 3 --force
+  same_file CUT "$label, then a forced start" "$work/want" "$P/.wave/archive/${S1}-ledger.jsonl"
+}
+
+sc_cut_approval() {
+  # The user removes the approval after the refusal: the cut copy of it must
+  # not be kept as the record.
+  local label="an approval was copied in part" kept
+  active_prepared
+  cut_start "$label" '*/.wave/archive/*-approvals/bf-BC.md'
+  rm -f "$P/.wave/approvals/bf-BC.md"
+  must_start "$label, removed, then a forced start" 3 --force
+  for kept in "$P"/.wave/archive/*-approvals/bf-BC.md; do
+    [ ! -e "$kept" ] || bad CUT "$label: ${kept#"$P"/} holds [$(cat "$kept")], of an approval that was removed"
+  done
+}
+
 # ---- the put-back replaces nothing -------------------------------------------
 sc_putback() {
   local label="a file written again before the put-back" file kept got
@@ -679,6 +876,30 @@ sc_putback() {
     || bad PUTBACK "$label: the earlier approval is not at its place in the archive"
   [ -f "$P/.wave/approvals/dr-open.md" ] || bad PUTBACK "$label: the other approval was not put back"
   err_line PUTBACK "$label" "wave-init.sh: could not move $P/.wave/ledger.jsonl to $P/.wave/archive/${S1}-ledger.jsonl: mv: cannot move: Permission denied; not put back, because there is a file again: $file (the earlier one is at $kept): compare the two, then start again"
+}
+
+# ---- a put-back that fails ----------------------------------------------------
+sc_left_pairs() {
+  local label="nothing can be put back" a f
+  prepared
+  printf 'a name with a blank\n' > "$P/.wave/approvals/bf b.md"
+  rm -f "$work/mv.hit"
+  MV_FAIL='*/.wave/archive/*-state.json'
+  export WV_MV_FAILBACK=1
+  start 2
+  MV_FAIL=""
+  unset WV_MV_FAILBACK
+  [ -s "$work/mv.hit" ] || bad SETUP "$label: the start never moved the state with mv"
+  [ "$START_RC" != "0" ] || bad PAIRS "$label: the start was not refused (exit 0)"
+  a="$P/.wave/archive/${S1}"
+  [ -f "$a-ledger.jsonl" ] && [ -f "$a-approvals/bf b.md" ] || bad SETUP "$label: the files did not stay in the archive"
+  for f in "$a-ledger.jsonl to $P/.wave/ledger.jsonl" \
+    "$a-approvals/bf-BC.md to $P/.wave/approvals/bf-BC.md" \
+    "$a-approvals/bf b.md to $P/.wave/approvals/bf b.md" \
+    "$a-approvals/dr-open.md to $P/.wave/approvals/dr-open.md"; do
+    command grep -qF -- "$f" "$work/start.err" \
+      || bad PAIRS "$label: the line does not say '${f//"$P"/<p>}': [$(sed "s|$P|<p>|g" "$work/start.err" | tr '\n' ' ')]"
+  done
 }
 
 # ---- links -------------------------------------------------------------------
@@ -720,6 +941,45 @@ sc_link() {
 
 sc_link_ledger() { sc_link ledger.jsonl; }
 sc_link_state() { sc_link state.json; }
+
+sc_link_waiting() {
+  # sc_link_waiting <kind> -- a waiting ledger file that is a link, at a forced
+  # start over an active wave.
+  local kind="$1" label="a waiting file is a link ($1)" path before target to sum
+  active_prepared
+  mkdir -p "$P/.wave/ledger.pending"
+  path="$P/.wave/ledger.pending/agent-earlier-2.json"
+  case "$kind" in
+    relative-outside) to="../waiting-line"; target="$P/.wave/waiting-line" ;;
+    relative-inside) to="waiting-line"; target="$P/.wave/ledger.pending/waiting-line" ;;
+    absolute) target="$(mktemp "$work/elsewhere.XXXXXX")"; to="$target" ;;
+  esac
+  printf '%s\n' "$LATE" > "$target"
+  ln -s "$to" "$path"
+  sum="$(sha256sum < "$target")"
+  before="$(snap)"
+  start 2 --force
+  check_refused "$label" "$before" "$path" ""
+  err_line LINK "$label" "wave-init.sh: $path is a link: put a real file there or move it away, then start again"
+  [ "$sum" = "$(sha256sum < "$target")" ] || bad LINK "$label: the file behind the link changed"
+  [ "$(jq -r '.status + " " + .wave' "$P/.wave/state.json")" = "active 1" ] \
+    || bad LINK "$label: the earlier wave is no longer the active one"
+}
+
+sc_link_waiting_out() { sc_link_waiting relative-outside; }
+sc_link_waiting_in() { sc_link_waiting relative-inside; }
+sc_link_waiting_abs() { sc_link_waiting absolute; }
+
+sc_plain_waiting() {
+  # control: a plain waiting file is archived, its line once.
+  local label="a waiting file that is a plain file"
+  active_prepared
+  mkdir -p "$P/.wave/ledger.pending"
+  printf '%s\n' "$LATE" > "$P/.wave/ledger.pending/agent-earlier-2.json"
+  printf '%s\n%s\n' "$SPEND" "$LATE" > "$work/want"
+  must_start "$label" 2 --force
+  same_file LINK "$label" "$work/want" "$P/.wave/archive/${S1}-ledger.jsonl"
+}
 
 # ---- agents still running ----------------------------------------------------
 RUN_TAIL="what they report after this start is counted in the new wave"
@@ -928,6 +1188,63 @@ sc_reader_one() { sc_reader "reader reads one line and ends" one-line first-run;
 sc_reader_gone() { sc_reader "reader ends at once" at-once first-run; }
 sc_reader_plain() { sc_reader "reader ends at once, no first-run line" at-once plain; }
 
+killed_start() {
+  # killed_start <label> <pattern of the move after which the start is killed>
+  # A forced start over an active wave is ended by a hard kill.
+  local label="$1" script="$TREE/scripts/wave-init.sh"
+  [ ! -f "$TREE/scripts/wave-init.real.sh" ] || script="$TREE/scripts/wave-init.real.sh"
+  rm -f "$work/sig.mark" "$work/sig.pids"
+  STUB="$work/bin-sig"
+  export WV_SIG=KILL WV_SIG_AFTER=1 WV_SIG_AT="mv $2" WV_SIG_MARK="$work/sig.mark" \
+    WV_SIG_PIDS="$work/sig.pids" WV_SIG_SCRIPT="$script"
+  start 2 --force 2>/dev/null
+  STUB=""
+  unset WV_SIG WV_SIG_AFTER WV_SIG_AT WV_SIG_MARK WV_SIG_PIDS WV_SIG_SCRIPT
+  [ -s "$work/sig.mark" ] || bad SETUP "$label: no signal was sent"
+  [ "$(jq -r '.wave + " " + .status' "$P/.wave/state.json" 2>/dev/null)" = "1 active" ] \
+    || bad SETUP "$label: the earlier wave is not the active one after the kill"
+}
+
+says_already() {
+  # a line that says a part of the wave is already in the archive, and where.
+  command grep -F -- "$P/.wave/archive/${S1}" "$work/start.err" | command grep -qF 'already'
+}
+
+sc_killed_said() {
+  # the next start, not forced, says that a part of this wave is in the archive.
+  local label="killed after the ledger move, next start" before
+  active_prepared
+  killed_start "$label" '*/.wave/archive/*-ledger.jsonl'
+  [ -f "$P/.wave/archive/${S1}-ledger.jsonl" ] || bad SETUP "$label: the ledger was not moved before the kill"
+  before="$(snap)"
+  start 3
+  [ "$START_RC" != "0" ] || bad LEFT "$label: a start without --force was not refused"
+  [ "$before" = "$(snap)" ] || bad LEFT "$label: the refused start changed something"
+  says_already || bad LEFT "$label: nothing says that a part of the wave is in the archive: [$(sed "s|$P|<p>|g" "$work/start.err" | tr '\n' ' ')]"
+}
+
+sc_killed_one_name() {
+  # a forced start finishes it: one name for the parts of one wave. A wave that
+  # was archived as a whole is not taken for a part of this kind.
+  local label="killed after the first approval move, forced start"
+  active_prepared
+  killed_start "$label" '*/.wave/archive/*-approvals/bf-BC.md'
+  [ -f "$P/.wave/archive/${S1}-approvals/bf-BC.md" ] || bad SETUP "$label: the approval was not moved before the kill"
+  must_start "$label" 3 --force
+  [ "$(holds "$P/.wave/archive")" = "${S1}-approvals ${S1}-ledger.jsonl ${S1}-state.json " ] \
+    || bad ONENAME "$label: the parts of one wave are under more than one name: [$(holds "$P/.wave/archive")]"
+  [ "$(holds "$P/.wave/archive/${S1}-approvals")" = "bf-BC.md dr-open.md " ] \
+    || bad ONENAME "$label: the approvals folder of the archive holds [$(holds "$P/.wave/archive/${S1}-approvals")]"
+  says_already || bad ONENAME "$label: nothing says that a part of the wave was already in the archive"
+  edit_state ".status = \"closed\" | .started = \"$S1\""
+  must_start "a later wave with the same start time" 4
+  [ -f "$P/.wave/archive/${S1}.2-state.json" ] \
+    || bad ONENAME "a later wave with the same start time: want ${S1}.2-state.json, got [$(holds "$P/.wave/archive")]"
+  if says_already; then
+    bad ONENAME "a later wave with the same start time: a whole record is called a part"
+  fi
+}
+
 sc_first_refused() {
   # a first start in a fresh project is refused: there is no earlier wave.
   local label="first start, the state cannot be built"
@@ -965,11 +1282,11 @@ fi
 
 # ---- the real scripts ------------------------------------------------------
 declare -A real_red=()
-for sc in sc_budget sc_forced sc_pending sc_gates sc_no_state sc_nothing sc_same sc_arch_locked sc_arch_file \
-  sc_appr_unlisted sc_appr_locked sc_appr_link sc_appr_file sc_ledger_folder sc_mv_state sc_mv_ledger \
-  sc_mv_approval sc_refused sc_late_mktemp sc_late_jq sc_late_mv sc_entry_locked sc_half sc_putback \
-  sc_link_ledger sc_link_state sc_running sc_not_running sc_reader_one sc_reader_gone sc_reader_plain \
-  sc_first_refused; do
+for sc in sc_budget sc_forced sc_pending sc_pending_refused sc_drain_short sc_pending_wave_locked sc_gates sc_no_state sc_nothing sc_same sc_long_start sc_arch_locked sc_arch_file \
+  sc_appr_unlisted sc_appr_locked sc_appr_link sc_appr_file sc_dotglob sc_ledger_folder sc_mv_state sc_mv_ledger \
+  sc_mv_approval sc_refused sc_late_mktemp sc_late_jq sc_late_mv sc_entry_locked sc_half sc_short_copy sc_cut_line sc_cut_approval sc_putback sc_left_pairs \
+  sc_link_ledger sc_link_state sc_link_waiting_out sc_link_waiting_in sc_link_waiting_abs sc_plain_waiting sc_running sc_not_running sc_reader_one sc_reader_gone sc_reader_plain \
+  sc_killed_said sc_killed_one_name sc_first_refused; do
   : > "$PROB"
   "$sc"
   while IFS= read -r line; do
@@ -1032,6 +1349,15 @@ exit $rc
 EOF
 judge approvals-back sc_gates ARCHIVE HOOK
 
+plant_tree drained-early <<'EOF'
+if [ -f .wave/ledger.pending/agent-earlier-2.json ]; then
+  cat .wave/ledger.pending/agent-earlier-2.json >> .wave/ledger.jsonl
+  rm -f .wave/ledger.pending/agent-earlier-2.json
+fi
+exec bash "$real" "$@"
+EOF
+judge drained-early sc_pending_refused REFUSED
+
 plant_tree said-on-refusal <<'EOF'
 printf 'wave-init.sh: archived the prior closed state to nowhere\n' >&2
 exec bash "$real" "$@"
@@ -1050,6 +1376,35 @@ bash "$real" "$@"; rc=$?
 exit $rc
 EOF
 judge not-put-back sc_mv_state REFUSED
+
+plant_tree advice-writable <<'EOF'
+bash "$real" "$@" 2> .git/plant.err; rc=$?
+sed 's|remove the cause|make .wave writable|' .git/plant.err >&2
+exit $rc
+EOF
+judge advice-writable sc_short_copy SHORT
+
+plant_tree names-only <<'EOF'
+bash "$real" "$@" 2> .git/plant.err; rc=$?
+sed -E "s#( to )$PWD/\.wave/(ledger|approvals)#\1\2#g" .git/plant.err >&2
+exit $rc
+EOF
+judge names-only sc_left_pairs PAIRS
+
+plant_tree part-unsaid <<'EOF'
+bash "$real" "$@" 2> .git/plant.err; rc=$?
+command grep -v 'archive/.*already\|already.*archive/' .git/plant.err >&2
+exit $rc
+EOF
+judge part-unsaid sc_killed_said LEFT
+
+plant_tree two-names <<'EOF'
+for a in .wave/archive/*-approvals; do
+  [ -d "$a" ] && [ ! -e "${a%-approvals}-state.json" ] && mv "$a" "${a%-approvals}.0-approvals"
+done
+exec bash "$real" "$@"
+EOF
+judge two-names sc_killed_one_name ONENAME
 
 printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$rc" >> "$log"
 exit $rc

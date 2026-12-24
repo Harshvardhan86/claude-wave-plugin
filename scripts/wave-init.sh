@@ -17,7 +17,8 @@
 #
 # A start also puts a copy of the lesson catalogue below
 # .wave/lesson-catalogue/, writes .wave/lessons-brief.md and moves the saved
-# blocks of .wave/reports/ into one file of .wave/archive/. Something of the
+# blocks of .wave/reports/ into one file of .wave/archive/ (not when reports/
+# is a link: they are left there, and the start says so). Something of the
 # user's own at the path of the copy is moved to .wave/archive/, never deleted,
 # and a linked work tree without .wave/lessons.md gets a copy of the main one.
 #
@@ -25,7 +26,9 @@
 # (all but scope.md), the token ledger and the state of the earlier wave are
 # moved to .wave/archive/. When that cannot be done as a whole, or a later step
 # fails before the new state is installed, the start is refused and they are put
-# back where they were.
+# back where they were. A start that was killed between two moves leaves a part
+# of the wave in the archive: the next start says so, and completes it under the
+# same name when nothing of that name stands in the way.
 #
 # This is a lifecycle script, not a hook: it prints plain human-readable
 # lines (never the hook JSON shapes in scripts/hooks/lib.sh), uses `set -u`
@@ -208,6 +211,29 @@ wv_lock_acquire || wv_die "could not take the wave lock $wave_dir/lock within 10
 # Agents of an earlier active wave that have not stopped; named after the start.
 prior_running=""
 
+# The name under which a start that was stopped left a part of this wave.
+part_base=""
+
+wv_archive_taken() {
+  # wv_archive_taken <name> -- true when the archive holds a part of a wave there.
+  local suffix
+  for suffix in approvals ledger.pending ledger.jsonl state.json; do
+    { [ ! -e "$1-$suffix" ] && [ ! -L "$1-$suffix" ]; } || return 0
+  done
+  return 1
+}
+
+wv_archive_part() {
+  # Sets $part_base. The state is moved last, so a name without one holds a part
+  # of the wave whose state is still in place.
+  local base="$wave_dir/archive/$prior_started" n=1
+  while wv_archive_taken "$base"; do
+    [ -e "$base-state.json" ] || [ -L "$base-state.json" ] || part_base="$base"
+    n=$((n + 1))
+    base="$wave_dir/archive/$prior_started.$n"
+  done
+}
+
 if [ -e "$state_file" ]; then
   prior_status="$(jq -r '.status // empty' "$state_file" 2>/dev/null)"
   prior_started="$(jq -r '.started // empty' "$state_file" 2>/dev/null)"
@@ -215,17 +241,19 @@ if [ -e "$state_file" ]; then
     wv_lock_release
     wv_die "$state_file exists and is not valid JSON; remove or repair it by hand before running wave-init.sh"
   fi
-  if [ "$prior_status" = "active" ] && [ "$force" != "1" ]; then
-    wv_lock_release
-    wv_die "an active wave already exists at $state_file; run scripts/wave-close.sh first, or pass --force"
-  fi
-  if [ "$prior_status" = "active" ]; then
-    prior_running="$(jq -r '[(.active // {}) | to_entries[] | select((.value.status? // "") != "stopped") | .key] | join(", ")' "$state_file" 2>/dev/null)"
-  fi
   # The start time names files of the archive, so it must be usable in a name.
   case "$prior_started" in
     ''|*[!A-Za-z0-9:._+-]*) prior_started="unknown-$(date -u +%Y%m%dT%H%M%SZ)" ;;
   esac
+  [ "${#prior_started}" -le 64 ] || prior_started="unknown-$(date -u +%Y%m%dT%H%M%SZ)"
+  wv_archive_part
+  if [ "$prior_status" = "active" ] && [ "$force" != "1" ]; then
+    wv_lock_release
+    wv_die "an active wave already exists at $state_file; run scripts/wave-close.sh first, or pass --force${part_base:+; a start that did not end has already moved a part of that wave to $part_base-*}"
+  fi
+  if [ "$prior_status" = "active" ]; then
+    prior_running="$(jq -r '[(.active // {}) | to_entries[] | select((.value.status? // "") != "stopped") | .key] | join(", ")' "$state_file" 2>/dev/null)"
+  fi
 fi
 
 # Set when the step below found something of an earlier wave.
@@ -244,26 +272,31 @@ moved_to=()
 archive_base=""
 archive_made=0
 archive_copy=""
+# The earlier ledger with its waiting lines, built beside them; it replaces the
+# archived ledger only once the new state is installed.
+ledger_join=""
 
 wv_start_refuse() {
   # wv_start_refuse <what failed> <what the user can do> -- the one way out once
   # something may have been moved: put back, release the lock, refuse. Nothing
   # that is there again is replaced.
   local msg="$1" todo="$2" i left="" again="" each="the two"
+  [ -z "$ledger_join" ] || rm -f -- "$ledger_join"
   for ((i = ${#moved_from[@]} - 1; i >= 0; i--)); do
     if [ -e "${moved_from[i]}" ] || [ -L "${moved_from[i]}" ]; then
       [ -z "$again" ] || each="each pair"
       again="${again:+$again, }${moved_from[i]} (the earlier one is at ${moved_to[i]})"
     else
-      mv -- "${moved_to[i]}" "${moved_from[i]}" 2>/dev/null || left="$left ${moved_to[i]}"
+      mv -- "${moved_to[i]}" "${moved_from[i]}" 2>/dev/null \
+        || left="${left:+$left, }${moved_to[i]} to ${moved_from[i]}"
     fi
   done
   if [ -n "$archive_base" ]; then
-    rmdir -- "$archive_base-approvals" 2>/dev/null
+    rmdir -- "$archive_base-approvals" "$archive_base-ledger.pending" 2>/dev/null
   fi
   [ "$archive_made" = "0" ] || rmdir -- "$wave_dir/archive" 2>/dev/null
   [ -z "$archive_copy" ] || msg="$msg; a copy is at $archive_copy"
-  [ -z "$left" ] || msg="$msg; could not put back:$left; move these back below $wave_dir by hand"
+  [ -z "$left" ] || msg="$msg; could not put back: $left; move these back by hand"
   if [ -n "$again" ]; then
     msg="$msg; not put back, because there is a file again: $again: compare $each, then start again"
   elif [ -n "$left" ]; then
@@ -282,8 +315,10 @@ wv_start_refuse() {
 wv_archive_move() {
   # wv_archive_move <file> <full target name> -- one move of the step below,
   # noted in moved_from and moved_to so that it can be put back. After a failure,
-  # which its `failed` and `failed_in` say, nothing more is moved. A target that
-  # exists after a failure holds a copy, whole or in part.
+  # which its `failed` and `failed_in` say, nothing more is moved. A plain file
+  # that is still at its place was not moved: what was made of it at the target
+  # is removed, so that no later start takes a cut copy for a part. A target
+  # that exists after that holds a copy, whole or in part.
   local err
   [ -z "$failed" ] || return 0
   if err="$(mv -- "$1" "$2" 2>&1)"; then
@@ -292,6 +327,8 @@ wv_archive_move() {
   else
     failed="could not move $1 to $2: ${err%%$'\n'*}"
     failed_in="${1%/*}"
+    # The target name was free before the move.
+    if [ -f "$1" ] && [ ! -L "$1" ]; then rm -f -- "$2" 2>/dev/null; fi
     if [ -e "$2" ] || [ -L "$2" ]; then archive_copy="$2"; fi
   fi
 }
@@ -305,7 +342,7 @@ wv_archive_move() {
 wv_archive_earlier_wave() {
   local approvals="$wave_dir/approvals" ledger="$wave_dir/ledger.jsonl"
   local spool="$wave_dir/ledger.pending" archive="$wave_dir/archive"
-  local entry stamp base n=1 err="" failed="" failed_in=""
+  local entry stamp base n=1 err="" failed="" failed_in="" todo held
   local -a found=() pending=()
 
   if [ -e "$approvals" ] || [ -L "$approvals" ]; then
@@ -316,6 +353,8 @@ wv_archive_earlier_wave() {
       wv_archive_refuse "cannot list $approvals: make it readable and writable, then start again"
     fi
     [ -w "$approvals" ] || wv_archive_refuse "cannot move files out of $approvals: make it writable, then start again"
+    # With dotglob set from outside, the first pattern would list hidden files too.
+    shopt -u dotglob
     for entry in "$approvals"/* "$approvals"/.[!.]* "$approvals"/..?*; do
       [ -e "$entry" ] || [ -L "$entry" ] || continue
       [ "${entry##*/}" != "scope.md" ] || continue
@@ -343,6 +382,7 @@ wv_archive_earlier_wave() {
     fi
     for entry in "$spool"/*.json; do
       [ -f "$entry" ] || continue
+      [ ! -L "$entry" ] || wv_archive_refuse "$entry is a link: put a real file there or move it away, then start again"
       [ -r "$entry" ] || wv_archive_refuse "cannot read $entry: make it readable, then start again"
       pending+=("$entry")
     done
@@ -368,29 +408,35 @@ wv_archive_earlier_wave() {
     wv_archive_refuse "cannot make $archive: ${err%%$'\n'*}: make $wave_dir writable, then start again"
   fi
 
-  # Drained the way the hooks drain them; the lock is already held.
-  if [ "${#pending[@]}" -gt 0 ]; then
-    wv_ledger_drain_locked
+  # One name for the parts of a wave; nothing that is there is replaced. A part
+  # that a stopped start left is completed, unless a file of this one is in it.
+  base="$part_base"
+  if [ -n "$base" ]; then
+    for entry in "$base-approvals" "$base-ledger.pending"; do
+      { [ ! -e "$entry" ] && [ ! -L "$entry" ]; } || { [ -d "$entry" ] && [ ! -L "$entry" ]; } || base=""
+    done
+  fi
+  if [ -n "$base" ]; then
+    for entry in "${found[@]}"; do
+      [ ! -e "$part_base-approvals/${entry##*/}" ] && [ ! -L "$part_base-approvals/${entry##*/}" ] || base=""
+    done
     for entry in "${pending[@]}"; do
-      [ -e "$entry" ] || continue
-      [ "$archive_made" = "0" ] || rmdir -- "$archive" 2>/dev/null
-      wv_archive_refuse "could not add the pending ledger line $entry to $ledger: make $ledger and $spool writable, then start again"
+      [ ! -e "$part_base-ledger.pending/${entry##*/}" ] || base=""
+    done
+    [ ! -e "$ledger" ] || { [ ! -e "$part_base-ledger.jsonl" ] && [ ! -L "$part_base-ledger.jsonl" ]; } || base=""
+  fi
+  if [ -z "$base" ]; then
+    stamp="${prior_started:-unknown-$(date -u +%Y%m%dT%H%M%SZ)}"
+    base="$archive/$stamp"
+    while wv_archive_taken "$base"; do
+      n=$((n + 1))
+      base="$archive/$stamp.$n"
     done
   fi
 
-  # One name for the three parts of a wave; nothing that is there is replaced.
-  stamp="${prior_started:-unknown-$(date -u +%Y%m%dT%H%M%SZ)}"
-  base="$archive/$stamp"
-  while [ -e "$base-approvals" ] || [ -L "$base-approvals" ] \
-    || [ -e "$base-ledger.jsonl" ] || [ -L "$base-ledger.jsonl" ] \
-    || [ -e "$base-state.json" ] || [ -L "$base-state.json" ]; do
-    n=$((n + 1))
-    base="$archive/$stamp.$n"
-  done
-
   archive_base="$base"
   if [ "${#found[@]}" -gt 0 ]; then
-    if ! err="$(mkdir -- "$base-approvals" 2>&1)"; then
+    if [ ! -d "$base-approvals" ] && ! err="$(mkdir -- "$base-approvals" 2>&1)"; then
       failed="cannot make $base-approvals: ${err%%$'\n'*}"
       failed_in="$approvals"
     fi
@@ -398,17 +444,59 @@ wv_archive_earlier_wave() {
       wv_archive_move "$entry" "$base-approvals/${entry##*/}"
     done
   fi
+  # The waiting lines are moved like the other parts, so they can be put back; a
+  # line a hook writes from now on makes a new file and is not lost.
+  held="$base-ledger.pending"
+  if [ "${#pending[@]}" -gt 0 ] && [ -z "$failed" ]; then
+    if [ ! -d "$held" ] && ! err="$(mkdir -- "$held" 2>&1)"; then
+      failed="cannot make $held: ${err%%$'\n'*}"
+      failed_in="$spool"
+    fi
+    for entry in "${pending[@]}"; do
+      wv_archive_move "$entry" "$held/${entry##*/}"
+    done
+  fi
   [ ! -e "$ledger" ] || wv_archive_move "$ledger" "$base-ledger.jsonl"
   # The state goes last: a start that is stopped before this leaves it in place.
   [ ! -e "$state_file" ] || wv_archive_move "$state_file" "$base-state.json"
 
-  [ -z "$failed" ] || wv_start_refuse "$failed" "make $failed_in and $archive writable"
+  if [ -n "$failed" ]; then
+    todo="remove the cause"
+    case "$failed" in *'Permission denied'*) todo="make $failed_in and $archive writable" ;; esac
+    wv_start_refuse "$failed" "$todo"
+  fi
+
+  [ -d "$held" ] || return 0
+  ledger_join="$held/.joined"
+  err="$({ : > "$ledger_join"; } 2>&1)" \
+    || wv_start_refuse "cannot write $ledger_join: ${err%%$'\n'*}" "remove the cause"
+  for entry in "$base-ledger.jsonl" "$held"/*.json; do
+    [ -f "$entry" ] || continue
+    err="$({ cat -- "$entry" >> "$ledger_join" \
+      && { [ -z "$(tail -c 1 "$ledger_join")" ] || printf '\n' >> "$ledger_join"; }; } 2>&1)" \
+      || wv_start_refuse "could not add the waiting ledger line file $entry to $ledger_join: ${err%%$'\n'*}" "remove the cause"
+  done
 }
 
 wv_archive_report() {
   # One line for each part that was moved, read from the list of the moves made.
   # Called once the new state is installed: a refused start archived nothing.
-  local i said=0
+  local i said=0 err=""
+  [ -z "$part_base" ] \
+    || printf 'wave-init.sh: a part of the earlier wave was already in the archive as %s-*, left by a start that did not end\n' "$part_base" >&2
+  if [ -n "$ledger_join" ]; then
+    if err="$(mv -f -- "$ledger_join" "$archive_base-ledger.jsonl" 2>&1)"; then
+      rm -f -- "$archive_base-ledger.pending"/*.json
+      rmdir -- "$archive_base-ledger.pending" 2>/dev/null
+      case " ${moved_to[*]} " in
+        *" $archive_base-ledger.jsonl "*) : ;;
+        *) moved_to+=("$archive_base-ledger.jsonl") ;;
+      esac
+    else
+      printf 'wave-init.sh: could not write %s: %s; the earlier ledger lines that were waiting are in %s/\n' \
+        "$archive_base-ledger.jsonl" "${err%%$'\n'*}" "$archive_base-ledger.pending" >&2
+    fi
+  fi
   for ((i = 0; i < ${#moved_to[@]}; i++)); do
     case "${moved_to[i]}" in
       "$archive_base-approvals"/*)
@@ -788,6 +876,11 @@ wv_lessons_archive_blocks() {
     fi
   done
   [ "${#blocks[@]}" -gt 0 ] || return 0
+  # Behind a link the files are not this wave folder's to take.
+  if [ -L "$wave_dir/reports" ]; then
+    wv_lessons_note "$wave_dir/reports is a link, so the saved blocks behind it are left where they are; put a real folder there to have them archived"
+    return 0
+  fi
   target="$wave_dir/archive/${prior_started:-unknown-$(date -u +%Y%m%dT%H%M%SZ)}-lessons.md"
   if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
     cause="$target is not a regular file"

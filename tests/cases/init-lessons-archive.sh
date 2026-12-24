@@ -302,6 +302,27 @@ refusal() {
   outcome
 }
 
+sc_link_reports() {
+  # A reports folder that is a link: nothing is taken out of the folder it
+  # names, the start says so and runs. A real folder is emptied (sc_blocks).
+  local out before
+  closed_wave
+  out="$(realpath "$(mktemp -d "$work/elsewhere.XXXXXX")")"
+  printf 'LESSONS: wave=9 applied=L-0001\n' > "$out/BC-lessons.md"
+  printf 'a report of another work tree\n' > "$out/AC-lead-x.md"
+  rm -rf "$P/.wave/reports"
+  ln -s "$out" "$P/.wave/reports"
+  before="$(cd "$out" && sha256sum ./*)"
+  start 2 --mode full
+  [ "$START_RC" = "0" ] || bad REPORTS-LINK "the start ended $START_RC: $START_ERR"
+  [ "$before" = "$(cd "$out" && sha256sum ./* 2>/dev/null)" ] \
+    || bad REPORTS-LINK "a file was taken out of the folder behind the link; it holds [$(ls -A "$out" | tr '\n' ' ')]"
+  [ -z "$(lessons_files)" ] || bad REPORTS-LINK "blocks from behind the link were archived"
+  command grep -F -- "$P/.wave/reports" "$work/start.err" | command grep -qF 'link' \
+    || bad REPORTS-LINK "no line says that $P/.wave/reports is a link: [$START_ERR]"
+  outcome
+}
+
 sc_refused() {
   closed_wave
   edit_state '.status = "active"'
@@ -443,12 +464,14 @@ sc_three() {
 }
 
 # ---- the real scripts ------------------------------------------------------
-for sc in sc_none sc_blocks sc_unknown sc_unwritable sc_refused sc_same sc_three; do
+link_red=""
+for sc in sc_none sc_blocks sc_unknown sc_unwritable sc_link_reports sc_refused sc_same sc_three; do
   : > "$PROB"; : > "$OUT"
   "$sc"
   cp "$OUT" "$work/real-$sc.out"
   while IFS= read -r line; do
     fail "real scripts: $line"
+    [ "$sc" != "sc_link_reports" ] || link_red=1
   done < "$PROB"
 done
 
@@ -600,6 +623,17 @@ fi
 exit $rc
 EOF
 judge overwritten sc_same SAME
+
+# the link is followed: a block behind it is taken out. Judged only when the
+# real script leaves it, for else the two behave alike.
+plant_tree link-followed <<'EOF'
+bash "$real" "$@"; rc=$?
+if [ "$rc" = "0" ] && [ -L .wave/reports ]; then
+  for f in .wave/reports/*-lessons.md; do [ -f "$f" ] && mv "$f" .wave/archive/followed-lessons.md; done
+fi
+exit $rc
+EOF
+[ -n "$link_red" ] || judge link-followed sc_link_reports REPORTS-LINK
 
 # blank lines at the end of a block are dropped
 plant_tree blank-ends <<'EOF'
