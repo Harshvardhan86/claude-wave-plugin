@@ -573,6 +573,18 @@ if near_copy "${FULL_TOPIC[@]}"; then
     *) fail 'near, a full topic: equal scores are not ordered by id' ;;
   esac
 fi
+# a trigger over the field limit takes no part in the score and is not printed
+long_trigger="When $(printf 'cedar %.0s' {1..200})ends"
+if near_copy "L-9001|$long_trigger|Compare both copies before merging." \
+  'L-9002|When amber violet report arrives|Compare both copies before filing.'; then
+  lessons_run "$near_root" near "$first_topic"
+  near_clean 'near, an over-long trigger' 2
+  command grep -q '^NEAR [0-9]* L-9001 L-9002: ' "$LESSONS_OUT" || fail 'near, an over-long trigger: the pair is not listed'
+  longest="$(command grep '^NEAR ' "$LESSONS_OUT" | awk '{ if (length($0) > n) n = length($0) } END { print n + 0 }')"
+  [ "$longest" -le 300 ] || fail "near, an over-long trigger: it is printed, in a line of $longest characters"
+else
+  fail 'near, an over-long trigger: could not be set up'
+fi
 stops 'near, a topic without a file' in-missing '' '' "$repo" near no-such-topic
 
 # ---- nothing is written (AC-L101, N14) --------------------------------------------
@@ -1032,6 +1044,77 @@ else
   fail 'CHK-03: could not be set up'
 fi
 
+# ---- words --write says what became of the list when its output is lost --------------------
+#
+# The first leg loses the NEW lines: nothing is replaced. The stand-in loads the
+# real checker and lets the first write through, so only the RESULT line is lost:
+# by then the list is replaced.
+cat > "$LESSONS_TMP/second-write-lost.py" <<'PY'
+import errno
+import importlib.util
+import os
+import sys
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("checker", sys.argv[1])
+checker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(checker)
+
+
+class Stream:
+    """Standard output that takes one write and is full from then on."""
+
+    def __init__(self):
+        self.buffer = self
+        self.writes = 0
+        self.sink = os.open(os.devnull, os.O_WRONLY)
+
+    def write(self, data):
+        self.writes += 1
+        if self.writes > 1:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+    def flush(self):
+        pass
+
+    def fileno(self):
+        return self.sink
+
+
+sys.stdout = Stream()
+sys.exit(checker.main(sys.argv[2:]))
+PY
+second_write_lost() {
+  # second_write_lost <root> -- words --write; sets got, standard error in lost-err
+  python3 -I "$LESSONS_TMP/second-write-lost.py" "$LESSONS_CHECK" --root "$1" words --write \
+    2> "$LESSONS_TMP/lost-err" < /dev/null
+  got=$?
+}
+says() { command grep -qF "$1" "$LESSONS_TMP/lost-err"; }
+root="$(full)" || lessons_done 1
+list="$root/tests/generated/lesson-words.txt"
+if lessons_copy_clean "$root" words; then
+  new_dir
+  cp "$list" "$dir/list-whole"
+  if shape "$list" 'lines = s.read(p).split(b"\n"); del lines[0]; s.write(p, b"\n".join(lines))'; then
+    cp "$list" "$dir/list-before"
+    lost_reader 'SC2-02 words --write, the NEW lines are lost' --root "$root" words --write
+    says 'the word list was not changed' ||
+      fail "SC2-02: the NEW lines are lost and the message does not say that the word list was not changed: $(cat "$LESSONS_TMP/lost-err")"
+    cmp -s "$dir/list-before" "$list" || fail 'SC2-02: the NEW lines are lost and the word list was replaced'
+    second_write_lost "$root"
+    [ "$got" = 1 ] || fail "SC2-02: only the RESULT line is lost: want exit 1, got $got"
+    cmp -s "$dir/list-whole" "$list" || fail 'SC2-02: only the RESULT line is lost: the list was not replaced, so the leg proves nothing'
+    says 'the word list was written' ||
+      fail "SC2-02: only the RESULT line is lost and the message does not say that the word list was written: $(cat "$LESSONS_TMP/lost-err")"
+    second_write_lost "$root"
+    [ "$got" = 1 ] || fail "SC2-02 control, a list that is up to date: want exit 1, got $got"
+    ! says 'the word list was written' || fail 'SC2-02 control: nothing was written and the message says so'
+  fi
+else
+  fail 'SC2-02: could not be set up'
+fi
+
 # ---- a file that may not be read is in-unreadable, never absent (CHK-07, SE2-17) ----------
 locked_run() {
   # locked_run <label> <path to lock> <root> <mode> [args] -- with that path
@@ -1082,6 +1165,45 @@ else
   project_text > "$dir/work/docs/wave-lessons.md"
   project_text > "$dir/work/.wave/lessons.md"
   locked_run 'CHK-07 the other place of the project file shut' "$dir/work/.wave" "$root" project "$dir/work/docs/wave-lessons.md"
+  # a skill folder behind a shut folder is said to be there, not left out
+  root="$(full)" || lessons_done 1
+  mkdir -p "$dir/vault/inner"
+  if lessons_copy_clean "$root" pointers && ln -s "$dir/vault/inner" "$root/skills/zz-sample"; then
+    lessons_run "$root" pointers
+    lessons_expect_fault pointers ptr-skill-unlisted skills/zz-sample 0 ||
+      fail 'SC2-07 control, a linked skill folder that can be reached: want one ptr-skill-unlisted'
+    chmod 000 "$dir/vault"
+    lessons_run "$root" pointers
+    chmod 755 "$dir/vault"
+    run_shape || fail "SC2-07 a skill folder behind a shut folder: $WHY"
+    lessons_expect_has_fault in-unreadable skills/zz-sample 0 ||
+      fail 'SC2-07 a skill folder behind a shut folder is left out without a word'
+  else
+    fail 'SC2-07 a skill folder behind a shut folder: could not be set up'
+  fi
+fi
+
+# ---- a path that is there and leads nowhere, or is a file, is not passed over ----------------
+root="$(full)" || lessons_done 1
+if lessons_copy_clean "$root" ids && mkdir "$root/skills/zz-sample"; then
+  lessons_run "$root" ids
+  lessons_expect_clean ids || fail 'SC2-06 control, a skill folder without SKILL.md: not clean'
+  ln -s no-such-file "$root/skills/zz-sample/SKILL.md"
+  lessons_run "$root" ids
+  lessons_expect_fault ids in-missing skills/zz-sample/SKILL.md 0 ||
+    fail 'SC2-06 a SKILL.md that is a link to nowhere is left out without a word'
+else
+  fail 'SC2-06: could not be set up'
+fi
+root="$(full)" || lessons_done 1
+if lessons_copy_clean "$root" pointers && rm -rf "$root/skills" && printf 'a file\n' > "$root/skills"; then
+  lessons_run "$root" pointers
+  run_shape || fail "SC2-07 a file in place of skills: $WHY"
+  lessons_expect_has_fault in-unreadable skills 0 || fail 'SC2-07 a file in place of skills: want in-unreadable for skills'
+  ! command grep -q '^FAULT in-missing skills:0:' "$LESSONS_OUT" ||
+    fail 'SC2-07 a file in place of skills is called not found'
+else
+  fail 'SC2-07 a file in place of skills: could not be set up'
 fi
 
 # ---- a byte order mark is named (CHK-08) ---------------------------------------------------
@@ -1130,8 +1252,13 @@ zero_in_retired() {
 }
 zero_in_retired 'CHK-11 the next free id L-0000' \
   'lines = s.read(p).split(b"\n"); lines[0] = b"next\tL-0000"; s.write(p, b"\n".join(lines))' 1
+lessons_expect_names L-0000 || fail 'SC2-08 the next free id L-0000: the message does not name L-0000 as the cause'
 zero_in_retired 'CHK-11 a retired id L-0000' \
   's.write(p, s.read(p).rstrip(b"\n") + b"\nL-0000\tv0.0.0\tdropped\n")' last
+lessons_expect_names L-0000 || fail 'SC2-08 a retired id L-0000: the message does not name L-0000 as the cause'
+zero_in_retired 'SC2-08 control, a retired line with two columns' \
+  's.write(p, s.read(p).rstrip(b"\n") + b"\nL-0000\tdropped\n")' last
+! command grep -q '^FAULT .*L-0000' "$LESSONS_OUT" || fail 'SC2-08 control: a line that has not the form is blamed on L-0000'
 
 # ---- the catalogue changes during a run (CHK-12) ----------------------------------------------
 #

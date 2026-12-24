@@ -489,6 +489,67 @@ else
   fail 'write W6: could not be set up'
 fi
 
+# ---- a field over the limit: nothing is called unused, nothing is rewritten ---
+#
+# mirelight stands only in the over-long check of line 6 and is listed.
+long_only() {
+  local filler
+  filler="$(printf 'and %.0s' {1..260})"
+  hand_new && lessons_copy_clean "$HAND" words &&
+    change_text "$HAND/$ALPHA" 6 'Quillon does.' "Quillon does mirelight $filler." &&
+    lessons_plant "$HAND/$LIST" <<'PY'
+import sys
+path = sys.argv[1]
+words = open(path, "rb").read().split()
+open(path, "wb").write(b"".join(w + b"\n" for w in sorted(words + [b"mirelight"])))
+PY
+}
+if long_only; then
+  lessons_run "$HAND" words
+  lessons_expect_fault words wrd-field-long "$ALPHA" 6 ||
+    fail 'SC2-03: a word that stands only in an over-long field: want the one fault wrd-field-long'
+else
+  fail 'SC2-03: could not be set up'
+fi
+if long_only && edit_list "$HAND" remove brimstar; then
+  stamp="$(list_stamp "$HAND")"
+  lessons_run "$HAND" words --write
+  lessons_expect_has_fault wrd-field-long "$ALPHA" 6 || fail 'write, an over-long field: want wrd-field-long'
+  [ "$(lessons_exit_code)" = 1 ] || fail 'write, an over-long field: does not end with 1'
+  [ "$(list_stamp "$HAND")" = "$stamp" ] || fail 'write, an over-long field: the word list was rewritten without the words of that field'
+  ! command grep -q '^GONE ' "$LESSONS_OUT" || fail 'write, an over-long field: a word of that field is printed as GONE'
+else
+  fail 'write, an over-long field: could not be set up'
+fi
+
+# ---- a byte order mark before the first listed word ---------------------------
+marked_list() {
+  hand_new && lessons_copy_clean "$HAND" words && lessons_plant "$HAND/$LIST" <<'PY'
+import sys
+path = sys.argv[1]
+data = open(path, "rb").read()
+open(path, "wb").write(b"\xef\xbb\xbf" + data)
+PY
+}
+if marked_list; then
+  lessons_run "$HAND" words
+  lessons_expect_fault words wrd-list-form "$LIST" 1 || fail 'SC2-04: a mark before the first listed word: want the one fault wrd-list-form'
+  stale 'SC2-04 (a byte order mark, no new word)' ''
+else
+  fail 'SC2-04: could not be set up'
+fi
+
+# ---- a list that is a link stays one ------------------------------------------
+if hand_new && lessons_copy_clean "$HAND" words && edit_list "$HAND" remove brimstar &&
+  mv "$HAND/$LIST" "$HAND/linked-words.txt" && ln -s ../../linked-words.txt "$HAND/$LIST"; then
+  lessons_run "$HAND" words --write
+  [ "$(lessons_exit_code)" = 0 ] || fail 'write, a linked list: does not end with 0'
+  [ -L "$HAND/$LIST" ] || fail 'write, a linked list: the link was replaced by a file'
+  cmp -s "$HAND/linked-words.txt" "$EXPECT_LIST" || fail 'write, a linked list: the file it points to was not brought up to date'
+else
+  fail 'write, a linked list: could not be set up'
+fi
+
 # ---- N1, N46: the write checks can fail --------------------------------------
 #
 # Each stand-in runs the real checker and then spoils one thing. The pass-through

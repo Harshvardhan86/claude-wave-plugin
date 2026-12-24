@@ -7,7 +7,8 @@ Modes: format ids topics size words hygiene pointers block project near all.
 Every mode only reads; `words --write` alone rewrites the word list, and only
 after its NEW and GONE lines are printed.
 Exit code 0 without a fault, 1 otherwise. The last output line is RESULT. When
-the output cannot be written, the exit code is 1 and there may be no RESULT.
+the output cannot be written, the exit code is 1 and there may be no RESULT;
+`words --write` then says whether the word list was written.
 
 Rules that hold across the modes:
 - A path that exists and cannot be opened, entered or listed is in-unreadable,
@@ -16,7 +17,8 @@ Rules that hold across the modes:
 - L-0000 is not an id (ids-zero, ids-retired-form).
 - A field (trigger, check, reason, question) of more than 1000 characters is a
   fault (hyg-field-long, wrd-field-long) and no pattern of those modes is
-  applied to it; `near` leaves it out.
+  applied to it; `near` leaves it out of the score and does not print it,
+  `words` calls no word unused then, and `words --write` writes nothing.
 - In the header of a project file two things are prj-heading: a line that looks
   like an entry heading (its id has a dash after the P or at least three digits)
   and does not start with "### ", and a line that starts with "- Check: " before
@@ -28,6 +30,7 @@ import re
 import stat
 import sys
 import tempfile
+import warnings
 
 MODES = ("format", "ids", "topics", "size", "words", "hygiene", "pointers", "block",
          "project", "near", "all")
@@ -84,8 +87,9 @@ def quoted(thing):
     return "`%s`" % thing
 
 
-def emit(rows):
-    """Write the rows and flush them; False when the output is lost."""
+def emit(rows, state=""):
+    """Write the rows and flush them; False when the output is lost. `state`
+    then ends the message: what became of a file the run writes."""
     data = b"".join(ascii_line(row) + b"\n" for row in rows)
     try:
         if sys.stdout is None:
@@ -93,19 +97,19 @@ def emit(rows):
         sys.stdout.buffer.write(data)
         sys.stdout.flush()
     except OSError as error:
-        lose_output(error)
+        lose_output(error, state)
         return False
     return True
 
 
-def lose_output(error):
+def lose_output(error, state):
     """Say once that the output is lost, and let nothing fail on it again."""
     if sys.stdout is not None:
         # What is still buffered is flushed when Python ends.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     try:
-        sys.stderr.buffer.write(ascii_line("check.py: the output could not be written: %s"
-                                           % (error.strerror or error)) + b"\n")
+        sys.stderr.buffer.write(ascii_line("check.py: the output could not be written: %s%s"
+                                           % (error.strerror or error, state)) + b"\n")
         sys.stderr.flush()
     except (OSError, AttributeError):
         # Standard error is lost too and the exit code alone tells. What it
@@ -124,6 +128,7 @@ class Out:
         self.entries = 0
         self.marked = set()      # files that start with a byte order mark
         self.lost = False        # the output could not be written
+        self.list_state = ""     # of `words --write`: what became of the word list
 
     def fault(self, code, path, line, message):
         self.faults.add((path, line, code, message))
@@ -135,6 +140,7 @@ class Out:
         self.entries = max(self.entries, other.entries)
         self.marked |= other.marked
         self.lost = self.lost or other.lost
+        self.list_state = self.list_state or other.list_state
 
     def write(self, mode):
         if self.lost:
@@ -146,7 +152,7 @@ class Out:
             rows.append("FAULT %s %s:%d: %s" % (code, path, line, message))
         rows.append("RESULT %s faults=%d files=%d entries=%d"
                     % (mode, len(self.faults), self.files, self.entries))
-        if not emit(rows):
+        if not emit(rows, self.list_state):
             return 1
         return 1 if self.faults else 0
 
@@ -217,7 +223,8 @@ class Inputs:
             self.fault("in-unreadable", rel, "cannot read: %s" % reason)
             return None
         if status is None:
-            self.fault("in-missing", rel, "file not found")
+            link = ": the link leads nowhere" if os.path.islink(full) else ""
+            self.fault("in-missing", rel, "file not found" + link)
             return None
         if not stat.S_ISREG(status.st_mode):
             self.fault("in-unreadable", rel, "cannot read: not a regular file")
@@ -238,12 +245,17 @@ class Inputs:
 
     def names(self, rel):
         """The entries of a folder that do not start with a dot, sorted; None
-        when there is no such folder. A folder that cannot be listed is an input
-        fault and gives UNLISTED."""
+        when there is no such folder. A folder that cannot be listed, or a file
+        in its place, is an input fault and gives UNLISTED."""
         try:
             return sorted(n for n in os.listdir(self.path(rel)) if not n.startswith("."))
-        except (FileNotFoundError, NotADirectoryError):
+        except FileNotFoundError:
             return None
+        except NotADirectoryError as error:
+            if look(self.path(rel))[0] is None:      # a file higher up: no such folder
+                return None
+            self.fault("in-unreadable", rel, "cannot read: %s" % error.strerror)
+            return UNLISTED
         except OSError as error:
             self.fault("in-unreadable", rel, "cannot read: %s" % error.strerror)
             return UNLISTED
@@ -325,7 +337,8 @@ def expand(inputs, pattern):
     names = names or []
     if rest.startswith("/"):
         paths = [folder + "/" + n + rest for n in names]
-        return [p for p in paths if there(inputs.path(p))]
+        # A link that leads nowhere is kept: reading it says so.
+        return [p for p in paths if os.path.lexists(inputs.path(p)) or there(inputs.path(p))]
     return [folder + "/" + n for n in names if n.endswith(rest)]
 
 
@@ -546,22 +559,26 @@ def mode_format(inputs, out):
 
 def read_retired(text, out):
     """(next free number or None, [(line, id, became)]) of the well-formed lines."""
+    zero = "%s is not an id: ids start at 1" % quoted(NO_ID)
     first = re.match(r"next\t(L-[0-9]{4})\Z", text.line(1) or "")
-    if first and first.group(1) == NO_ID:
-        first = None
     if not first:
         out.fault("ids-retired-form", RETIRED_FILE, 1, "line 1 is not `next`, a tab and an id")
+    elif first.group(1) == NO_ID:
+        out.fault("ids-retired-form", RETIRED_FILE, 1, zero)
+        first = None
     rows = []
     for number, line in table_lines(text):
         if number == 1:
             continue
         columns = line.split("\t")
-        if (len(columns) == 3 and all(c.strip() for c in columns)
-                and re.match(r"L-[0-9]{4}\Z", columns[0]) and columns[0] != NO_ID):
-            rows.append((number, columns[0], columns[2]))
-        else:
+        if not (len(columns) == 3 and all(c.strip() for c in columns)
+                and re.match(r"L-[0-9]{4}\Z", columns[0])):
             out.fault("ids-retired-form", RETIRED_FILE, number,
                       "not an id and three columns, each filled")
+        elif columns[0] == NO_ID:
+            out.fault("ids-retired-form", RETIRED_FILE, number, zero)
+        else:
+            rows.append((number, columns[0], columns[2]))
     return (int(first.group(1)[2:]) if first else None), rows
 
 
@@ -854,9 +871,12 @@ def catalogue_words(topics, out):
 
 
 def listed_words(text):
-    """{word: first line} of the list, lines that are not one word left out."""
+    """{word: first line} of the list, lines that are not one word left out. A
+    byte order mark before the first line is no part of its word."""
     listed = {}
     for number, line in enumerate(text.lines, 1):
+        if number == 1 and line.startswith("\ufeff"):
+            line = line[1:]
         if is_word(line):
             listed.setdefault(line, number)
     return listed
@@ -895,12 +915,16 @@ def mode_words(inputs, out):
     for word in set(used) - set(listed):
         rel, line, name, _field = used[word]
         out.fault("wrd-new", rel, line, "%s in entry %s is not in the word list" % (quoted(word), quoted(name)))
-    for word in set(listed) - set(used):
-        out.fault("wrd-unused", WORDS_FILE, listed[word], "%s is in no entry" % quoted(word))
+    # A word of a field that was left out would be called unused.
+    if not any(code == "wrd-field-long" for _path, _line, code, _message in out.faults):
+        for word in set(listed) - set(used):
+            out.fault("wrd-unused", WORDS_FILE, listed[word], "%s is in no entry" % quoted(word))
 
 
 def replace_file(path, data):
-    """Write through a temporary file, so a stopped run leaves the old file."""
+    """Write through a temporary file, so a stopped run leaves the old file. A
+    link stays one: the file it points to is written."""
+    path = os.path.realpath(path)
     folder = os.path.dirname(path)
     os.makedirs(folder, exist_ok=True)
     if os.path.exists(path):
@@ -926,18 +950,22 @@ def mode_write_words(inputs, out):
     inputs.stop()
     count(out, topics)
     used = catalogue_words(topics, out)
+    out.list_state = "; the word list was not changed"
+    if out.faults:
+        return      # a field was left out: its words would be taken off the list
     listed = listed_words(text) if text else {}
     wanted = "".join(word + "\n" for word in sorted(used))
     changes = ["NEW %s %s:%d: %s: %s" % ((word,) + used[word])
                for word in sorted(set(used) - set(listed))]
     changes += ["GONE " + word for word in sorted(set(listed) - set(used))]
     # Printed before the list is replaced: a second run would not tell them again.
-    if not emit(changes):
+    if not emit(changes, out.list_state):
         out.lost = True
         return
     if text is None or text.text != wanted:
         try:
             replace_file(inputs.path(WORDS_FILE), wanted.encode("utf-8"))
+            out.list_state = "; the word list was written"
         except OSError as error:
             out.fault("in-unreadable", WORDS_FILE, 0, "cannot write: %s" % error.strerror)
 
@@ -1258,7 +1286,13 @@ def mode_pointers(inputs, out, serves):
     listed = inputs.names("skills")
     if listed is None:
         inputs.fault("in-missing", "skills", "file not found")
-    folders = [n for n in listed or [] if os.path.isdir(inputs.path("skills/" + n))]
+    folders = []
+    for name in listed or []:
+        status, reason = look(inputs.path("skills/" + name))
+        if reason:
+            inputs.fault("in-unreadable", "skills/" + name, "cannot read: %s" % reason)
+        elif status is not None and stat.S_ISDIR(status.st_mode):
+            folders.append(name)
     skills = {name: inputs.read("skills/%s/SKILL.md" % name) for name in serves
               if there(inputs.path("skills/%s/SKILL.md" % name))}
     inputs.stop()
@@ -1306,18 +1340,30 @@ MISSES_FIELDS = ["total", "new", "known", "covered", "single"]
 BRIEFS = ("Lessons, first reader:", "Lessons, later role:")
 
 
+# A named class, and the signs for a word or text boundary (`\<`, `\>`, `` \` ``,
+# `\'`): the hooks' engine reads them otherwise than Python does.
+OTHER_ENGINE = re.compile(r"(\[:[a-z]+:\])|(?<!\\)(?:\\\\)*(\\[<>`'])")
+
+
 def check_markers(rows, out):
     for number, row in rows:
         code, marker = row.get("code", ""), row.get("marker", "")
         if marker in ("", "-", "exists"):
             continue
-        try:
-            pattern = None if re.search(r"\[:[a-z]+:\]", marker) else re.compile(marker)
-        except re.error:
-            pattern = None
+        other = OTHER_ENGINE.search(marker)
+        pattern, why = None, ""
+        if other:
+            why = ": the hooks and this check read %s differently" % quoted(other.group(1) or other.group(2))
+        else:
+            try:
+                with warnings.catch_warnings():      # a warning is a refusal too
+                    warnings.simplefilter("error")
+                    pattern = re.compile(marker)
+            except (re.error, OverflowError, RecursionError, Warning):
+                pass
         if pattern is None:
             out.fault("blk-marker-unread", PHASES_FILE, number,
-                      "the marker of %s cannot be read" % quoted(code))
+                      "the marker of %s cannot be read%s" % (quoted(code), why))
             continue
         for form, samples in SAMPLES:
             if any(pattern.search(s) for s in samples):
@@ -1493,8 +1539,7 @@ def read_project(text, out):
                 entry.lines[match.group(1)] = (number, value[1:] if value.startswith(" ") else value)
             else:
                 stray(number, line)
-        else:
-            stray(number, line)
+        # Else: text below an unknown heading, which is reported itself.
     return entries, named
 
 
@@ -1551,11 +1596,16 @@ def check_second_file(given, out):
         if status is None or not stat.S_ISREG(status.st_mode):
             continue
         try:
+            if os.path.samefile(given, other):       # one place is a link to the other
+                continue
             with open(other, "rb") as handle:
                 first = handle.readline().rstrip(b"\r\n")
         except OSError as error:
             out.fault("in-unreadable", other, 0, "cannot read: %s" % error.strerror)
             continue
+        if first.startswith(BYTE_ORDER_MARK):
+            first = first[len(BYTE_ORDER_MARK):]
+            out.marked.add(other)
         if first == PROJECT_FIRST.encode("ascii"):
             out.fault("prj-second-file", other, 1, "two project lessons files: %s and %s"
                       % (quoted(LOCAL_PLACE), quoted(SHARED_PLACE)))
@@ -1617,7 +1667,10 @@ def mode_near(inputs, out, name):
         fields = [entry.trigger] + [t for _n, t in entry.checks]
         words = {w.lower() for f in fields if len(f) <= FIELD_LIMIT for w in WORD.findall(f)
                  if sum(c.isalpha() for c in w) >= 4}
-        bags.append((entry.id or "-", words, entry.trigger))
+        shown = entry.trigger
+        if len(shown) > FIELD_LIMIT:
+            shown = "(%s)" % too_long(shown)
+        bags.append((entry.id or "-", words, shown))
     pairs = []
     for index, first in enumerate(bags):
         for second in bags[index + 1:]:

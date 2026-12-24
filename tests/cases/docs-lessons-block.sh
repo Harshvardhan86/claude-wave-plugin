@@ -514,6 +514,32 @@ marker_fault "F71 marker on a filled CLEANUP line" '^CLEANUP wave=w[0-9]' 12 CLE
 marker_fault "F71 marker on a CLEANUP template in the last row" '^CLEANUP wave=<' last CLEANUP
 unread_fault "C23 a marker with a named class" '^[[:digit:]]+' 0
 unread_fault "C23 a marker that does not compile" '^(' last
+# A marker that the pattern engine cannot take, or takes with a warning, is
+# unread; so is one that the hooks' engine reads as something else.
+unread_fault "a marker with a repetition that is too large" 'a{99999999999}' 0
+unread_fault "a marker that compiles with a warning" '[[(]x' 0
+unread_fault "a marker with a word start of the other engine" '\<LESSONS:' 0
+unread_fault "a marker with a word end of the other engine" 'CLEANUP\>' 0
+unread_fault "a marker with a text start of the other engine" '\`LESSONS:' 0
+unread_fault "a marker with a text end of the other engine" "unread=<n>\\'" 0
+# An inline flag in the middle is an error from 3.11 on and only a warning
+# before; a python3.8, where there is one, shows the older behaviour.
+old_python="$(command -v python3.8)" || old_python=""
+if [ -z "$old_python" ]; then
+  printf 'block: no python3.8 here: skipped: a marker with a flag in the middle\n'
+else
+  begin 'a marker with a flag in the middle, under 3.8' && plant marker_replaced 'x(?i)y' 0 && {
+    "$old_python" -I "$LESSONS_CHECK" --root "$root" block > "$LESSONS_TMP/old-out" 2> "$LESSONS_TMP/old-err" < /dev/null
+    command grep -q '^FAULT blk-marker-unread hooks/phases.tsv:' "$LESSONS_TMP/old-out" ||
+      fail "planted fault $label: not blk-marker-unread: $(tail -n 1 "$LESSONS_TMP/old-out")"
+    [ ! -s "$LESSONS_TMP/old-err" ] || fail "planted fault $label: standard error is not empty"
+  }
+fi
+# The control: an escaped backslash before the same sign is the same to both.
+begin 'control, an escaped backslash before an angle bracket' && plant marker_replaced 'a\\<never' 0 && {
+  lessons_run "$root" block
+  lessons_expect_clean block || fail 'control, an escaped backslash before an angle bracket: the marker is refused'
+}
 
 plant_72_skill_field
 plant_72_field_order

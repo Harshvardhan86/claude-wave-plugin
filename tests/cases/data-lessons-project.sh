@@ -296,6 +296,11 @@ if edit 'i = at("- Why:"); L.insert(i + 1, L[i])'; then verdict prj-stray "$(lin
 begin 'prj-stray another section after an entry'
 if edit 'L.insert(at("- Guard:") + 1, "## Notes")'; then verdict prj-stray "$(line_of '## Notes')" '## Notes'; fi
 
+begin 'prj-stray text below a section that is not known'
+if edit 'i = at("- Guard:") + 1; L[i:i] = ["## Notes", "A first line.", "A second line.", "A third line."]'; then
+  verdict prj-stray "$(line_of '## Notes')" '## Notes'
+fi
+
 begin 'F81 an id used twice'
 printf '\n' >> "$file"
 passes 1
@@ -537,6 +542,33 @@ two_places 'F89 a relative path'
 write_example "$dir/.wave/lessons.md"
 passes 1 "$dir/.wave/lessons.md"
 if add_file "$dir/docs" wave-lessons.md; then second_file docs/wave-lessons.md .wave/lessons.md "$dir"; fi
+
+two_places 'a byte order mark before the first line of the second file'
+write_example "$dir/.wave/lessons.md"
+passes 1 "$dir/.wave/lessons.md"
+if add_file "$dir/docs" wave-lessons.md; then
+  { printf '\357\273\277'; cat "$dir/docs/wave-lessons.md"; } > "$dir/marked" && mv "$dir/marked" "$dir/docs/wave-lessons.md"
+  second_file "$dir/.wave/lessons.md" docs/wave-lessons.md
+  command grep -q '^FAULT prj-second-file .*byte order mark' "$LESSONS_OUT" || fail "$label: the fault does not name the byte order mark"
+fi
+
+two_places 'the local place is a link to the shared file'
+write_example "$dir/docs/wave-lessons.md"
+if ln -s ../docs/wave-lessons.md "$dir/.wave/lessons.md"; then
+  passes 1 "$dir/docs/wave-lessons.md"
+  passes 1 "$dir/.wave/lessons.md"
+else
+  fail "$label: could not be set up"
+fi
+
+two_places 'the shared place is a link to the local file'
+write_example "$dir/.wave/lessons.md"
+if ln -s ../.wave/lessons.md "$dir/docs/wave-lessons.md"; then
+  passes 1 "$dir/.wave/lessons.md"
+  passes 1 "$dir/docs/wave-lessons.md"
+else
+  fail "$label: could not be set up"
+fi
 
 two_places 'another first line in the second file'
 write_example "$dir/.wave/lessons.md"
