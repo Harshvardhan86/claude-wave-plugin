@@ -312,7 +312,7 @@ printf '#!/usr/bin/env bash\nexec %s "$@" -d @1000000000\n' "$(command -v date)"
 chmod +x "$fixed_date/date"
 
 sc_blocks() {
-  local what root target cause a b said want saved_path="$PATH"
+  local what root target cause="" a b said want saved_path="$PATH"
   for what in unreadable-block target-is-a-folder; do
     newproj
     root="$(realpath "$P")"
@@ -328,7 +328,6 @@ sc_blocks() {
         bad SETUP "not judged: this user may read a file without permission"
         continue
       fi
-      cause="$root/.wave/reports/BC-lessons.md cannot be read"
     else
       mkdir "$target"
       cause="$target is not a regular file"
@@ -337,10 +336,19 @@ sc_blocks() {
     ok_start 1 --mode full
     PATH="$saved_path"
     [ "$what" = "unreadable-block" ] && chmod u+rw "$root/.wave/reports/BC-lessons.md"
-    [ "$(mark "$root/.wave/reports/AC-lessons.md") $(mark "$root/.wave/reports/BC-lessons.md")" = "$a $b" ] \
-      || bad SAID "$what: a saved block that was not archived is gone or changed"
-    want="wave-init.sh: could not archive the saved blocks to $target: $cause; they stay in $root/.wave/reports"
-    said="$(printf '%s\n' "$START_ERR" | command grep -F 'saved blocks')"
+    if [ "$what" = "unreadable-block" ]; then
+      # The block that cannot be read stays; the other one does not wait for it.
+      [ "$(mark "$root/.wave/reports/BC-lessons.md")" = "$b" ] \
+        || bad SAID "$what: a saved block that was not archived is gone or changed"
+      command grep -q -F 'LESSONS: first block' "$target" 2>/dev/null && [ ! -e "$root/.wave/reports/AC-lessons.md" ] \
+        || bad SAID "$what: the block that can be read was not archived"
+      want="wave-init.sh: $root/.wave/reports/BC-lessons.md cannot be read and was left where it is"
+    else
+      [ "$(mark "$root/.wave/reports/AC-lessons.md") $(mark "$root/.wave/reports/BC-lessons.md")" = "$a $b" ] \
+        || bad SAID "$what: a saved block that was not archived is gone or changed"
+      want="wave-init.sh: could not archive the saved blocks to $target: $cause; they stay in $root/.wave/reports"
+    fi
+    said="$(printf '%s\n' "$START_ERR" | command grep -E 'saved blocks|-lessons[.]md cannot be read')"
     [ "$said" = "$want" ] || bad SAID "$what: the line about the saved blocks reads '$said', want '$want'"
     printf '%s %s\n' "$what" "${said//"$root"/@P}" >> "$OUT"
   done

@@ -810,7 +810,8 @@ norm_err() {
   s="${s//"$2"/@T}"
   printf '%s\n' "$s" | sed -e 's#/scripts/\.\./#/#g' \
     -e 's/[0-9]\{4\}-[0-9][0-9]-[0-9][0-9]T[0-9:]*Z/@time/g' \
-    -e 's/unknown-[0-9]\{8\}T[0-9]\{6\}Z/unknown-@time/g'
+    -e 's/unknown-[0-9]\{8\}T[0-9]\{6\}Z/unknown-@time/g' \
+    -e 's/\.lesson-catalogue\.[A-Za-z0-9]\{6\}/.lesson-catalogue.@rand/g'
 }
 
 said_is() {
@@ -840,6 +841,14 @@ case "$tool:${WV_FAIL:-}" in
   cp:cp) case "$last" in "$WV_FAIL_AT"*) hit=1 ;; esac ;;
   mv:mv-into) [ "$last" = "$WV_FAIL_AT" ] && hit=1 ;;
   mv:mv-aside) for a in "$@"; do [ "$a" = "$WV_FAIL_AT" ] && [ "$a" != "$last" ] && hit=1; done ;;
+  mv:stuck-copy) for a in "$@"; do [ "$a" = "$WV_FAIL_AT" ] && [ "$a" != "$last" ] && hit=1; done ;;
+  rm:stuck-copy) for a in "$@"; do [ "$a" = "$WV_FAIL_AT" ] && hit=1; done ;;
+  rm:rm-scratch) for a in "$@"; do case "$a" in "$WV_FAIL_AT"/.lesson-catalogue.*) hit=1 ;; esac; done ;;
+  rm:rm-blocks) for a in "$@"; do case "$a" in "$WV_FAIL_AT"/reports/*-lessons.md) hit=1 ;; esac; done ;;
+  mktemp:mktemp-once)
+    case " $* " in
+      *" -d $WV_FAIL_AT/"*) if [ ! -e "$WV_HIT" ]; then : > "$WV_HIT"; exit 1; fi ;;
+    esac ;;
   mktemp:mktemp)
     case " $* " in
       *" -d "*) for a in "$@"; do case "$a" in "$WV_FAIL_AT"*) hit=1 ;; esac; done ;;
@@ -847,12 +856,13 @@ case "$tool:${WV_FAIL:-}" in
 esac
 if [ -n "$hit" ]; then
   : > "$WV_HIT"
+  [ -z "${WV_WARN:-}" ] || printf 'loader: a harmless warning\n' >&2
   printf '%s: simulated failure\n' "$tool" >&2
   exit 1
 fi
 exec "$real" "$@"
 SH
-for tool in cp mv mktemp; do
+for tool in cp mv mktemp rm; do
   { printf '#!/usr/bin/env bash\nset -u\nreal=%q\n' "$(command -v "$tool")"; cat "$STAND_DIR/body"; } > "$STAND_DIR/$tool"
   chmod +x "$STAND_DIR/$tool"
 done
@@ -983,6 +993,64 @@ leg_causes() {
   done
 }
 
+# ---- leg: an installed topics folder that is closed ---------------------------
+
+leg_closed_source() {
+  local tree="$1" mode t p c ctl
+  for mode in 000 600; do
+    t="$(dup "$tree")"
+    p="$(proj)"
+    c="$(proj)"
+    chmod "$mode" "$t/framework/lessons/topics"
+    if { : < "$t/framework/lessons/topics/alpha.md"; } 2>/dev/null; then
+      bad "closed topics folder ($mode): not judged, run the suite as an ordinary user"
+      chmod 755 "$t/framework/lessons/topics"
+      continue
+    fi
+    go "$OFF" "$c" 1
+    ctl="$(norm_err "$c" "$OFF")"
+    go "$t" "$p" 1
+    chmod 755 "$t/framework/lessons/topics"
+    started "closed topics folder ($mode)" "$p" 1
+    [ "$(brief_value "$p" topics)" = 'none (the copy failed)' ] \
+      || bad "closed topics folder ($mode): the topics: line reads '$(brief_value "$p" topics)'"
+    said_is "closed topics folder ($mode)" "$p" "$t" "$ctl" \
+      'no lesson catalogue for this wave: the copy failed: @T/framework/lessons/topics cannot be read'
+  done
+}
+
+# ---- leg: the earlier copy cannot be entered ----------------------------------
+
+leg_closed_copy() {
+  local tree="$1" mode p c ctl before
+  for mode in 000 600; do
+    p="$(proj)"
+    c="$(proj)"
+    go "$OFF" "$c" 1
+    go "$tree" "$p" 1
+    same_copy "closed earlier copy ($mode), the wave before" "$tree" "$p"
+    before="$(lessons_tree_state "$p/.wave/lesson-catalogue")"
+    chmod "$mode" "$p/.wave/lesson-catalogue"
+    if { : < "$p/.wave/lesson-catalogue/COPY"; } 2>/dev/null; then
+      bad "closed earlier copy ($mode): not judged, run the suite as an ordinary user"
+      chmod 755 "$p/.wave/lesson-catalogue"
+      continue
+    fi
+    go "$OFF" "$c" 2 --mode full --force
+    ctl="$(norm_err "$c" "$OFF")"
+    go "$tree" "$p" 2 --mode full --force
+    chmod 755 "$p/.wave/lesson-catalogue" 2>/dev/null
+    started "closed earlier copy ($mode)" "$p" 2
+    said_is "closed earlier copy ($mode)" "$p" "$tree" "$ctl" \
+      'no lesson catalogue for this wave: the copy failed: @P/.wave/lesson-catalogue cannot be entered; make it accessible or remove it'
+    [ "$(lessons_tree_state "$p/.wave/lesson-catalogue")" = "$before" ] \
+      || bad "closed earlier copy ($mode): the closed folder was changed or moved"
+    # The remedy of the line works.
+    go "$tree" "$p" 3 --mode full --force
+    same_copy "closed earlier copy ($mode), after it was made accessible" "$tree" "$p"
+  done
+}
+
 # ---- leg: the new folder cannot be made ---------------------------------------
 
 leg_no_folder() {
@@ -1071,6 +1139,142 @@ leg_warning() {
   [ -z "$left" ] || bad "warning beside a good result: a temporary folder is left: $left"
 }
 
+# ---- leg: a start stopped before its temporary folder is marked ---------------
+
+# A mktemp that makes the folder and then stops the whole start (its own process
+# group only), before the script can put its mark into the folder.
+KILL_DIR="$LESSONS_TMP/stopping-mktemp"
+mkdir -p "$KILL_DIR"
+{
+  printf '#!/usr/bin/env bash\nset -u\nreal=%q\n' "$(command -v mktemp)"
+  cat <<'SH'
+made="$("$real" "$@")" || exit 1
+case " $* " in
+  *" -d $WV_KILL_AT/"*)
+    if [ "$(ps -o pgid= -p $$ | tr -d ' ')" != "$WV_CASE_PGRP" ]; then
+      : > "$WV_HIT"
+      kill -KILL 0
+    fi ;;
+esac
+printf '%s\n' "$made"
+SH
+} > "$KILL_DIR/mktemp"
+chmod +x "$KILL_DIR/mktemp"
+
+leg_unmarked() {
+  local tree="$1" p hit left
+  p="$(proj)"
+  go "$tree" "$p" 1
+  started "stopped before the mark, the wave before" "$p" 1
+  # What a user keeps under such names stays: a folder with something in it, an
+  # empty one whose name mktemp would not give, and a link to an empty folder.
+  mkdir -p "$p/.wave/.lesson-catalogue.mine01" "$p/.wave/.lesson-catalogue.kept-by-me" "$p/elsewhere"
+  printf 'own\n' > "$p/.wave/.lesson-catalogue.mine01/notes"
+  ln -s "$p/elsewhere" "$p/.wave/.lesson-catalogue.link01"
+  hit="$LESSONS_TMP/hit.unmarked.$RANDOM"
+  ( cd "$p" && exec setsid -w env CLAUDE_PROJECT_DIR="$p" PATH="$KILL_DIR:$PATH" WV_KILL_AT="$p/.wave" WV_HIT="$hit" WV_CASE_PGRP="$CASE_PGRP" \
+      timeout 300 bash "$tree/scripts/wave-init.sh" --wave 2 --mode full --force --feature sample ) >"$START_OUT" 2>"$START_ERR"
+  [ -e "$hit" ] || bad "stopped before the mark: setup: the start was not stopped"
+  left="$(find "$p/.wave" -maxdepth 1 -type d -name '.lesson-catalogue.??????' -empty)"
+  [ -n "$left" ] || bad "stopped before the mark: setup: the stopped start left no empty folder"
+  go "$tree" "$p" 3 --mode full --force
+  started "stopped before the mark, the next start" "$p" 3
+  [ -z "$left" ] || [ ! -e "$left" ] \
+    || bad "stopped before the mark: the empty folder of the stopped start is still there: ${left##*/}"
+  [ "$(cat "$p/.wave/.lesson-catalogue.mine01/notes" 2>/dev/null)" = "own" ] \
+    || bad "stopped before the mark: a folder of the user with something in it was removed"
+  [ -d "$p/.wave/.lesson-catalogue.kept-by-me" ] \
+    || bad "stopped before the mark: an empty folder of the user with another name was removed"
+  [ -L "$p/.wave/.lesson-catalogue.link01" ] && [ -d "$p/elsewhere" ] \
+    || bad "stopped before the mark: a link of the user was removed"
+}
+
+# ---- leg: failure lines that no other leg pins --------------------------------
+
+leg_unpinned() {
+  local tree="$1" what p c ctl hit line
+  local -a how
+  for what in copy-not-removed scratch-not-removed brief-not-written blocks-not-removed no-cause; do
+    p="$(proj)"
+    c="$(proj)"
+    hit="$LESSONS_TMP/hit.unpinned.$what.$RANDOM"
+    go "$OFF" "$c" 1
+    go "$tree" "$p" 1
+    case "$what" in
+      copy-not-removed)
+        how=("WV_FAIL=stuck-copy" "WV_FAIL_AT=$p/.wave/lesson-catalogue")
+        line='no lesson catalogue for this wave: the copy failed: could not remove the earlier copy @P/.wave/lesson-catalogue: mv: simulated failure' ;;
+      scratch-not-removed)
+        how=("WV_FAIL=rm-scratch" "WV_FAIL_AT=$p/.wave")
+        line='could not remove the temporary folder @P/.wave/.lesson-catalogue.@rand: rm: simulated failure' ;;
+      brief-not-written)
+        how=("WV_FAIL=mv-into" "WV_FAIL_AT=$p/.wave/lessons-brief.md")
+        line='could not write @P/.wave/lessons-brief.md: mv: simulated failure' ;;
+      blocks-not-removed)
+        printf 'LESSONS: wave=1 applied=none\n' > "$p/.wave/reports/AC-lessons.md"
+        how=("WV_FAIL=rm-blocks" "WV_FAIL_AT=$p/.wave")
+        line='the saved blocks are in @P/.wave/archive/@time-lessons.md but could not all be removed from @P/.wave/reports: rm: simulated failure' ;;
+      no-cause)
+        how=("WV_FAIL=mktemp-once" "WV_FAIL_AT=$p/.wave")
+        line='no lessons were prepared: cannot create a folder in @P/.wave: the first try failed and gave no cause' ;;
+    esac
+    go "$OFF" "$c" 2 --mode full --force
+    ctl="$(norm_err "$c" "$OFF")"
+    START_ENV=("PATH=$STAND_DIR:$PATH" "WV_HIT=$hit" "${how[@]}")
+    go "$tree" "$p" 2 --mode full --force
+    START_ENV=()
+    started "unpinned line ($what)" "$p" 2
+    [ -e "$hit" ] || bad "unpinned line ($what): setup: the failing stand-in was not called"
+    said_is "unpinned line ($what)" "$p" "$tree" "$ctl" "$line"
+    if [ "$what" = no-cause ]; then
+      [ -z "$(find "$p/.wave" -maxdepth 1 -name '.lesson-catalogue.*')" ] \
+        || bad "unpinned line ($what): the folder of the second try stays"
+    fi
+    if [ "$what" = brief-not-written ] && [ -e "$p/.wave/lessons-brief.md" ]; then
+      bad "unpinned line ($what): the brief file of the earlier wave stays"
+    fi
+  done
+}
+
+# ---- leg: a warning before the cause of a failure -----------------------------
+
+# The failing program prints a loader's warning first and its own error second.
+# The line of the script has to hold the error, not only the warning.
+leg_warned_cause() {
+  local tree="$1" what p c hit cause said
+  local -a how
+  for what in copy move-aside no-folder blocks; do
+    p="$(proj)"
+    c="$(proj)"
+    hit="$LESSONS_TMP/hit.warned.$what.$RANDOM"
+    go "$OFF" "$c" 1
+    go "$tree" "$p" 1
+    cause='cp: simulated failure'
+    case "$what" in
+      copy) how=("WV_FAIL=cp" "WV_FAIL_AT=$p/.wave/") ;;
+      move-aside)
+        rm -f -- "${p:?}/.wave/lesson-catalogue/COPY"
+        how=("WV_FAIL=mv-aside" "WV_FAIL_AT=$p/.wave/lesson-catalogue")
+        cause='mv: simulated failure' ;;
+      no-folder) how=("WV_FAIL=mktemp" "WV_FAIL_AT=$p/.wave/"); cause='mktemp: simulated failure' ;;
+      blocks)
+        printf 'LESSONS: wave=1 applied=none\n' > "$p/.wave/reports/AC-lessons.md"
+        how=("WV_FAIL=rm-blocks" "WV_FAIL_AT=$p/.wave")
+        cause='rm: simulated failure' ;;
+    esac
+    START_ENV=("PATH=$STAND_DIR:$PATH" "WV_HIT=$hit" "WV_WARN=1" "${how[@]}")
+    go "$tree" "$p" 2 --mode full --force
+    START_ENV=()
+    started "warning before the cause ($what)" "$p" 2
+    [ -e "$hit" ] || bad "warning before the cause ($what): setup: the failing stand-in was not called"
+    said="$(norm_err "$p" "$tree" | own_lines)"
+    case "$said" in
+      *"$cause"*) : ;;
+      *) bad "warning before the cause ($what): the line does not hold the cause '$cause': $(printf '%s' "$said" | tr '\n' ' ')" ;;
+    esac
+  done
+}
+
 # ---- running the legs and the planted faults ----------------------------------
 
 declare -A CLEAN=()
@@ -1150,7 +1354,7 @@ PY
   judge "$1" "$2" "$3" "$4" "$t"
 }
 
-for leg in leg_fresh leg_modes leg_renew leg_update leg_refused leg_missing leg_readonly leg_other leg_stopped leg_moment leg_no_python leg_incomplete leg_causes leg_no_folder leg_warning; do
+for leg in leg_fresh leg_modes leg_renew leg_update leg_refused leg_missing leg_readonly leg_other leg_stopped leg_moment leg_no_python leg_incomplete leg_causes leg_closed_source leg_closed_copy leg_no_folder leg_unmarked leg_warning leg_unpinned leg_warned_cause; do
   real "$leg"
 done
 
@@ -1215,12 +1419,30 @@ wrap N3 "the failure is not said" leg_incomplete "standard error differs" 'exec 
   'exec 2>&3; command grep -v "no lesson catalogue" "$S/err" >&2'
 wrap N4 "the cause is cut off" leg_causes "standard error differs" 'exec 3>&2 2>"$S/err"' \
   'exec 2>&3; sed "s/the copy failed: .*/the copy failed/" "$S/err" >&2'
+wrap N13 "the closed topics folder is not said" leg_closed_source "standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "no lesson catalogue" "$S/err" >&2'
+wrap N14 "the closed earlier copy is not said" leg_closed_copy "standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "cannot be entered" "$S/err" >&2'
 wrap N5 "the earlier copy stays" leg_no_folder "an earlier copy is left behind" "$SAVE" \
   '[ -d "$S/old" ] && [ ! -e "$C" ] && "$realcp" -R "$S/old" "$C"'
 wrap N6 "a second line for one failure" leg_no_folder "standard error differs" '' \
   '[ -f "$W/lessons-brief.md" ] || echo "wave-init.sh: and no brief file" >&2'
 wrap N11 "a temporary folder stays" leg_warning "a temporary folder is left" '' \
   'mkdir -p "$W/.lesson-catalogue.left"'
+wrap N15 "every folder of such a name is removed" leg_unmarked "was removed" \
+  'if [ -d "$W/.lesson-catalogue.kept-by-me" ]; then rm -rf -- "${W:?}"/.lesson-catalogue.*; fi' ''
+wrap N16 "an earlier copy that stays is not said" leg_unpinned "unpinned line (copy-not-removed): standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "could not remove the earlier copy" "$S/err" >&2'
+wrap N17 "a temporary folder that stays is not said" leg_unpinned "unpinned line (scratch-not-removed): standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "could not remove the temporary folder" "$S/err" >&2'
+wrap N18 "a brief file that is not written is not said" leg_unpinned "unpinned line (brief-not-written): standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "could not write" "$S/err" >&2'
+wrap N19 "blocks that stay are not said" leg_unpinned "unpinned line (blocks-not-removed): standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "could not all be removed" "$S/err" >&2'
+wrap N20 "the missing cause is not said" leg_unpinned "unpinned line (no-cause): standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; sed "s/: the first try failed and gave no cause//" "$S/err" >&2'
+wrap N21 "the warning stands in place of the cause" leg_warned_cause "does not hold the cause" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; sed "s/[a-z]*: simulated failure/loader: a harmless warning/" "$S/err" >&2'
 edit K39 "lessons prepared after the lock is released" leg_moment "the lock was not held" move-after-release
 edit E2 "the start needs Python" leg_no_python "without Python, wave 1: the start ended with 1" needs-python
 

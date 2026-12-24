@@ -272,7 +272,7 @@ all 38 rules of `hooks/reasons.tsv`, in that precedence order.
 | `W-SCORECARD` | The wave closed (solo: has a ledger) and its spend summary is available; run the named scorecard command. |
 | `W-UNDELIVERED` | The wave closed `undelivered` or `unverified`; read `## Delivery` in the scorecard and decide what the next wave owes. |
 
-`W-PASTE` does not search `.wave/lesson-catalogue/`.
+`W-PASTE` does not search `.wave/lesson-catalogue/`, nor a temporary folder `.wave/.lesson-catalogue.*` that a stopped wave start left.
 
 Every `approvals/` path in the table is relative to `.wave/`. Rerun approvals
 are phase **and role** scoped: `rerun-<PHASE>.md` alone does not count.

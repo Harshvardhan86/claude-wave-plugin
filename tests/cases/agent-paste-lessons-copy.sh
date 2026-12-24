@@ -19,6 +19,8 @@
 #      small archived files it starts "wc", which it uses to measure a size, at
 #      most once per file of 4,000 bytes or more (counted, not timed); the limit
 #      stays 4,000: a file of 4,000 bytes refuses, one of 3,999 bytes does not
+#   8. the temporary folder that a killed wave start leaves directly below .wave/
+#      is left out like the copy; the same name deeper down, or on a file, is not
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -222,6 +224,60 @@ for folder in deep 'deep [2] with space'; do
   done
   expect_allowed "$HOOK" "$folder: the deeper files removed again, only the copy holds the block"
 done
+
+# ---- the folder a killed wave start leaves behind -----------------------------
+
+# A cp that copies and then, after the topic files, stops the whole start (its
+# own process group only): the temporary folder with its half-made copy stays.
+KILL_BIN="$WORK/kill-bin"
+mkdir -p "$KILL_BIN"
+{
+  printf '#!/usr/bin/env bash\nset -u\nreal=%q\n' "$(command -v cp)"
+  cat <<'SH'
+"$real" "$@" || exit 1
+case "${!#}" in
+  */new/topics/)
+    [ "$(ps -o pgid= -p $$ | tr -d ' ')" = "$WV_CASE_PGRP" ] || kill -KILL 0 ;;
+esac
+exit 0
+SH
+} > "$KILL_BIN/cp"
+chmod +x "$KILL_BIN/cp"
+CASE_PGRP="$(ps -o pgid= -p $$ | tr -d ' ')"
+
+n=0
+for folder in killed 'killed [3] with space'; do
+  n=$((n + 1))
+  P="$WORK/$folder"
+  WV_PROJECT="$(mkproj)"
+  mv "$WV_PROJECT" "$P" || { fail "could not make the project $folder"; continue; }
+  WV_PROJECT="$P"
+  ( cd "$P" && exec setsid -w env CLAUDE_PROJECT_DIR="$P" PATH="$KILL_BIN:$PATH" WV_CASE_PGRP="$CASE_PGRP" \
+      timeout 300 bash "$WV_REPO_ROOT/scripts/wave-init.sh" --wave 1 --mode full --feature sample ) >/dev/null 2>&1
+  left="$(cd "$P" && find .wave -path '.wave/.lesson-catalogue.*/new/topics/*.md' -size +4199c 2>/dev/null | LC_ALL=C sort | head -n 1)"
+  [ -n "$left" ] || { fail "$folder: setup: the stopped start left no topic file of 4,200 bytes"; continue; }
+  seed_state state/valid-full.json || { fail "$folder: could not seed the state"; continue; }
+  head -c 4200 "$P/$left" > "$WORK/left.block"
+  stdin_for "Context follows.
+$(cat "$WORK/left.block")
+End of the context. Write the criteria." "$WORK/left.json"
+  STDIN="$WORK/left.json"
+  expect_allowed "$HOOK" "$folder: a brief with a topic file that only the leftover folder holds"
+  # The leftover is moved out, so that only the other file can be the reason; a
+  # folder of such a name deeper down, and a file of such a name, are searched.
+  scratch="${left#.wave/}"
+  scratch="${scratch%%/*}"
+  mv "$P/.wave/$scratch" "$WORK/aside-$n" || { fail "$folder: setup: the leftover was not moved"; continue; }
+  i=0
+  for other in .wave/reports/.lesson-catalogue.abc123/sample.md .wave/.lesson-catalogue.md; do
+    i=$((i + 1))
+    mkdir -p "$P/$(dirname "$other")"
+    cp "$WORK/left.block" "$P/$other"
+    expect_refused "$HOOK" "$folder: the block in $other" "$other"
+    mv "$P/$other" "$WORK/seen-$n-$i"
+  done
+done
+STDIN="$WORK/stdin.json"
 
 # ---- only a file that can hold a block is measured ---------------------------
 

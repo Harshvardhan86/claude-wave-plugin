@@ -535,6 +535,7 @@ unreadable_is_possible() {
 NOT_FIRST='@P/docs/wave-lessons.md is not used: its first line is not "# Project lessons"; the project lessons file is @P/.wave/lessons.md'
 NOT_REGULAR='@P/docs/wave-lessons.md is not used: it is not a regular file; the project lessons file is @P/.wave/lessons.md'
 IN_THE_WAY='@P/.wave/lessons.md is not a regular file, so no lesson can be written there; move it away'
+OPEN_LINK='@P/.wave/lessons.md is a link to a file that does not exist yet; the first lesson written there creates it'
 
 passed_case() {
   # passed_case <label> <tree> <shared state> <own state> [<line>...]
@@ -559,6 +560,8 @@ passed_case() {
     none) : ;;
     folder) mkdir "$p/.wave/lessons.md" ;;
     dead-link) ln -s not-there "$p/.wave/lessons.md" ;;
+    link-beside) mkdir "$p/shared"; ln -s ../shared/l.md "$p/.wave/lessons.md" ;;
+    link-nowhere) ln -s ../no-folder/l.md "$p/.wave/lessons.md" ;;
   esac
   before="$(lessons_tree_state "$p/docs")"
   [ "$shared" = unreadable ] && chmod 000 "$p/docs/wave-lessons.md"
@@ -590,7 +593,11 @@ leg_passed_over() {
     passed_case "shared file, $state" "$tree" "$state" none
   done
   passed_case "a folder at the path of the wave's file" "$tree" none folder "$IN_THE_WAY"
-  passed_case "a dead link at the path of the wave's file" "$tree" none dead-link "$IN_THE_WAY"
+  # A link whose target can be made by writing through it is not in the way; a
+  # link into a folder that is not there is.
+  passed_case "a dead link at the path of the wave's file" "$tree" none dead-link "$OPEN_LINK"
+  passed_case "a link to a file not yet made, its folder there" "$tree" none link-beside "$OPEN_LINK"
+  passed_case "a link into a folder that is not there" "$tree" none link-nowhere "$IN_THE_WAY"
   passed_case "a folder at the path of the wave's file, shared file used" "$tree" good folder
   passed_case "two things wrong" "$tree" capital folder "$NOT_FIRST" "$IN_THE_WAY"
 
@@ -691,6 +698,94 @@ leg_main_file() {
   done
 }
 
+# ---- leg: git refuses the folder of a linked work tree ------------------------
+
+leg_git_refuses() {
+  local tree="$1" what m wt m2 wt2 ctl first
+  local -a how
+  for what in closed-main-folder other-owner; do
+    m="$(proj)"
+    commit_one "$m"
+    m2="$(proj)"
+    commit_one "$m2"
+    wt="$(linked "$m" tree)"
+    wt2="$(linked "$m2" tree)"
+    if [ -z "$wt" ] || [ -z "$wt2" ]; then bad "git refuses, $what: setup: the work tree was not made"; continue; fi
+    main_file "$m"
+    how=()
+    if [ "$what" = other-owner ]; then
+      how=(GIT_TEST_ASSUME_DIFFERENT_OWNER=1)
+    else
+      if ! unreadable_is_possible; then bad "git refuses, $what: not judged; run the suite as an ordinary user"; continue; fi
+      chmod 000 "$m" "$m2"
+    fi
+    first="$(env "${how[@]}" git -C "$wt" rev-parse --show-toplevel 2>&1)" \
+      && bad "git refuses, $what: setup: git does not refuse the folder"
+    first="${first%%$'\n'*}"
+    first="${first//"$wt"/@P}"
+    first="${first//"$m"/@M}"
+    [ "${#how[@]}" -eq 0 ] || START_ENV=("${how[@]}")
+    go "$OFF" "$wt2" 1
+    ctl="$(norm_err "$wt2" "$m2" "$OFF")"
+    go "$tree" "$wt" 1
+    START_ENV=()
+    [ "$what" = closed-main-folder ] && chmod u+rwx "$m" "$m2"
+    started "git refuses, $what" "$wt" 1
+    [ ! -e "$wt/.wave/lessons.md" ] || bad "git refuses, $what: a lessons file was made"
+    said_is "git refuses, $what" "$wt" "$m" "$tree" "$ctl" \
+      "could not look for the lessons of the main work tree: $first"
+  done
+}
+
+# ---- leg: a file of the wave that cannot be read or written -------------------
+
+leg_closed_own() {
+  local tree="$1" what p c ctl
+  local -a wanted
+  if ! unreadable_is_possible; then bad "closed lessons file: not judged; run the suite as an ordinary user"; return; fi
+  for what in 000 444 ordinary closed-beside-shared; do
+    p="$(proj)"
+    c="$(proj)"
+    mkdir -p "$p/.wave" "$p/docs"
+    printf '# Project lessons\nNext id: P-0001\n' > "$p/.wave/lessons.md"
+    wanted=('@P/.wave/lessons.md cannot be read or written; make it readable and writable')
+    case "$what" in
+      000|444) chmod "$what" "$p/.wave/lessons.md" ;;
+      ordinary) wanted=() ;;
+      closed-beside-shared)
+        printf '# Project lessons\n' > "$p/docs/wave-lessons.md"
+        chmod 000 "$p/.wave/lessons.md"
+        wanted=() ;;
+    esac
+    go "$OFF" "$c" 1
+    ctl="$(norm_err "$c" "" "$OFF")"
+    go "$tree" "$p" 1
+    chmod 644 "$p/.wave/lessons.md"
+    started "lessons file of the wave ($what)" "$p" 1
+    said_is "lessons file of the wave ($what)" "$p" "" "$tree" "$ctl" "${wanted[@]}"
+  done
+}
+
+# ---- leg: a docs folder that cannot be entered ---------------------------------
+
+leg_closed_docs() {
+  local tree="$1" p c ctl
+  if ! unreadable_is_possible; then bad "closed docs folder: not judged; run the suite as an ordinary user"; return; fi
+  p="$(proj)"
+  c="$(proj)"
+  mkdir -p "$p/docs"
+  printf '# Project lessons\n' > "$p/docs/wave-lessons.md"
+  go "$OFF" "$c" 1
+  ctl="$(norm_err "$c" "" "$OFF")"
+  chmod 000 "$p/docs"
+  go "$tree" "$p" 1
+  chmod 755 "$p/docs"
+  started "closed docs folder" "$p" 1
+  expect_line "closed docs folder" "$p" 'project lessons' "$p/.wave/lessons.md"
+  said_is "closed docs folder" "$p" "" "$tree" "$ctl" \
+    'cannot read @P/docs/wave-lessons.md; the project lessons file is @P/.wave/lessons.md'
+}
+
 # ---- running the legs and the planted faults ----------------------------------
 
 declare -A CLEAN=()
@@ -759,7 +854,7 @@ PY
   fi
 }
 
-for leg in leg_four leg_third leg_inside leg_none leg_seed leg_passed_over leg_main_file; do
+for leg in leg_four leg_third leg_inside leg_none leg_seed leg_passed_over leg_main_file leg_git_refuses leg_closed_own leg_closed_docs; do
   real "$leg"
 done
 
@@ -813,6 +908,13 @@ wrap N9 "a line said twice" leg_passed_over "two things wrong: standard error di
   'exec 2>&3; cat "$S/err" >&2; command grep -F "no lesson can be written" "$S/err" >&2'
 wrap N10 "the failed copy of the main file is not said" leg_main_file "main file, copy-fails: standard error differs" 'exec 3>&2 2>"$S/err"' \
   'exec 2>&3; command grep -v -e "could not copy" -e "could not look" "$S/err" >&2'
+
+wrap N12 "git's refusal of a linked work tree is not said" leg_git_refuses "git refuses, other-owner: standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "could not look" "$S/err" >&2'
+wrap N22 "a closed lessons file is not said" leg_closed_own "lessons file of the wave (000): standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "cannot be read or written" "$S/err" >&2'
+wrap N23 "a closed docs folder is not said" leg_closed_docs "closed docs folder: standard error differs" 'exec 3>&2 2>"$S/err"' \
+  'exec 2>&3; command grep -v "cannot read" "$S/err" >&2'
 
 if [ "${#UNJUDGED[@]}" -gt 0 ]; then
   fail "planted faults not judged, because their check fails on the unchanged stand-in: ${UNJUDGED[*]}"

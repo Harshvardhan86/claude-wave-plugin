@@ -282,6 +282,41 @@ sc_unwritable() {
   outcome
 }
 
+sc_unreadable() {
+  # One saved block that cannot be read does not hold the others back.
+  closed_wave
+  local f a
+  mkdir -p "$work/some"
+  for a in AC BC TEET; do
+    printf 'LESSONS: wave=1 block of %s\n' "$a" > "$P/.wave/reports/$a-lessons.md"
+    cp "$P/.wave/reports/$a-lessons.md" "$work/some/$a-lessons.md"
+  done
+  chmod 000 "$P/.wave/reports/BC-lessons.md"
+  if [ -r "$P/.wave/reports/BC-lessons.md" ]; then
+    bad SETUP "unreadable block: not judged, run the suite as an ordinary user"
+    return
+  fi
+  start 2 --mode full
+  chmod 644 "$P/.wave/reports/BC-lessons.md" 2>/dev/null
+  [ "$START_RC" = "0" ] || bad UNREADABLE "the start ended $START_RC: $START_ERR"
+  f="$P/.wave/archive/${S1}-lessons.md"
+  for a in AC TEET; do
+    if [ ! -f "$f" ]; then
+      bad UNREADABLE "the block of $a, which can be read, was not archived"
+    else
+      check_block UNREADABLE "$f" "$a-lessons.md" "$work/some/$a-lessons.md"
+    fi
+    [ ! -e "$P/.wave/reports/$a-lessons.md" ] || bad UNREADABLE "the block of $a is still in reports/"
+  done
+  cmp -s "$work/some/BC-lessons.md" "$P/.wave/reports/BC-lessons.md" \
+    || bad UNREADABLE "the block that cannot be read did not stay in reports/ as it was"
+  case "$START_ERR" in
+    *"$P/.wave/reports/BC-lessons.md cannot be read"*) : ;;
+    *) bad UNREADABLE "no line names the block that cannot be read: $START_ERR" ;;
+  esac
+  outcome
+}
+
 snapshot() {
   # names, bytes and times of everything below .wave/ (the lock left out) and docs/.
   local f
@@ -465,7 +500,7 @@ sc_three() {
 
 # ---- the real scripts ------------------------------------------------------
 link_red=""
-for sc in sc_none sc_blocks sc_unknown sc_unwritable sc_link_reports sc_refused sc_same sc_three; do
+for sc in sc_none sc_blocks sc_unknown sc_unwritable sc_unreadable sc_link_reports sc_refused sc_same sc_three; do
   : > "$PROB"; : > "$OUT"
   "$sc"
   cp "$OUT" "$work/real-$sc.out"
@@ -607,6 +642,13 @@ done
 exit $rc
 EOF
 judge lost-unwritable sc_unwritable UNWRITABLE
+
+plant_tree lost-unreadable <<'EOF'
+bash "$real" "$@"; rc=$?
+for f in .wave/reports/*-lessons.md; do [ -f "$f" ] && rm -f -- "${f:?}"; done
+exit $rc
+EOF
+judge lost-unreadable sc_unreadable UNREADABLE
 
 plant_tree overwritten <<'EOF'
 earlier=0

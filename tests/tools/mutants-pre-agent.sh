@@ -749,6 +749,17 @@ PY
 WV_EXPECT[pastecopy]=agent-paste-lessons-copy
 wv_run_mutant pastecopy wv_body_pastecopy 'agent-paste-lessons-copy'
 
+# The paste gate searches the folder that a killed wave start leaves behind, so
+# a brief that holds bytes of a topic file is refused until the next start.
+wv_body_pastescratch() { cat <<'PY'
+import re
+s, n = re.subn(r"""! -path "\$top/\*/\*" (-type d )?-name '\.lesson-catalogue\.\*' -prune -o """, "", s)
+assert n == 1, "anchor missing: the exception of the paste gate for a leftover folder"
+PY
+}
+WV_EXPECT[pastescratch]=agent-paste-lessons-copy
+wv_run_mutant pastescratch wv_body_pastescratch 'agent-paste-lessons-copy'
+
 # --- the table ------------------------------------------------------------
 
 printf '\n%-17s %-11s %-33s %s\n' MUTANT VERDICT EFFECT 'FIRST CASE THAT CAUGHT IT'
