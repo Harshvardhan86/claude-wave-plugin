@@ -980,7 +980,7 @@ lesson("approvals-belong-to-a-wave.R11", md(R11, "11.4 Rule ids and remedies"),
        gone=["An approval belongs to the wave it was given in"])
 lesson("signals-at-a-start.R11", md(R11, "11.4 Rule ids and remedies"),
        ["From the moment it holds the wave lock to its end `wave-init.sh` ignores TERM, INT and HUP, so such a "
-        "signal does not stop a start part way; a start that hangs there can only be ended by KILL."])
+        "signal does not stop a start part way; a start that hangs there does not end by them; KILL ends it."])
 lesson("paste-gate-skips-the-copy.R11", md(R11, "11.4 Rule ids and remedies"),
        [Together("`W-PASTE`", " not ", "`.wave/lesson-catalogue/`")])
 lesson("review-records.R12", md(R12, "12.2 CodeRabbit plugin"),

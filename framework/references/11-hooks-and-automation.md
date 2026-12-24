@@ -117,7 +117,8 @@ must produce a positive run marker; an absent count is never proof of success.
 State updates lock the dedicated, never-replaced `.wave/lock` with `flock -w 10`,
 through the entire read-modify-rename. Ledger appends use the same lock and one
 write. A timed-out append is spooled to `.wave/ledger.pending/<agent_id>.json`
-and drained once on the next successful acquisition.
+and drained once on the next successful acquisition. A wave start moves the lines
+still waiting to the earlier wave's archived ledger instead.
 
 ## 11.3 What is enforced and how blocking works
 
@@ -277,7 +278,7 @@ all 38 rules of `hooks/reasons.tsv`, in that precedence order.
 Every `approvals/` path in the table is relative to `.wave/`. Rerun approvals
 are phase **and role** scoped: `rerun-<PHASE>.md` alone does not count.
 An approval and the token ledger belong to the wave they were made in: `wave-init.sh` moves the approval files, the ledger and the state of the earlier wave to `.wave/archive/` when a new wave starts, and refuses the start if it cannot.
-From the moment it holds the wave lock to its end `wave-init.sh` ignores TERM, INT and HUP, so such a signal does not stop a start part way; a start that hangs there can only be ended by KILL.
+From the moment it holds the wave lock to its end `wave-init.sh` ignores TERM, INT and HUP, so such a signal does not stop a start part way; a start that hangs there does not end by them; KILL ends it.
 
 ## 11.5 Ledger, checkpoints and commit guard
 
