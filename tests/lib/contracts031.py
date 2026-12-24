@@ -413,8 +413,8 @@ FIRST_READER = (
 LATER_ROLE = (
     "Lessons, later role: read entries <applied ids>[, and <set-aside ids>, which were set aside,] in <topics "
     "folder> and <project lessons file>; give that folder as the path of your search. " + NO_CREATE_LINE + " "
-    "Look up an id that is "
-    "not found in retired.tsv beside that folder. If its last column says `lesson:<id>`, read that entry "
+    "If an `L-` id has no entry in <topics folder>, look the id up in the file `retired.tsv`, which stands "
+    "next to that folder. If the last column of its line there says `lesson:<id>`, read that entry "
     "instead, and follow further retired ids the same way; any other target needs no check from you: name the "
     "id and the target in your report. Check the work against each applied entry. A set-aside entry is not a "
     "defect; name it only if you find that it applies.")
@@ -424,7 +424,8 @@ CLOSING_AGENT = (
     "line of that file]. Report any block with another wave id and do not copy it.[ You review this phase, so "
     "open the saved block only after your review.]")
 RECORDER = (
-    "Lessons, recorder: after your review, give every miss one answer. A miss is a confirmed defect that this "
+    "Lessons, recorder: after your review, give every miss of this phase one answer and write it down "
+    "yourself; no later agent does it for you. A miss is a confirmed defect that this "
     "wave's own failing-first tests did not catch. The answers are a new entry or an extended entry in "
     "<project lessons file>, `covered by <L-id>` with one line under \"Covered by the catalogue\" in that file, "
     "or `single` with a reason. First search that file, <topic "
@@ -433,21 +434,24 @@ RECORDER = (
     "<phase file>: known counts extended entries, and the last four add up to the first. Write each `single` "
     "answer with its reason into <phase file>.")
 CLEANUP_LINE = (
-    "Lessons, cleanup: write the new, extended and covered answers into <project lessons file>, and each "
-    "`single` answer with its reason into <path of .wave/cl.md>: <each miss with its answer>. The "
+    "Lessons, cleanup: write down the answers listed here, which no other agent has written: <each miss with "
+    "its answer>. The new, extended and covered answers go into <project lessons file>, and each `single` "
+    "answer with its reason goes into <path of .wave/cl.md>. The "
     "header of <template path> holds the format and the rules. Write <path of .wave/cl.md> anew; its first "
     "line is `CLEANUP wave=<id>`. End that file with one line for these answers, `" + MISSES_LINE + "`: known "
     "counts extended entries, and the last four add up to the first.")
 FIRST_READER_GONE = ["each file separately or without file names", "must first, at most 8 from the catalogue"]
 lesson("line-first-reader.R03", R03L, [FIRST_READER], gone=FIRST_READER_GONE)
 lesson("line-first-reader.orchestrator", OSL, [FIRST_READER], gone=FIRST_READER_GONE)
-lesson("line-later-role.R03", R03L, [LATER_ROLE])
-lesson("line-later-role.orchestrator", OSL, [LATER_ROLE])
+LATER_ROLE_GONE = ["Look up an id that is not found in retired.tsv"]
+lesson("line-later-role.R03", R03L, [LATER_ROLE], gone=LATER_ROLE_GONE)
+lesson("line-later-role.orchestrator", OSL, [LATER_ROLE], gone=LATER_ROLE_GONE)
 lesson("line-closing-agent.R03", R03L, [CLOSING_AGENT],
        gone=["copy the block from <saved block file", "copy nothing and report that"])
-lesson("line-recorder.R03", R03L, [RECORDER])
+lesson("line-recorder.R03", R03L, [RECORDER], gone=["after your review, give every miss one answer."])
 lesson("line-cleanup.R03", R03L, [CLEANUP_LINE],
        gone=["check.py", "The first line of <path of .wave/cl.md> is",
+             "Lessons, cleanup: write the new, extended and covered answers",
              "write these answers into <project lessons file>"])
 
 # ---- reference 03, section "3.5 Lessons" ---------------------------------
@@ -474,12 +478,15 @@ lesson("brief-delivers.R03", R03L,
         "Every duty of an agent therefore has a fixed line.",
         "Put the lines into the prompt, not into the description, with absolute paths and the wave id filled in.",
         "Square brackets mark a part that is left out where it does not apply."])
+# agents that start a phase in parallel: one subject each, the same words in both places
+PARALLEL = ("Agents that start a phase in parallel each get the phase topic and one subject topic, each a "
+            "different one, also in `[AC]`, `[DR]` and `[TDE-RED]`")
+PARALLEL_GONE = "each get the phase topic and a different subject topic"
 lesson("who-gets-which.R03", R03L,
        ["Every dispatch gets the first or the second line, except `[CR]` and an `[AD]` dispatch that only "
         "redraws the dashboard or takes counts.",
         "The first dispatch of a phase gets the first line, whatever its role.",
-        "Agents that start a phase in parallel each get the phase topic and a different subject topic, without "
-        "the bracket for longer reasons.",
+        PARALLEL + ", without the bracket for longer reasons.",
         "Every other role gets the second line, with the applied and the set-aside ids from the block.",
         "The agent that closes the phase gets the third line as well, if the row has a file: the reviewer if "
         "the row has one, otherwise the lead, otherwise the executor.",
@@ -487,7 +494,7 @@ lesson("who-gets-which.R03", R03L,
         "one block for each agent that worked in parallel.",
         "The reviewer of each `[BF-*]` row also gets the fourth line, and the executor of `[CL]` the fifth.",
         "A dispatch that reproduces a reported defect gets the first line with the project lessons file only."],
-       gone=["gets the third line as well: the reviewer"])
+       gone=["gets the third line as well: the reviewer", PARALLEL_GONE])
 # the first line of the block also stands inside the first brief line, so it is pinned with the line below it
 lesson("block.R03", R03L,
        [BLOCK_LINE + " <id>: <what was done, or why it does not apply, in at most ten words>",
@@ -524,6 +531,10 @@ lesson("block-to-file.R03", R03L,
        gone=["Blocks of agents that started in parallel become one block."])
 lesson("advice.R03", R03L,
        ["A criterion, a gate, an invariant or a decision of the user wins over it. Report the conflict."])
+# which subjects a first reader searches when the wave has more: the same words in both places
+WHICH_SUBJECT = ("When the wave has more subjects than a first reader searches, name those whose questions in "
+                 "`topics.tsv` fit the work of its dispatch best, in a `[BF-*]` row the defect; if two fit equally "
+                 "well, take the one that stands higher in `topics.tsv`.")
 # the paragraph "Subject topics" and the ac-writer paragraph use the same words for these two cases
 NO_MAP = "If that map does not exist, the line is left out."
 NO_SUBJECT = "If no answer is yes, the line reads `Subjects: none`"
@@ -536,14 +547,20 @@ lesson("subjects.R03", R03L,
         "The first readers of `[AC]`, `[DR]` and `[TDE-RED]` search two of the subjects.",
         "If there are three, one later agent of the phase gets the first line as well, with the third subject "
         "as its only topic.",
-        "Every other first reader searches one."],
-       gone=["names `framework/lessons/topics.tsv`"])
+        "If the phase has no later agent, the third subject is not searched in that phase.",
+        "Every other first reader searches one.", WHICH_SUBJECT],
+       gone=["names `framework/lessons/topics.tsv`", "in a fix round the defect"])
 lesson("push-deploy-check.R03", R03L,
        ["`ci-parity`, `deploy` and `live-walk` never stand on the `Subjects:` line.",
         "When this wave is about to push, to deploy or to check a running release, put the matching topic into "
         "the first line for the agent that does it, or search it yourself if no agent does."])
+# the third and the fourth line of the brief file hold whatever wave it names: the same words in both places
+BRIEF_PATH = ("The third line of `.wave/lessons-brief.md` gives the path of the project lessons file and the "
+              "fourth line the template, whatever wave that file names. If there is no `.wave/lessons-brief.md`, "
+              "the project lessons file is `.wave/lessons.md` and `template: none` applies.")
+BRIEF_PATH_GONE = "If the brief file is missing, the project lessons file is"
 lesson("project-file.R03", R03L,
-       [FILE_RULE,
+       [FILE_RULE, BRIEF_PATH,
         "The template is `.wave/lesson-catalogue/project-lessons-template.md`, and its header holds the format "
         "and the upkeep rules.",
         "An entry that matches always counts, beyond the limit of 8.",
@@ -553,7 +570,7 @@ lesson("project-file.R03", R03L,
         "`.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`."],
        gone=["in the main work tree otherwise", "`(create it from <template path>)`",
              "The template is `framework/lessons/project-lessons-template.md`",
-             "The deferral check leaves out this file"])
+             "The deferral check leaves out this file", BRIEF_PATH_GONE])
 # how a filled brief line names the file; only the two lines that record a miss carry the words on creating it
 BRIEF_NAMES_FILE = (
     "Where the fourth or the fifth line names <project lessons file>, give the path of the third line of the brief file, followed by "
@@ -561,11 +578,12 @@ BRIEF_NAMES_FILE = (
     "says `none`, by `(if it does not exist, create it with the lines \"# Project lessons\" and "
     "\"Next id: P-0001\")`.")
 lesson("project-file-created.R03", R03L,
-       ["If the file does not exist when a miss is recorded, create it from the template named in "
-        "`.wave/lessons-brief.md`.",
+       ["If the project lessons file does not exist when a miss is recorded, create it from the template "
+        "named in `.wave/lessons-brief.md`.",
         FROM_TEMPLATE[1], BRIEF_NAMES_FILE,
         "In every other line give the path alone."],
        gone=["If the file does not exist, create it from the template named in",
+             "If the file does not exist when a miss is recorded",
              "Where a line names <project lessons file>"])
 lesson("shared-file.R03", R03L,
        ["`[COMMIT]` includes `docs/wave-lessons.md` when the project uses it; the sentence of its phase entry "
@@ -583,10 +601,13 @@ lesson("record-a-miss.R03", R03L,
         "`.wave/bf-<X>.md` then carries `" + MISSES_LINE + "`.",
         "`new` counts new entries and `known` counts extended ones. The last four add up to the first."],
        gone=COVERED_OLD)
+# who has already written what, said where the list for the cleanup agent is made
+ALREADY_WRITTEN = ("The reviewer of a bug-fix row writes down the misses of its row itself, so the list for "
+                   "`[CL]` holds only the misses that no `.wave/bf-*.md` file counts.")
 lesson("account-for-the-rest.R03", R03L,
        ["Before you dispatch `[CL]`, list every miss that no bug-fix file counts, such as a defect the user "
         "reported, and give each its answer.",
-        "The list goes into the fifth line.",
+        "The list goes into the fifth line.", ALREADY_WRITTEN,
         "The executor writes the entries and adds one `MISSES:` line for them at the end of `.wave/cl.md`, "
         "whose first line is `CLEANUP wave=<id>`."])
 
@@ -644,11 +665,12 @@ lesson("tools.R12", md(R12, "12.3 Per-phase MCP scoping"),
 lesson("start-prepares.orchestrator", OSL,
        ["`scripts/wave-init.sh` prepares the lessons when the wave starts: it copies the catalogue to "
         "`.wave/lesson-catalogue/`, archives the saved blocks of the last wave and writes "
-        "`.wave/lessons-brief.md` with four lines, `wave: <id>`, `topics: <absolute path>`, "
+        "`.wave/lessons-brief.md` with four lines, `wave: <id>`, "
+        "`topics: <absolute path of .wave/lesson-catalogue/topics/>`, "
         "`project lessons: <absolute path>` and `template: <absolute path>`.",
         "Read that file whenever you start or resume."],
        gone=["write `.wave/lessons-brief.md` with four lines", "`subjects: <at most three topics>`",
-             "with three lines", "if it is missing, write it"])
+             "with three lines", "if it is missing, write it", "`topics: <absolute path>`"])
 # the sentence on the reason stands below the one on a missing brief file; its needle comes first so that the
 # self-proof can tell the order
 lesson("not-prepared.orchestrator", OSL,
@@ -658,8 +680,9 @@ lesson("not-prepared.orchestrator", OSL,
         "If it is missing or names another wave, tell the user once that lessons start with the next wave, and "
         "go on without them",
         "in a brief, name only the project lessons file then.",
-        "Never start a running wave again for this: that would discard the record of its finished phases."],
-       gone=["run `wave-init.sh` for it", "tell the user to start the wave again",
+        "Never start a running wave again for this: that would discard the record of its finished phases.",
+        BRIEF_PATH],
+       gone=[BRIEF_PATH_GONE, "run `wave-init.sh` for it", "tell the user to start the wave again",
              "A file with another wave id is an old one", "names another wave or says `topics: none`"])
 lesson("reads-the-copy.orchestrator", OSL,
        ["Never read the installed catalogue during a wave: agents may not be allowed to."],
@@ -678,12 +701,16 @@ lesson("uncommitted-file.orchestrator", OSL,
         "stash them."],
        gone=["in the main work tree"])
 lesson("in-every-brief.orchestrator", OSL,
-       ["Put the matching line into the prompt, with the paths from that file and the wave id:",
+       ["Put the matching line into the prompt, with the paths from `.wave/lessons-brief.md` and the wave id:",
         "Square brackets mark a part that is left out where it does not apply.",
         "The first dispatch of a phase gets the first line, whatever its role.",
+        "It names the topic of the phase and one subject, or two subjects for `[AC]`, `[DR]` and `[TDE-RED]`.",
+        PARALLEL + ".",
+        WHICH_SUBJECT,
         "A dispatch that reproduces a reported defect gets it with the project lessons file only.",
         "What a match becomes stands in the phase entry; in a demo wave the skill says it, so leave it out.",
-        "An agent in another worktree cannot resolve a relative path. Name entries by id; never paste them."])
+        "An agent in another worktree cannot resolve a relative path. Name entries by id; never paste them."],
+       gone=["with the paths from that file", "in a fix round the defect", PARALLEL_GONE])
 lesson("saved-block.orchestrator", OSL,
        ["In a full wave, save each returned block of a row that has a file as "
         "`.wave/reports/<PHASE>-lessons.md`;",
@@ -703,7 +730,7 @@ lesson("for-yourself.orchestrator", OSL,
 lesson("at-the-close.orchestrator", OSL,
        ["Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>` "
         "with one line under \"Covered by the catalogue\" in the project lessons file, or `single` with a "
-        "reason.",
+        "reason.", ALREADY_WRITTEN,
         "In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`.",
         "After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts",
         "its Lessons section shows the rows without a block, and no hook runs it for you.",
@@ -725,8 +752,9 @@ lesson("deferral-leaves-out.R02-checkpoint", md(R02, "2.4 Checkpoint Team"), DEF
 lesson("deferral-leaves-out.R03-CCP", tree("[CCP]"), DEFERRAL_LEAVES_OUT)
 
 # ---- the six phase skills ------------------------------------------------
-FILE_SHORT = ("the project lessons file (third line of `.wave/lessons-brief.md`; `.wave/lessons.md` if that "
-              "file is missing)")
+FILE_SHORT = ("the project lessons file (its path is on the third line of `.wave/lessons-brief.md`; if there "
+              "is no `.wave/lessons-brief.md`, it is `.wave/lessons.md`)")
+FILE_SHORT_GONE = ["if that file is missing"]
 # one needle, so that the two new sentences stand directly after the one they follow
 SKILL_READS = (
     "for lines that start with `### `, and read only the entries whose trigger matches. "
@@ -739,15 +767,15 @@ OLD_PATHS = ["if its first line is `# Project lessons`", "in the main work tree"
 
 def skill_lessons(name, loc, topic, artifact, becomes):
     lesson("lookup." + name, loc,
-           ["Follow the `Lessons` line of your brief. If there is none, search "
-            "`.wave/lesson-catalogue/topics/" + topic + ".md` in the folder that holds `.wave/state.json`",
+           ["Follow the `Lessons` line of your brief. If there is none, use the `.wave/` folder that holds "
+            "`state.json`: search `.wave/lesson-catalogue/topics/" + topic + ".md` and the project lessons file",
             SKILL_READS,
             "If the topic file does not exist, this wave has no catalogue lessons.",
             "Unless you only return text, write the block `" + BLOCK_LINE + "`,",
             "with the wave id of `.wave/state.json`, and one line of at most ten words per id in `"
             + artifact + "`."],
-           gone=OLD_PATHS)
-    lesson("project-file." + name, loc, [FILE_SHORT])
+           gone=OLD_PATHS + ["in the folder that holds `.wave/state.json`"])
+    lesson("project-file." + name, loc, [FILE_SHORT], gone=FILE_SHORT_GONE)
     lesson("becomes." + name, loc, becomes)
 
 
@@ -763,10 +791,11 @@ lesson("record-a-miss.teet-verify", md(TEET, "Inputs"),
         "Give each miss one answer: a new or an extended entry, " + COVERED_ANSWER + "or `single` with a reason.",
         "Then write `" + MISSES_LINE + "` in `.wave/teet.md`.",
         "`known` counts extended entries, and the last four add up to the first.",
-        "If the file does not exist when a miss is recorded, create it from the template named in "
-        "`.wave/lessons-brief.md`; its header holds the format."] + FROM_TEMPLATE[1:],
+        "If the project lessons file does not exist when a miss is recorded, create it from the template "
+        "named in `.wave/lessons-brief.md`; its header holds the format."] + FROM_TEMPLATE[1:],
        gone=["create it from the template named in your brief, or from",
-             "If the file does not exist, create it"] + COVERED_OLD)
+             "If the file does not exist, create it",
+             "If the file does not exist when a miss is recorded"] + COVERED_OLD)
 
 # ---- the commands --------------------------------------------------------
 lesson("next-wave-id.wave-start", md(START, "Step 0"),
@@ -814,15 +843,16 @@ lesson("solo.wave-start", SOLO,
        ["Before the first edit, choose the one or two topics that fit the task from "
         "`.wave/lesson-catalogue/topics.tsv`.",
         "Search those files and the project lessons file",
-        "for lines that start with `### `, and read the entries that match. If the file does not exist, go on "
-        "without it; create it only when you record a miss.",
+        "for lines that start with `### `, and read the entries that match. If the project lessons file does not "
+        "exist, go on without it; create it only when you record a miss.",
         "Do each matching check before you report the task as done.",
         "A decision of the user or an invariant wins over a lesson: tell the user about the conflict.",
         "When you fix a defect that your tests had not caught, add it to the project lessons file before you "
         "finish.",
         "A solo dispatch gets no `Lessons` line."] + FROM_TEMPLATE,
-       gone=["${CLAUDE_PLUGIN_ROOT}/framework/lessons/"] + OLD_PATHS)
-lesson("project-file.solo", SOLO, [FILE_SHORT])
+       gone=["${CLAUDE_PLUGIN_ROOT}/framework/lessons/",
+             "If the file does not exist, go on without it"] + OLD_PATHS)
+lesson("project-file.solo", SOLO, [FILE_SHORT], gone=FILE_SHORT_GONE)
 # the item is pinned together with the one that follows it, so its place in the list is part of the row
 lesson("item.wave-checkpoint", md(CHECKPOINT_CMD, "Instructions"),
        ["5. Lessons",
@@ -847,13 +877,15 @@ lesson("misses-counted.R02-checkpoint", md(R02, "2.4 Checkpoint Team"),
 MEMORY_STORE = "A learning that helps other projects is also saved in the session's memory store"
 lesson("fix-team.R02-bug-operations", md(R02, "2.5 Bug Operations Center"),
        ["SDT-seq: Lead \u2192 user decision \u2192 Executor \u2192 Reviewer. Models: Opus / (user) / Sonnet / Opus.",
-        "Reviewer (Opus) also gives the miss one answer (section \"Lessons\" of the pipeline reference): an "
+        "Reviewer (Opus) also gives the miss one answer and writes it down (section \"Lessons\" of the "
+        "pipeline reference): an "
         "entry in the project lessons file, a line under \"Covered by the catalogue\" in that file, or `single` "
         "with its reason in the file of the phase. No duplicates: an existing entry is extended first. "
         + MEMORY_STORE + ".",
         "Fix team reviewer (Opus) verifies and records the miss."],
        gone=["Learning Recorder", "Learning recorder saves the pattern", "Opus / (user) / Sonnet / Opus / Sonnet",
-             "also records the miss in the project lessons file", "is saved globally as well"])
+             "also records the miss in the project lessons file", "is saved globally as well",
+             "also gives the miss one answer (section"])
 lesson("cleanup-keeps.R02-cleanup", md(R02, "2.6 Cleanup Team"),
        ["Cleanup never removes the project lessons file or `.wave/lesson-catalogue/`."],
        gone=["Cleanup never removes the project lessons file."])

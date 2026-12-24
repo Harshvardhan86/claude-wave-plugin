@@ -122,7 +122,7 @@ v2 adds `model_assignments` so a resumed session knows which models are mid-phas
 - Lead (Opus) analyzes root cause, presents fix OPTIONS to user (never assumes).
 - Executor (Sonnet) implements the user-approved fix.
 - Reviewer (Opus) verifies fix does not introduce regressions.
-- Reviewer (Opus) also gives the miss one answer (section "Lessons" of the pipeline reference): an entry in the project lessons file, a line under "Covered by the catalogue" in that file, or `single` with its reason in the file of the phase. No duplicates: an existing entry is extended first. A learning that helps other projects is also saved in the session's memory store.
+- Reviewer (Opus) also gives the miss one answer and writes it down (section "Lessons" of the pipeline reference): an entry in the project lessons file, a line under "Covered by the catalogue" in that file, or `single` with its reason in the file of the phase. No duplicates: an existing entry is extended first. A learning that helps other projects is also saved in the session's memory store.
 
 **Interaction protocol:**
 
