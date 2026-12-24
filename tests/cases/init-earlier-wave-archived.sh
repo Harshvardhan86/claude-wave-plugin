@@ -19,6 +19,9 @@
 #   names the copy; the put-back replaces nothing. A forced start over running
 #   agents says on one line that their reports count in the new wave.
 #
+#   A reader of a start's output that goes away never stops it: the new wave
+#   is whole. A refused first start names no earlier wave.
+#
 # The real scripts and the real dispatch hook run from a small stand-in plugin
 # tree. A move is made to fail with a stand-in for mv on PATH that fails for
 # one named file. Planted faults are wrappers that call the real script and
@@ -769,6 +772,179 @@ sc_not_running() {
     && bad RUNNING "closed wave: a line about running agents"
 }
 
+# ---- a start whose reader goes away, or that is stopped -------------------------
+# Every order of events is forced. A reader says in a file that its end of the
+# pipe is closed, and the start or a stand-in waits for that file. A signal is
+# sent by a stand-in, from inside a step of the start, to the process id of the
+# start itself. Every wait has a ceiling.
+FLAGS=(--mode full --no-ui --no-cr --no-vocabulary --no-behaviour-change --feature sample)
+real_sleep="$(command -v sleep)"
+
+# The stand-ins for jq, mktemp and mv that send a signal. WV_SIG_AT is "<command>
+# <pattern of one argument>": the signal WV_SIG goes to the start before the real
+# command runs, or with WV_SIG_AFTER=1 after it ran. WV_SIG_AGAIN names a second
+# place, which counts only after the first signal was sent. Nothing is signalled
+# but a process whose second word is the path of the start script.
+mkdir -p "$work/bin-sig" "$work/bin-gone"
+cat > "$work/bin-sig/jq" <<EOF
+#!/usr/bin/env bash
+cmd="\${0##*/}"
+case "\$cmd" in jq) real="$real_jq" ;; mktemp) real="$real_mktemp" ;; mv) real="$real_mv" ;; esac
+at=""
+for a in "\$@"; do
+  # shellcheck disable=SC2254
+  if [ "\$cmd" = "\${WV_SIG_AT%% *}" ] && [ ! -s "\$WV_SIG_MARK" ]; then
+    case "\$a" in \${WV_SIG_AT#* }) at=first ;; esac
+  elif [ -n "\${WV_SIG_AGAIN:-}" ] && [ "\$cmd" = "\${WV_SIG_AGAIN%% *}" ] && [ -s "\$WV_SIG_MARK" ] && [ ! -e "\$WV_SIG_MARK.again" ]; then
+    case "\$a" in \${WV_SIG_AGAIN#* }) at=again ;; esac
+  fi
+done
+[ -n "\$at" ] || exec "\$real" "\$@"
+printf '%s\n' "\$\$" >> "\$WV_SIG_PIDS"
+p=\$PPID top=""
+while [ "\$p" -gt 1 ]; do
+  argv=()
+  mapfile -d '' -t argv < "/proc/\$p/cmdline"
+  [ "\${argv[1]:-}" = "\$WV_SIG_SCRIPT" ] || break
+  top=\$p
+  p="\$(command grep '^PPid:' "/proc/\$p/status")"
+  p="\${p##*[!0-9]}"
+done
+rc=0
+[ -z "\${WV_SIG_AFTER:-}" ] || { "\$real" "\$@"; rc=\$?; }
+if [ -n "\$top" ]; then
+  if [ "\$at" = "first" ]; then printf '%s\n' "\$top" >> "\$WV_SIG_MARK"; else : > "\$WV_SIG_MARK.again"; fi
+  kill -s "\$WV_SIG" "\$top"
+  "$real_sleep" 0.3
+fi
+[ -z "\${WV_SIG_AFTER:-}" ] || exit "\$rc"
+exec "\$real" "\$@"
+EOF
+cp "$work/bin-sig/jq" "$work/bin-sig/mktemp"
+cp "$work/bin-sig/jq" "$work/bin-sig/mv"
+chmod +x "$work/bin-sig/jq" "$work/bin-sig/mktemp" "$work/bin-sig/mv"
+
+# A git that holds the start between its first printed line and the next one,
+# until the reader of the output has said that it is gone.
+real_git="$(command -v git)"
+cat > "$work/bin-gone/git" <<EOF
+#!/usr/bin/env bash
+for a in "\$@"; do
+  if [ "\$a" = "core.hooksPath" ]; then
+    printf 'hit\n' >> "\$WV_GONE.hit"
+    for ((i = 0; i < 200; i++)); do
+      [ ! -e "\$WV_GONE" ] || break
+      "$real_sleep" 0.05
+    done
+  fi
+done
+exec "$real_git" "\$@"
+EOF
+chmod +x "$work/bin-gone/git"
+
+lock_free() {
+  # lock_free <label> -- asked at once, without waiting.
+  flock -n "$P/.wave/lock" true || bad LOCK "$1: the wave lock cannot be taken right after the start ended"
+}
+
+kept_earlier() {
+  # copies of what the earlier wave left, to compare with the archive.
+  rm -rf "$work/kept"
+  mkdir -p "$work/kept"
+  cp "$P/.wave/approvals/bf-BC.md" "$P/.wave/approvals/dr-open.md" "$P/.wave/ledger.jsonl" "$P/.wave/state.json" "$work/kept/" \
+    || bad SETUP "could not copy what the earlier wave left"
+}
+
+new_wave_whole() {
+  # new_wave_whole <label> <lines of scope.md before> -- wave 2 is active, wave 1
+  # is in the archive, and the scope answers are logged.
+  local label="$1" had="$2" f started got pair
+  got="$(jq -r '.wave + " " + .status' "$P/.wave/state.json" 2>/dev/null)"
+  [ "$got" = "2 active" ] || bad GONE "$label: want the state of wave 2, active, got [${got:-no state file}]"
+  for f in bf-BC.md dr-open.md; do
+    same_file ARCHIVE "$label" "$work/kept/$f" "$P/.wave/archive/${S1}-approvals/$f"
+  done
+  same_file LEDGER "$label" "$work/kept/ledger.jsonl" "$P/.wave/archive/${S1}-ledger.jsonl"
+  same_file STATE "$label" "$work/kept/state.json" "$P/.wave/archive/${S1}-state.json"
+  [ "$(holds "$P/.wave/approvals")" = "scope.md " ] \
+    || bad ARCHIVE "$label: want only scope.md in .wave/approvals/, got [$(holds "$P/.wave/approvals")]"
+  started="$(jq -r .started "$P/.wave/state.json" 2>/dev/null)"
+  got="$(tail -n +"$((had + 1))" "$P/.wave/approvals/scope.md" | tr '\n' '|')"
+  pair="$started ui=false|$started cr=false|$started vocabulary=false|$started behaviour-change=false|"
+  [ "$got" = "$pair" ] || bad SCOPE "$label: the scope answers of wave 2 are not logged; scope.md gained [$got]"
+}
+
+sc_reader() {
+  # sc_reader <label> <reader: one-line or at-once> <first-run or plain>
+  local label="$1" reader="$2" kind="$3" had rc_start got
+  active_prepared
+  if [ "$kind" = "first-run" ]; then
+    # as before a first start: no exclude line and no commit guard.
+    sed -i '/^\.wave\/$/d' "$P/.git/info/exclude"
+    rm -f "$P/.git/hooks/commit-msg"
+  else
+    command grep -qxF '.wave/' "$P/.git/info/exclude" && [ -x "$P/.git/hooks/commit-msg" ] \
+      || bad SETUP "$label: the first start left no exclude line or no commit guard"
+  fi
+  kept_earlier
+  had="$(wc -l < "$P/.wave/approvals/scope.md")"
+  rm -f "$work/gone" "$work/gone.hit" "$work/first-line"
+  if [ "$reader" = "one-line" ]; then
+    ( cd "$P" && env -u CLAUDE_PROJECT_DIR PATH="$work/bin-gone:$PATH" WV_GONE="$work/gone" \
+        timeout 60 env --default-signal=PIPE bash "$TREE/scripts/wave-init.sh" --wave 2 "${FLAGS[@]}" --force ) 2>&1 \
+      | bash -c 'IFS= read -r line; printf "%s\n" "$line" > "$2"; exec 0<&-; : > "$1"' reader "$work/gone" "$work/first-line"
+    rc_start=${PIPESTATUS[0]}
+    command grep -qF 'added .wave/ to' "$work/first-line" 2>/dev/null && [ -s "$work/gone.hit" ] \
+      || bad SETUP "$label: the reader did not get the exclude line first, or the start was not held after it"
+  else
+    # the start is not begun before the reader has closed its end.
+    ( cd "$P" || exit 1
+      for ((i = 0; i < 200; i++)); do [ ! -e "$work/gone" ] || break; sleep 0.05; done
+      [ -e "$work/gone" ] || exit 97
+      env -u CLAUDE_PROJECT_DIR timeout 60 env --default-signal=PIPE bash "$TREE/scripts/wave-init.sh" --wave 2 "${FLAGS[@]}" --force ) 2>&1 \
+      | bash -c 'exec 0<&-; : > "$1"' reader "$work/gone"
+    rc_start=${PIPESTATUS[0]}
+    [ "$rc_start" != "97" ] || bad SETUP "$label: the reader never closed its end"
+  fi
+  printf 'RAN scripts/wave-init.sh %s exit=%s\n' "$name" "$rc_start" >> "$log"
+  [ "$rc_start" = "0" ] || bad GONE "$label: the start ended $rc_start, want 0 (141 is death by a broken pipe)"
+  lock_free "$label"
+  new_wave_whole "$label" "$had"
+  got="$(head -n 1 "$P/.wave/lessons-brief.md" 2>/dev/null)"
+  [ "$got" = "wave: 2" ] || bad BRIEF "$label: the lessons brief file is not the one of wave 2: [$got]"
+  if [ "$kind" = "first-run" ]; then
+    [ -x "$P/.git/hooks/commit-msg" ] || bad GONE "$label: the commit guard was not installed"
+  fi
+  if [ -f "$P/.wave/state.json" ]; then
+    expect_dispatch HOOK "$label, first dispatch of the new wave" 2 none
+    printf '%s\n' "$SPEND" > "$P/.wave/ledger.jsonl"
+    expect_dispatch HOOK "$label, new wave with a spend of its own" 2 W-BUDGET
+  else
+    bad HOOK "$label: no state file is left, so the dispatch hook sees no wave"
+  fi
+}
+
+sc_reader_one() { sc_reader "reader reads one line and ends" one-line first-run; }
+sc_reader_gone() { sc_reader "reader ends at once" at-once first-run; }
+sc_reader_plain() { sc_reader "reader ends at once, no first-run line" at-once plain; }
+
+sc_first_refused() {
+  # a first start in a fresh project is refused: there is no earlier wave.
+  local label="first start, the state cannot be built"
+  newproj
+  rm -f "$work/mv.hit"
+  STUB="$work/bin-jq"
+  start 1
+  STUB=""
+  [ -s "$work/mv.hit" ] || bad SETUP "$label: the start never ran the step that was made to fail"
+  [ "$START_RC" != "0" ] || bad FIRST "$label: the start was not refused (exit 0)"
+  [ ! -e "$P/.wave/state.json" ] || bad FIRST "$label: there is a state file"
+  if command grep -qF 'earlier wave' "$work/start.err"; then
+    bad FIRST "$label: there is no earlier wave, but it says [$(command grep -F 'earlier wave' "$work/start.err" | head -n 1)]"
+  fi
+  err_line FIRSTLINE "$label" "wave-init.sh: could not build $P/.wave/state.json (jq failed): remove the cause, then start again"
+}
+
 # ---- the call in the script --------------------------------------------------
 init="$WV_REPO_ROOT/scripts/wave-init.sh"
 calls="$(command grep -cx 'wv_archive_earlier_wave' "$init")"
@@ -792,7 +968,8 @@ declare -A real_red=()
 for sc in sc_budget sc_forced sc_pending sc_gates sc_no_state sc_nothing sc_same sc_arch_locked sc_arch_file \
   sc_appr_unlisted sc_appr_locked sc_appr_link sc_appr_file sc_ledger_folder sc_mv_state sc_mv_ledger \
   sc_mv_approval sc_refused sc_late_mktemp sc_late_jq sc_late_mv sc_entry_locked sc_half sc_putback \
-  sc_link_ledger sc_link_state sc_running sc_not_running; do
+  sc_link_ledger sc_link_state sc_running sc_not_running sc_reader_one sc_reader_gone sc_reader_plain \
+  sc_first_refused; do
   : > "$PROB"
   "$sc"
   while IFS= read -r line; do

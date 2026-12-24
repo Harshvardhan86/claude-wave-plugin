@@ -34,6 +34,11 @@
 # nothing to disk in either case.
 set -u
 
+# A reader of this script's output that goes away must not end a start part way:
+# a line that cannot be printed is lost, and the start goes on to its end. A
+# handler, not an ignored signal: programs started from here keep the default.
+trap ':' PIPE
+
 WV_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/hooks/lib.sh
 source "$WV_SCRIPT_DIR/hooks/lib.sh"
@@ -223,6 +228,9 @@ if [ -e "$state_file" ]; then
   esac
 fi
 
+# Set when the step below found something of an earlier wave.
+wv_had_earlier=0
+
 wv_archive_refuse() {
   wv_lock_release
   wv_die "$*"
@@ -261,6 +269,9 @@ wv_start_refuse() {
   elif [ -n "$left" ]; then
     msg="$msg, $todo, then start again"
   elif [ -n "$archive_copy" ]; then
+    msg="$msg: $todo, then start again"
+  elif [ "$wv_had_earlier" = "0" ] && [ ! -e "$state_file" ]; then
+    # A first start: there is no earlier wave to speak of.
     msg="$msg: $todo, then start again"
   else
     msg="$msg; the files of the earlier wave are where they were: $todo, then start again"
@@ -344,6 +355,7 @@ wv_archive_earlier_wave() {
   if [ "${#found[@]}" -eq 0 ] && [ "${#pending[@]}" -eq 0 ] && [ ! -e "$ledger" ] && [ ! -e "$state_file" ]; then
     return 0
   fi
+  wv_had_earlier=1
 
   if [ -e "$archive" ] || [ -L "$archive" ]; then
     [ -d "$archive" ] || wv_archive_refuse "$archive is not a folder: move it away, then start again"
