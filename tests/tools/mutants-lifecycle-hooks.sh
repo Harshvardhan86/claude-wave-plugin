@@ -19,7 +19,7 @@
 # `--mutant <label>` runs only that row (used to re-check a single new
 # mutant without replaying the rest of the sweep).
 #
-# Fifty-one mutants. The first eight are the task-10-brief's own six plus the two properties the fix
+# Fifty-five mutants. The first eight are the task-10-brief's own six plus the two properties the fix
 # rounds added, which cases pinned and no mutant could break:
 #   1. the planning-path glob is unanchored (drops `^`/`$`)
 #   2. the trailer regex is loosened to the bare word "claude"
@@ -957,6 +957,17 @@ PY
 }
 WV_EXPECT[earlierwavekept]=init-earlier-wave-archived
 wv_run_mutant earlierwavekept scripts/wave-init.sh wv_body_earlierwavekept 'init-earlier-wave-archived'
+
+# The start no longer ignores TERM, INT and HUP once it holds the lock, so a
+# signal ends it part way. Killed by init-start-signals.
+wv_body_startstoppable() { cat <<'PY'
+old = "\ntrap '' TERM INT HUP\n"
+assert old in s, "anchor missing: wave-init.sh ignores the signals once it holds the lock"
+s = s.replace(old, '\n', 1)
+PY
+}
+WV_EXPECT[startstoppable]=init-start-signals
+wv_run_mutant startstoppable scripts/wave-init.sh wv_body_startstoppable 'init-start-signals'
 
 # --- the table --------------------------------------------------------------
 

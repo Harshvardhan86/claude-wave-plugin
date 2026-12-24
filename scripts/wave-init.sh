@@ -30,6 +30,16 @@
 # of the wave in the archive: the next start says so, and completes it under the
 # same name when nothing of that name stands in the way.
 #
+# A start is not stopped part way: from the moment it holds the wave lock to its
+# end it ignores TERM, INT and HUP (an interrupt key, a time limit, a terminal
+# that closes). Such a signal is lost, and the start goes on to its end, or to
+# the refusal it was at. Before that moment a signal ends the start as usual and
+# nothing of an earlier wave was touched. The programs it runs in that stretch
+# (jq, git, mv, cp and others) inherit the ignored signals, so a signal to the
+# whole process group does not end them either, unless a program sets its own
+# handling. The price: a start that hangs there, or a program it waits for, can
+# only be ended by KILL, and after a KILL nothing is put back.
+#
 # This is a lifecycle script, not a hook: it prints plain human-readable
 # lines (never the hook JSON shapes in scripts/hooks/lib.sh), uses `set -u`
 # (never `set -e`, Global Constraint 8), and exits non-zero on any rejected
@@ -199,6 +209,11 @@ WV_WAVE_DIR="$wave_dir"
 [ -e "$wave_dir/lock" ] || : > "$wave_dir/lock"
 
 wv_lock_acquire || wv_die "could not take the wave lock $wave_dir/lock within 10s; another process is still writing state — retry once it finishes"
+
+# From here to the end a signal does not stop the start (see the head comment).
+# Ignored, not handled: the shell can lose a signal it has a handler for,
+# together with the command it was in, and the start would go on without it.
+trap '' TERM INT HUP
 
 # ---------------------------------------------------------------------------
 # 4. A pre-existing state.json: replace a closed one, refuse an active one

@@ -277,6 +277,7 @@ all 38 rules of `hooks/reasons.tsv`, in that precedence order.
 Every `approvals/` path in the table is relative to `.wave/`. Rerun approvals
 are phase **and role** scoped: `rerun-<PHASE>.md` alone does not count.
 An approval and the token ledger belong to the wave they were made in: `wave-init.sh` moves the approval files, the ledger and the state of the earlier wave to `.wave/archive/` when a new wave starts, and refuses the start if it cannot.
+From the moment it holds the wave lock to its end `wave-init.sh` ignores TERM, INT and HUP, so such a signal does not stop a start part way; a start that hangs there can only be ended by KILL.
 
 ## 11.5 Ledger, checkpoints and commit guard
 
