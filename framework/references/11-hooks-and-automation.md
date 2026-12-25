@@ -100,7 +100,7 @@ PreToolUse.tool_use_id → PostToolUse.tool_response.agentId → SubagentStop.ag
 ```
 
 The requested tier is checked before dispatch. At launch, a lower resolved tier
-warns. At stop, the modal tier of model-reply turns with output tokens is compared
+warns. At stop, the modal tier of the model's replies with output tokens is compared
 with the requirement; a downgrade records taint and warns, including on dependent
 dispatches, but does not block them. Unknown models warn and allow.
 
@@ -252,7 +252,7 @@ all 38 rules of `hooks/reasons.tsv`, in that precedence order.
 | `W-BF-APPROVAL` | Bug-fix strategy is unapproved; record the decision in `approvals/bf-<X>.md`. |
 | `W-ROUND` | Two phase/role rounds completed; obtain `approvals/rerun-<PHASE>-<role>.md`. |
 | `W-PASTE` | Prompt copies ≥4,000 characters from a `.wave/` file; pass its path instead. |
-| `W-BUDGET` | Phase output exceeds its budget; reduce rework or obtain `approvals/budget-<PHASE>.md`. |
+| `W-BUDGET` | Phase output exceeds its budget; above 2× record the user's approval in `approvals/budget-<PHASE>.md`, which with present models is the usual case, not an exception. |
 | `W-EDIT` | Main session edits protected tracked source; delegate the edit to a subagent. |
 | `W-READ` | Main session reads project source outside `.wave/`; locate, then delegate the read. |
 | `W-BASH` | Main session runs a recognised build/test command; delegate that run. |

@@ -1006,7 +1006,7 @@ sc_running() {
     fi
     agents_wave "$active"
     must_start "$label" 2 --force
-    err_line RUNNING "$label" "wave-init.sh: agents of the earlier wave still running: $ids; $RUN_TAIL"
+    err_line RUNNING "$label" "wave-init.sh: agents of the earlier wave with no stop recorded (still running, stopped by hand, or died): $ids; $RUN_TAIL"
     got="$(command grep -c 'still running' "$work/start.err")"
     [ "$got" = "1" ] || bad RUNNING "$label: want exactly one line about running agents, got $got"
     if command grep -qF 'agent-done-1' "$work/start.err"; then

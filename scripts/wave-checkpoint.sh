@@ -84,7 +84,7 @@ body() {
     printf -- '- last phase done: %s\n' "$last"
     printf '%s' "$WV_STATE" | jq -r '
       ((.phases // {}) | to_entries[] | "- \(.key): \(.value.status // "unknown")\(if .value.tainted then " (tainted)" else "" end)"),
-      ((.active // {}) | to_entries[] | select((.value.status // "") != "stopped") | "- running: \(.value.phase) \(.value.role) \(.key)")' 2>/dev/null
+      ((.active // {}) | to_entries[] | select((.value.status // "") != "stopped" and .value.phase != null) | "- no stop recorded: \(.value.phase) \(.value.role) \(.key) (still running, stopped by hand, or died)")' 2>/dev/null
   elif [ -f "$wave/state.json" ] && ! jq -e '.status' "$wave/state.json" >/dev/null 2>&1; then
     printf 'Not known: the wave state cannot be read.\n'
   else

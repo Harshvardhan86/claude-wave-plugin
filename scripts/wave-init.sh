@@ -22,7 +22,7 @@
 # user's own at the path of the copy is moved to .wave/archive/, never deleted,
 # and a linked work tree without .wave/lessons.md gets a copy of the main one.
 #
-# A new wave starts clean: before the new state is built, the approval files
+# Approvals, token ledger and state start anew: before the new state is built, the approval files
 # (all but scope.md), the token ledger and the state of the earlier wave are
 # moved to .wave/archive/. When that cannot be done as a whole, or a later step
 # fails before the new state is installed, the start is refused and they are put
@@ -1278,7 +1278,7 @@ mv -f "$state_tmp" "$state_file" \
 rm -f "$wave_dir/.undelivered-warned" "$wave_dir/.scorecard-printed" "$wave_dir/.leftover-warned"
 wv_archive_report
 [ -z "$prior_running" ] \
-  || printf 'wave-init.sh: agents of the earlier wave still running: %s; what they report after this start is counted in the new wave\n' "$prior_running" >&2
+  || printf 'wave-init.sh: agents of the earlier wave with no stop recorded (still running, stopped by hand, or died): %s; what they report after this start is counted in the new wave\n' "$prior_running" >&2
 # Every scope answer given here is recorded the way scripts/wave-set.sh records
 # one (`<ts> <key>=<value>`, with wave-set.sh's key), so .wave/approvals/scope.md
 # holds the answers /wave-start passes as flags too. "unknown" was not given.

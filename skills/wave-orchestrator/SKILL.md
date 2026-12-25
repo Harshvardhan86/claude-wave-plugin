@@ -85,7 +85,7 @@ Plus the rules baked into the demo on-ramps:
 
 **Reproduce before you answer.** When a user reports a visible defect, dispatch a subagent to find the code, reproduce the defect and return the file and line. In a full wave, tag that dispatch `P:AD R:executor`. In a demo wave, tag it `P:AC R:scanner`. Neither changes the wave's phases. Tell the user the cause only after it returns.
 
-**Prepare the worktree.** An agent working in a new worktree installs the dependencies from the lockfile before anything else and writes only inside that tree. It cannot write the main project's `.wave/` files, which is where the hooks look for them: it returns that text, and the phase's closing agent, dispatched without isolation, writes the file. If it reports that its checks could not run, its work is a draft: fix the environment and dispatch again.
+**Prepare the worktree.** An agent working in a new worktree installs the dependencies from the lockfile before anything else and writes only inside that tree. It cannot write the main project's `.wave/` files, which is where the hooks look for them: it returns that text, and the phase's closing agent, dispatched without isolation, writes the file. If it reports that its checks could not run, its work is a draft: fix the environment and dispatch again. A new worktree starts from a commit and holds no uncommitted or staged files. Where there is a remote, the client by default starts it from the remote's default branch; without a remote, or with its setting `worktree.baseRef` set to `head`, from the commit checked out in the session's work tree. Before the implementer starts its work, have the failing tests committed on the wave's branch, if the user agreed to that commit, or have the implementer bring them in from the wave's work tree; name the commit or the folder in the brief. The implementer first checks that they are present in its own tree and brings them in if they are not. The same holds for other work the agent needs.
 
 **Tests that depend on the machine.** A test that reads processes, permissions, mounts or signals can give a false result in a restricted sandbox. Have a subagent run it on the real machine, and read its output before you accept a pass.
 
@@ -114,7 +114,7 @@ Square brackets mark a part that is left out where it does not apply. The first 
 
 **Shared locks.** Give every run that waits for a shared lock a time limit. When the run holding the lock takes much longer than usual, have a subagent stop that exact process and report why; the lock then frees itself. Never delete `.wave/lock`. After an agent dies, check what its background jobs still hold.
 
-**Working or stopped?** An agent that ends without a report has stopped, even if something it started is still running. Compare its output files twice, about a minute apart, to see whether that work continues. Before you replace an agent, confirm that it has stopped, so that two agents never change the same file.
+**Working or stopped?** An agent that ends without a report has stopped, even if something it started is still running. Compare its output files twice, about a minute apart, to see whether that work continues. Before you replace an agent, confirm that it has stopped, so that two agents never change the same file. An agent that you stop yourself records no stop; the same can happen when an agent dies. Its phase is then not judged, so it cannot become done, and the rounds of its phase and role are not counted. Delete its entry under `active` in `.wave/state.json` before the closing agent of that phase stops; if that agent has already stopped, delete the entry and run the closing agent once more.
 
 **A report is a claim until its agent has stopped.** Before you dispatch into a worktree, confirm that no earlier agent is still working there and that its report is no longer changing.
 
@@ -128,7 +128,7 @@ Square brackets mark a part that is left out where it does not apply. The first 
 |---|---|---|
 | AC | DR | `.wave/ac.md` with numbered, testable, brutal criteria |
 | DR | RED | `.wave/dr.md` with component API audit, mockup, visual ACs |
-| RED | GREEN | Failing tests committed (or staged) + RED-fail terminal output pasted |
+| RED | GREEN | Failing tests committed, or their folder named in the implementer's brief + RED-fail terminal output pasted |
 | GREEN | (gate) | Live stack started, full test suite passing, Playwright screenshot at `.wave/screenshots/green-<route>.png` |
 | (gate) | TEET | User has typed approval after seeing the screenshot |
 | TEET | done | Computed-style assertions pass, final screenshot, summary diff vs AC |
@@ -229,10 +229,18 @@ no other agent of that phase remains active. A marker is a line-matching regex.
 
 TEET and BTEET also produce `.wave/findings/TEET.md` and
 `.wave/findings/BTEET.md`, with `^FINDINGS: [0-9]+$`. The seven BF rows are
-`BF-BC`, `BF-ES`, `BF-SEA`, `BF-DS`, `BF-BSEA`, `BF-TEET` and `BF-BTEET`.
-UI GREEN additionally needs a non-empty `.wave/screenshots/green-<name>.png`.
-A `*-precompact.md` checkpoint does not satisfy CCP. These checks establish
+`BF-BC`, `BF-ES`, `BF-SEA`, `BF-DS`, `BF-BSEA`, `BF-TEET` and `BF-BTEET`. UI
+GREEN additionally needs a non-empty `.wave/screenshots/green-<name>.png`. A
+`*-precompact.md` checkpoint does not satisfy CCP. These checks establish
 artifact presence and marker syntax; the reviewers still verify the evidence.
+`[UIA]` and `[AC]` count as done once their closing agent has stopped and the
+file holds a numbered criterion, so a rejected verdict does not stop the next
+phase by itself. After a rejection, repair and review again, and do not dispatch
+the next phase on a rejected file. A start leaves the phase files of an earlier
+wave in place, and they satisfy these checks: before the first dispatch, move
+`.wave/*.md` except `lessons.md` and `lessons-brief.md`, `.wave/findings/*.md`,
+`.wave/screenshots/green-*.png` and `.wave/checkpoints/*-ccp.md` to a new folder
+in `.wave/archive/`.
 
 Order follows each row's `after`, not file order. Skipping a conditional or
 out-of-mode row is **transitive**: look through its own `after` and finish the
@@ -249,8 +257,9 @@ paths and phase codes are case-sensitive:
 
 - `.wave/approvals/dr-open.md`: one `RESOLVED:` line for every `^OPEN:` line in
   `.wave/dr.md`, ignoring fenced code blocks, before `TDE-RED`; this gate applies only when DR ran (it is skipped together with DR when the wave has no UI or behaviour change).
-- `.wave/approvals/green-visual.md`: approval after viewing the GREEN screenshot,
-  required for UI phases ordered after `TDE-GREEN`.
+- `.wave/approvals/green-visual.md`: approval after viewing the GREEN
+  screenshot, required in a wave with a UI for every phase ordered after
+  `TDE-GREEN`.
 - `.wave/approvals/bf-<X>.md`: the selected strategy before a `BF-<X>` dispatch,
   `bf-ES.md` included.
 - `.wave/approvals/rerun-<PHASE>-<role>.md`: approval before a third round of the
@@ -259,8 +268,19 @@ paths and phase codes are case-sensitive:
 - `.wave/approvals/commit-doc.md`: a planning-document exception, which changes
   that commit deny to a warning; it does not override the message guard.
 
+An approval file stays valid until you remove or rename it, or until a new wave
+starts: it opens every later round, not only the one it was written for. This
+holds for the rerun, budget, bf, green-visual and commit-doc approvals. After
+the round it covers, remove or rename the file. In a wave with a UI, every phase
+after `[TDE-GREEN]` needs `green-visual.md`, so remove that one only when an
+approved screen changes. With present models, an approval for a budget overrun
+is the usual case, not an exception.
+
+A question to the user may mark one option as recommended and say why. An answer
+"as recommended" is recorded with the option it meant.
+
 Approval files are local records, not signatures or durable audit history. Carry
-approved exceptions into the checkpoint text when a committable record is needed.
+approvals into the checkpoint text when a committable record is needed.
 
 **Orchestrator-only rules (full/demo).** Dispatch implementation and verification:
 

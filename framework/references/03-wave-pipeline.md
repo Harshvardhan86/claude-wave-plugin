@@ -71,6 +71,9 @@ WAVE N START
 │    - Executor 1: Writes functional acceptance criteria against the plan
 │    - Executor 2: Writes non-functional criteria (perf, security, edge cases)
 │    - Reviewer: Challenges every criterion — "is this testable? is this complete?"
+│    A rejected verdict of the Reviewer does not stop the next phase by itself:
+│    `[AC]`, like `[UIA]`, counts as done once the file holds a numbered criterion. After a rejection,
+│    repair and review again, and do not dispatch the next phase on a rejected file.
 │    DATA-STATE MATRIX: every criterion that asserts on a user-visible surface carries a
 │    `**Data states:**` line and must hold in all three pinned states —
 │      * empty:   no records at all

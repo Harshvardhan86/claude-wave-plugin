@@ -15,6 +15,8 @@
 #   f. free text from the wave arrives unchanged and is not evaluated
 #   g. the command text: its calls run, are covered by the pre-approved list,
 #      and name the same six parts as the script
+#   h. an entry of the active list is reported as no more than is known: no stop
+#      recorded, never "running"; an entry without a phase is left out
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -470,6 +472,45 @@ items="$(sed -n -E 's/^([1-6])\. (\*\*)?([A-Z][A-Za-z ]*[a-z])(\*\*)?.*/\1. \3/p
 heads="$(printf '%s\n' "$OUT" | sed -n -E 's/^## ([1-6]\. )/\1/p' | tr '\n' '|')"
 [ -n "$heads" ] && [ "$items" = "$heads" ] \
   || fail "the command's list and the file's headings differ: command '$items' file '$heads'"
+
+# ---- h. agents without a recorded stop ---------------------------------------
+# Only the stop event ends an entry, so an entry without it may belong to an
+# agent that was stopped by hand: the file must not call it running.
+with_agents() {
+  # with_agents <folder> <JSON of the active list>
+  with_state "$1" state/full-red-done.json
+  jq --argjson a "$2" '.active = $a' "$1/.wave/state.json" > "$tmp/s" && cp "$tmp/s" "$1/.wave/state.json"
+}
+running_line() { if command grep -q '^- running:' "$FILE" 2>/dev/null; then fail "a line says running: $(command grep -m1 '^- running:' "$FILE")"; fi; }
+no_stop='- no stop recorded: AC reviewer agent-a1 (still running, stopped by hand, or died)'
+
+leg="launched agent, no stop recorded"
+p="$(proj)"; with_agents "$p" '{"agent-a1":{"phase":"AC","role":"reviewer","status":"launched"}}'
+ck "$p"
+if saved "$p"; then
+  command grep -qxF -- "$no_stop" "$FILE" || fail "the file does not hold the line: $no_stop"
+  running_line
+fi
+
+leg="stopped agent (control of: launched agent)"
+p="$(proj)"; with_agents "$p" '{"agent-a1":{"phase":"AC","role":"reviewer","status":"stopped"}}'
+ck "$p"
+if saved "$p"; then
+  hasnt 'no stop recorded'
+  hasnt 'agent-a1'
+  running_line
+fi
+
+leg="entry without a phase"
+p="$(proj)"; with_agents "$p" '{"agent-a2":{"long_return":true,"blocked":["W-LONG-RETURN"]}}'
+ck "$p"
+if saved "$p"; then
+  has '- TDE-RED: done'   # control: the part is there
+  hasnt 'agent-a2'
+  hasnt 'null null'
+  hasnt 'no stop recorded'
+  running_line
+fi
 
 printf 'RAN scripts/wave-checkpoint.sh %s decision=%s\n' "$name" "$([ "$rc" = 0 ] && echo allow || echo deny)" >> "$log"
 exit $rc

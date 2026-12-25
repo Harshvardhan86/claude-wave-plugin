@@ -170,7 +170,8 @@ hand-off artifacts and markers, scope answers, design-review resolutions, UI
 screenshot approval and bug-fix strategy approval. Hooks keep the full/demo
 orchestrator focused on dispatch by gating tracked source edits, source reads,
 recognised build/test commands, nested dispatches and forks. Third phase/role
-rounds and output-token budget overruns require recorded approval.
+rounds and output-token budget overruns require recorded approval. With present
+models, an approval for a budget overrun is the usual case, not an exception.
 
 Every main-session full/demo `Agent` dispatch starts its `description` with:
 
@@ -456,7 +457,8 @@ This plugin is in early public release. If you're using this plugin in a real en
 ## Status
 
 **v0.4.0** — a catalogue of lessons for the agents of a wave, and a new wave that
-starts clean. v0.3.1 added checks to the phases where they are cheapest; v0.3.0 added
+no longer inherits the approvals or the token count of the one before it. v0.3.1
+added checks to the phases where they are cheapest; v0.3.0 added
 the benefit contract and the wave-complete close. See the contract and declared bounds above.
 Issues and PRs are welcome.
 

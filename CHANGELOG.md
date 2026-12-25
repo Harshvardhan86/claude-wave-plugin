@@ -79,6 +79,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what only it knows; a part it did not fill in says so in the file.
 - **The scorecard replaced a good report when the state file was damaged.** It now says
   so, exits 1 and leaves the earlier scorecard as it was.
+- **The token ledger counted a reply once for each of its parts.** Tokens, turns, budget
+  ratios and the scorecard's spend were several times too high, and the check of the
+  model an agent ran on could be wrong in both directions: a correct run could be marked
+  as run on a smaller model, and a run on a smaller model could go unmarked. Each reply
+  is now counted once. Ledger lines written before the update stay as they are, so a
+  wave in progress at the update mixes both in its budget sum. Figures recorded from now
+  on are lower than those of earlier waves and scorecards; the budgets did not change.
 
 ### Known limits
 
@@ -96,15 +103,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.wave/archive/`. The next start names that part. If the earlier wave is closed or you
   pass `--force`, it also puts the rest beside it. If the earlier state had been moved
   as well, no wave is active and nothing names the part: start again.
-- After a start with `--force` while an agent of the earlier wave still runs, that
-  agent's late report can be counted in the new wave. The start prints a line about it.
+- After a start with `--force` while an agent of the earlier wave has no stop recorded
+  (still running, stopped by hand, or died), the start prints a line that names it. The
+  late report of one that still runs can be counted in the new wave.
+- An agent that you stop by hand records no stop; the same can happen when an agent
+  dies. While its entry stays in `.wave/state.json`, its phase cannot become done, so
+  the next phase is refused, and the rounds of its phase and role are not counted.
+  Delete its entry under `active` in that file before the closing agent of that phase
+  (its reviewer, if it has one) stops; if that agent has already stopped, delete the
+  entry and run the closing agent once more. The checkpoint command lists such entries
+  with their ids.
+- An approval for a rerun, a budget or a bug fix opens every later round of the phase it
+  names until its file is removed or a new wave starts. Remove or rename the file after
+  the round it covers. `commit-doc.md` lets every later commit of planning documents
+  through in the same way. Keep `green-visual.md` until an approved screen changes: in a
+  wave with a UI, every phase after `[TDE-GREEN]` needs it.
+- A start leaves the phase files of the earlier wave in place, and they satisfy the
+  checks of the new wave. An agent of the new wave that writes nothing can therefore
+  pass on an old file. Before the first dispatch of the new wave, move these files to
+  another folder, for example a new one in `.wave/archive/`: `.wave/*.md` except
+  `lessons.md` and `lessons-brief.md`, `.wave/findings/*.md`,
+  `.wave/screenshots/green-*.png` and `.wave/checkpoints/*-ccp.md`.
+- The output budgets in `hooks/budgets.tsv` are too low for present models. In one real
+  full wave, not finished when this was written, every phase reached needed an approval
+  for its budget, so expect to approve an overrun in most phases. New figures are
+  planned for a later release.
 - A wave start can still ask for permission when the session chains status checks of
   its own. This was seen in 1 of 20 live starts with default permissions: the checks
   were refused and the wave started all the same.
 - With default permissions a session's own call of the checkpoint command can be
   refused. Type the command yourself.
 - Not tried: a disk that is really full, basic tools other than the common Linux ones,
-  and older versions of the shell.
+  older versions of the shell, and versions of `jq` before 1.7.
 
 ### Upgrade notes
 
