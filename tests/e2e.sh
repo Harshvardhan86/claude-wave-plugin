@@ -650,7 +650,8 @@ wv_e2e_scenario_b() {
 # now a hard failure like any other. Evidence for the removal, in the order it
 # carries weight: the deterministic case proves the settle converts this exact
 # signature into a correct read; three consecutive full e2e runs passed
-# scenario (c) on the first attempt with tier_ok true, tier_verified true, turns 2.
+# scenario (c) on the first attempt with tier_ok true, tier_verified true, turns 2
+# (turns counted transcript lines when that was observed; it counts replies now).
 # Three runs do not by themselves exclude a one-in-five rate — the mechanism is the
 # primary evidence and the runs are the confirmation.
 # wv_e2e_dispatch_mode <transcript>
