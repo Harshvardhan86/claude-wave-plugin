@@ -404,7 +404,8 @@ wave-orchestrator/
 │   ├── budgets.tsv
 │   ├── planning-paths.tsv
 │   ├── orchestrator-writable.tsv
-│   └── reasons.tsv                             # rule ids, precedence, remedies
+│   ├── reasons.tsv                             # rule ids, precedence, remedies
+│   └── released/                               # commit-message hook as 0.2.1 installed it, kept to recognise it
 │
 ├── scripts/
 │   ├── hooks/                                  # 13 event scripts + shared lib.sh
@@ -451,7 +452,6 @@ This plugin is in early public release. If you're using this plugin in a real en
 
 - 🎤 **[Beyond Vibe Coding — Delhi NCR builders meetup, May 2026](https://www.linkedin.com/posts/harshvardhan-chouhan_claude-delhi-event-recap-ugcPost-7459117381680881664-tJ1q)** — the talk that introduced this framework. Recap with photos and the core thesis.
 - ✍️ **[The Two Birthday Cakes: Why 483,000 Tokens Is the Cheap Part of Shipping to Production](https://www.linkedin.com/pulse/two-birthday-cakes-why-483000-tokens-cheap-part-shipping-chouhan-mpk8c)** — the token-cost question, answered as a bedtime story.
-- ✍️ *Coming soon:* TDD with sub-agents — the patterns from this plugin. Acceptance criteria, evidence-first verification, brutal silent-error scans.
 
 ## Status
 

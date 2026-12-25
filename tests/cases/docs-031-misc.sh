@@ -14,6 +14,8 @@
 #   e. guards that must stay true: the three pinned data states, no remedy that
 #      deletes work, the checkpoint command's tools, the commit rule, the
 #      verbatim invariant lines, the e2e scope prompt
+#   f. the README front page: its structure tree names every entry directly
+#      under hooks/, and it announces no writing that does not exist yet
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -111,6 +113,20 @@ command grep -qF '9. No hanging the system — teams must not deadlock or block 
   || fail "README.md: the verbatim invariant 9 line changed"
 command grep -qF 'does not answer a list of reported defects' "$root/tests/e2e.sh" \
   || fail "tests/e2e.sh scenario f: the scope prompt does not also say that the wave answers no list of reported defects"
+
+# ---- f. the README front page ----------------------------------------------
+tree="$(awk '/^## Repository structure/ {on=1; next} on && /^## / {exit} on' "$root/README.md")"
+[ -n "$tree" ] || fail "README.md: no section 'Repository structure'"
+while IFS= read -r e; do
+  [ -n "$e" ] || continue
+  printf '%s\n' "$tree" | command grep -qE "── ${e//./\\.}(/| |\$)" \
+    || fail "README.md: the structure tree does not name hooks/$e"
+done < <( cd "$root" && git ls-files -co --exclude-standard -- hooks | cut -d/ -f2 | sort -u )
+# proven on a planted entry: the check must miss a name the tree lacks
+printf '%s\n' "$tree" | command grep -qE "── no-such-entry(/| |\$)" \
+  && fail "the structure-tree check matches a name the tree does not hold"
+command grep -qiE 'coming soon' "$root/README.md" \
+  && fail "README.md announces writing that does not exist yet (a 'coming soon' line)"
 
 printf 'RAN docs-031 %s decision=%s\n' "$name" "$([ "$rc" = 0 ] && echo allow || echo deny)" >> "$log"
 exit $rc
