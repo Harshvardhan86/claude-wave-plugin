@@ -13,12 +13,13 @@
 # killed, because those fire on every narrow --filter regardless of the mutant
 # and would otherwise manufacture a false `killed`.
 #
-# Thirty-four mutants. The twenty listed here: the eight properties the task
+# Forty mutants. The twenty listed here: the eight properties the task
 # brief names, the seven the round-1 review added (its items 1-7 — the last two
 # land in lib.sh, which is why a mutant now names its own target file), and the
 # ones added with the bounded transcript settle and the enforce=warn
-# conversion. The other fourteen (background tasks, the sidecar recovery and the
-# foreground-dispatch ledger) are described next to their bodies below.
+# conversion. The other twenty (background tasks, the sidecar recovery, the
+# foreground-dispatch ledger and the count per reply) are described next to their
+# bodies below.
 #   1. closingrole    the artifact check is applied to EVERY role's stop, not
 #                     only the closing role's
 #   2. lastoneout     the last-one-out predicate always says "last", so the
@@ -647,6 +648,79 @@ WV_EXPECT[stopdowngradedropped]=stop-foreground-ledger-resolved
 wv_run_mutant stopfillremoved wv_body_stopfillremoved "$H" 'stop-foreground*' 'bgwait-434*'
 wv_run_mutant stopclearsdowngraded wv_body_stopclearsdowngraded "$H" 'stop-foreground*'
 wv_run_mutant stopdowngradedropped wv_body_stopdowngradedropped "$H" 'stop-foreground*'
+
+# --- the reply is the unit of the count (WV_TS_JQ) ---------------------------
+# One reply is several transcript lines with one message.id, each repeating the
+# whole usage.
+#   replyperline            the id is ignored and every line is a reply
+#   replyadjacentonly       only neighbouring lines of one id are merged
+#   replylastwins           the last line's usage is taken, not the largest
+#   replyidlesscollapsed    all lines without an id become one reply
+#   replyvoteperline        usage is merged but every line still votes
+#   replyexcludedfirstline  the first line of a reply decides whether it votes
+wv_body_replyperline() { cat <<'PY'
+old = 'if ($msg.id | type) == "string" and $msg.id != ""'
+assert s.count(old) == 1, "anchor missing: the reply id test"
+s = s.replace(old, 'if false')
+PY
+}
+wv_body_replyadjacentonly() { cat <<'PY'
+old = '    .replies[$x.k] |= (\n'
+new = '    (if .last != $x.k then .run += 1 | .last = $x.k else . end)\n    | .replies[$x.k + " " + (.run | tostring)] |= (\n'
+assert s.count(old) == 1, "anchor missing: the reply table update"
+s = s.replace(old, new)
+PY
+}
+wv_body_replylastwins() { cat <<'PY'
+for kind in ("input", "output", "cread", "ccreate"):
+    old = '%s: ([.%s, $x.%s] | max)' % (kind, kind, kind)
+    assert s.count(old) == 1, "anchor missing: the largest " + kind
+    s = s.replace(old, '%s: $x.%s' % (kind, kind))
+PY
+}
+wv_body_replyidlesscollapsed() { cat <<'PY'
+old = 'else "line " + ($n | tostring) end'
+assert s.count(old) == 1, "anchor missing: the key of a line without an id"
+s = s.replace(old, 'else "line" end')
+PY
+}
+wv_body_replyvoteperline() { cat <<'PY'
+for old, new in (
+    ('    .replies[$x.k] |= (\n',
+     '    (if $x.m != "" and $x.output > 0 then .pv[$x.m] += 1 else .px += 1 end)\n    | .replies[$x.k] |= (\n'),
+    ('| .skipped as $skipped\n',
+     '| .skipped as $skipped\n| (.pv // {}) as $pv\n| (.px // 0) as $px\n'),
+    ('([$all[] | select(.model == null)] | length)', '$px'),
+    (r'''(reduce ($all[].model | strings) as $m ({}; .[$m] += 1)
+   | to_entries[]''', '($pv\n   | to_entries[]'),
+):
+    assert s.count(old) == 1, "anchor missing: the vote per reply: " + old
+    s = s.replace(old, new)
+PY
+}
+wv_body_replyexcludedfirstline() { cat <<'PY'
+for old, new in (
+    ('($x.m != "" and $x.output > (.voted // 0)) as $votes_here',
+     '(if . == null then ($x.m != "" and $x.output > 0 | not) else .shut end) as $shut\n      | (($shut | not) and $x.m != "" and $x.output > (.voted // 0)) as $votes_here'),
+    ('voted: (if $votes_here then $x.output else .voted end)',
+     'voted: (if $votes_here then $x.output else .voted end),\n         shut: $shut'),
+):
+    assert s.count(old) == 1, "anchor missing: the reply's vote: " + old
+    s = s.replace(old, new)
+PY
+}
+WV_EXPECT[replyperline]=replyonce-501-real-shape-totals
+WV_EXPECT[replyadjacentonly]=replyonce-502-interleaved
+WV_EXPECT[replylastwins]=replyonce-503-largest-usage
+WV_EXPECT[replyidlesscollapsed]=replyonce-504-idless-beside-ids
+WV_EXPECT[replyvoteperline]=replyonce-505-tier-vote
+WV_EXPECT[replyexcludedfirstline]=replyonce-506-excluded-replies
+wv_run_mutant replyperline wv_body_replyperline "$H" 'replyonce-*'
+wv_run_mutant replyadjacentonly wv_body_replyadjacentonly "$H" 'replyonce-*'
+wv_run_mutant replylastwins wv_body_replylastwins "$H" 'replyonce-*'
+wv_run_mutant replyidlesscollapsed wv_body_replyidlesscollapsed "$H" 'replyonce-*'
+wv_run_mutant replyvoteperline wv_body_replyvoteperline "$H" 'replyonce-*'
+wv_run_mutant replyexcludedfirstline wv_body_replyexcludedfirstline "$H" 'replyonce-*'
 
 # --- the table --------------------------------------------------------------
 

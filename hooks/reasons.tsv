@@ -12,11 +12,11 @@ W-SCOPE	9	[W-SCOPE] cannot proceed without %s set; remedy: run `scripts/wave-set
 W-COND	10	[W-COND] condition `%s` is false, so %s is skipped in this wave; remedy: %s.
 W-ORDER	11	[W-ORDER] predecessor(s) not done: %s; remedy: %s require(s) %s to complete first.
 W-ARTIFACT	12	[W-ARTIFACT] artifact %s is missing; remedy: %s must produce %s; if the phase ran, check whether it wrote the expected file.
-W-MARKER	13	[W-MARKER] marker `%s` not found in %s; remedy: the artifact must contain at least one line matching the marker regex.
+W-MARKER	13	[W-MARKER] marker `%s` not found in %s; remedy: the artifact must contain at least one line matching the marker regex; if the marker states a pass, a reviewer who rejects the work leaves it out, says so and stops again.
 W-DR-OPEN	14	[W-DR-OPEN] design review has %s OPEN line(s) in .wave/dr.md against %s RESOLVED line(s) in .wave/approvals/dr-open.md; unanswered: %s; remedy: before TDE-RED, answer every OPEN: line by adding a matching RESOLVED: line to the approvals file.
 W-VISUAL	15	[W-VISUAL] visual approval required before %s; remedy: ui is true; create .wave/approvals/green-visual.md after reviewing .wave/screenshots/green-*.png.
 W-BF-APPROVAL	16	[W-BF-APPROVAL] bug-fix approval required; remedy: create .wave/approvals/bf-%s.md naming the strategy before re-running %s.
-W-ROUND	17	[W-ROUND] state.rounds["%s/%s"] == %s: two rounds of this phase and role have already completed in this wave; remedy: create .wave/approvals/rerun-%s-%s.md to allow a third, or surface the repeated failure to the user instead of retrying blindly.
+W-ROUND	17	[W-ROUND] state.rounds["%s/%s"] == %s: two rounds of this phase and role have already completed in this wave; remedy: create .wave/approvals/rerun-%s-%s.md to allow more rounds (it stays valid until removed), or surface the repeated failure to the user instead of retrying blindly.
 W-PASTE	18	[W-PASTE] prompt contains a %s-character block (the threshold is 4000) byte-identical to %s; remedy: the subagent can read .wave/ files itself; remove the pasted content.
 W-BUDGET	19	[W-BUDGET] %s exceeded budget (spent %d, limit %d, %sx); remedy: create .wave/approvals/budget-%s.md approving the overage, or refactor the phase.
 W-EDIT	20	[W-EDIT] source file %s is tracked by git and not under .wave/; remedy: this is orchestrator-only session mode; read-only analysis lives outside the project; code edits via subagent dispatch.

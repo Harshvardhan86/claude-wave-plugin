@@ -16,6 +16,8 @@ When implementation and tests are written together, the agent silently shapes th
 - `.wave/ac.md`
 - `.wave/dr.md` (especially the visual ACs section and the censuses)
 
+**Lessons.** Follow the `Lessons` line of your brief. If there is none, use the `.wave/` folder that holds `state.json`: search `.wave/lesson-catalogue/topics/red-tests.md` and the project lessons file (its path is on the third line of `.wave/lessons-brief.md`; if there is no `.wave/lessons-brief.md`, it is `.wave/lessons.md`), for lines that start with `### `, and read only the entries whose trigger matches. Read at most 8 catalogue entries, `must` first, and every matching entry of the project lessons file; `unread` is the number of matching catalogue entries beyond 8. If the project lessons file does not exist, go on without it; do not create it. If the topic file does not exist, this wave has no catalogue lessons. Each matching check that a test can express becomes a failing test. Unless you only return text, write the block `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`, with the wave id of `.wave/state.json`, and one line of at most ten words per id in `.wave/red.md`.
+
 ## Procedure
 
 ### 1. Map ACs to tests

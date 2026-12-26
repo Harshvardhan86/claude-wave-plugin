@@ -43,11 +43,12 @@ One `Agent` call. The prompt frames the dispatch as a Lead + Executor + Reviewer
 
 ### B. Sequential-Dispatch Team (SDT-seq)
 
-The orchestrator fires 2–3 dispatches in order:
+The orchestrator fires 2 dispatches in order:
 
 1. **Executor Agent** → produces the artifact (code, tests, criteria, fix).
 2. **Reviewer Agent** → receives ONLY the Executor's output (not its internal reasoning) and reviews against acceptance criteria.
-3. (Optional) **Learning Recorder Agent** → saves learnings globally (Bug Fix Team only).
+
+A team with a Lead of its own, such as the Bug Fix Team, dispatches that Lead before these two, and the user's decision comes between the Lead and the Executor.
 
 This is the **fresh-eyes pattern** — required for every hardening phase (`[ACB]`, `[BSEA]`, `[BTEET]`), every `[TDE-GREEN]` reviewer pass, and every Bug Fix.
 

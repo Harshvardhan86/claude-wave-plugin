@@ -1,0 +1,52 @@
+topic	kind	phases	question
+benefit	phase	UIA,BEN,BEN-CLOSE	-
+criteria	phase	AC,ACB	-
+design	phase	DR	-
+red-tests	phase	TDE-RED	-
+implementation	phase	TDE-GREEN	-
+bug-scan	phase	BC	-
+silent-scan	phase	ES,SEA,BSEA	-
+dependency-scan	phase	DS	-
+fix-rounds	phase	BF-BC,BF-ES,BF-SEA,BF-DS,BF-BSEA,BF-TEET,BF-BTEET	-
+alignment	phase	OA	-
+e2e-design	phase	TEET-TC,BTEET	-
+e2e-run	phase	TEET,BTEET-X	-
+version-commit	phase	VB,COMMIT	-
+cleanup	phase	CL	-
+checkpoint	phase	CCP	-
+real-data	subject	-	Does the wave convert, copy, link or total existing records, or rely on what logs, files or settings contain?
+design-interface	subject	-	Does the wave change a request, reply, event or payload that passes between the project's own components?
+test-fixtures	subject	-	Must the wave build or change a fake of another system, a captured reply or a golden file for its tests?
+test-isolation	subject	-	Could the wave's tests disturb live data, services, people or other test runs at the same time?
+interface-check	subject	-	Is the look of a page, document or picture a main thing that must be accepted in this wave?
+user-guide	subject	-	Will this wave write or renew a guide, a release note, a tester pack or a runbook?
+writing	subject	-	Is a document the main result of the wave, such as a specification, instruction file, report or spreadsheet?
+ui-layout	subject	-	Does the wave build or rearrange a page, or change styles, fonts, overlays, visual components or their library?
+ui-state	subject	-	Does the wave change how a screen, apart from its forms, loads data, computes figures or reacts to events?
+ui-forms	subject	-	Does the wave add a form, or change how one is filled, checked, saved or submitted?
+data-model	subject	-	Does the wave change stored fields, identifiers or queries, or how records are created, updated, merged or deleted?
+data-sync	subject	-	Does the wave import, copy, cache, queue, resend or reconcile records or messages between stores or systems?
+integration	subject	-	Does the wave exchange requests or messages with an outside system, or through a message queue?
+validation-rules	subject	-	Does the wave check or refuse input, files or messages, or touch anything that only some users may see or do?
+build	subject	-	Does the wave publish compiled or bundled code, or change a build, its inputs, dependencies or generated files?
+packaging	subject	-	Does the wave change or publish a package, command-line tool, image, archive or installer that others install?
+infrastructure	subject	-	Does the wave change servers, networks, pipelines or alerts, or rely on a backup?
+shell	subject	-	Does the wave write or change a shell script, a command-line tool or a version-control hook?
+processes	subject	-	Does the wave write something that starts, stops or locks processes, or a job that must run only once at a time?
+machine-load	subject	-	Will this wave split a test suite into parts, or run jobs that can fill a disk or slow a shared computer?
+ci-parity	subject	-	Will this wave push commits to a remote that runs automated checks or a deploy?
+deploy	subject	-	Will this wave's result be deployed to a running environment that people or other systems use?
+live-walk	subject	-	Will somebody check the running release after a deploy?
+dispatch	orchestrator	-	Are you about to plan or launch work for an agent: who does it, how many, which model or effort?
+briefs	orchestrator	-	Are you about to write or change the text of a brief for a worker or a reviewer?
+parallel-work	orchestrator	-	Are you about to start from a clone, let several workers or branches work at the same time, or merge their work?
+recovery	orchestrator	-	Has an agent, a run or the computer stopped, stalled or been restarted?
+evidence	orchestrator	-	Are you about to accept, repeat or report a result, a number or a claim, or to start a run that must prove one?
+gates	orchestrator	-	Are you about to start, judge, cite or repair a test run, a gate, a guard or another check?
+waiting	orchestrator	-	Will something keep running after this step, so that someone must wait for it or watch it?
+questions	orchestrator	-	Are you about to ask the user something, rely on an approval, or record or depart from a user decision?
+reports	orchestrator	-	Are you about to write to the user or others about status, readiness or a finish time?
+release-planning	orchestrator	-	Are you about to plan a release or deadline, choose or replace a release candidate, or start a full test gate?
+miss-capture	orchestrator	-	Has a defect got past its check, has a mistake taught a reusable rule, or is a wave or session about to close?
+hand-off	orchestrator	-	Are you about to pause, close or resume a session, or to write or use a hand-off note?
+-	exempt	CR,AD	-

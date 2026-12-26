@@ -1,7 +1,7 @@
 ---
 description: Start a new wave. Default runs the canonical v2 framework (31 phase rows: 18 always, 13 conditional — [UIA]/[ES] on new vocabulary, [BEN]/[BEN-CLOSE] on changed behaviour, [DR] at 1.5 on UI or changed behaviour, the optional [CR] gate at 3.5, and each [BF-*] row on findings; max 31). Pass --demo for the trimmed 5-phase subset (AC → DR → RED → GREEN → TEET) for live demos and small UI features, or --solo for a directly-driven task with only the cheap invariants enforced.
 argument-hint: "[--demo|--solo] <feature description in quotes>"
-allowed-tools: "Bash(git:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(npx:*), Bash(curl:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*)"
+allowed-tools: "Bash(git:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(npx:*), Bash(curl:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*), Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*)"
 ---
 
 # Start a new wave
@@ -12,6 +12,8 @@ allowed-tools: "Bash(git:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(npx:*
 - Git repo: !`git rev-parse --is-inside-work-tree 2>/dev/null && echo "Yes" || echo "No"`
 - Branch: !`git branch --show-current 2>/dev/null || echo "n/a"`
 - Dirty tree: !`git status --porcelain 2>/dev/null | head -1 | grep -q . && echo "Yes (commit or stash before starting a wave)" || echo "Clean"`
+
+Never stash `docs/wave-lessons.md`: if it has uncommitted entries, commit that file first, on its own if the other changes are not ready.
 
 ## Instructions
 
@@ -51,14 +53,26 @@ can find it:
   --feature "<feature description>"
 ```
 
+Run it as the whole command of one call, in exactly this form: the script path
+first, then its arguments. Put nothing in front of it and chain nothing after it
+(no `;`, `&&`, `|` and no redirect). Only the plain call is pre-approved; any
+other form asks the user for permission or is refused. The result of the call
+shows the exit code and what the script printed on standard error. The same
+holds for `wave-set.sh`.
+
 Replace each `<…>` with one of its choices. For solo mode, pass `--solo` in
 place of `--mode <full|demo>`.
 
-Pick `<next-wave-id>` as one past the highest wave id already recorded under
-`.wave/archive/`, or `1` if `.wave/` does not exist yet.
+Pick `<next-wave-id>` as one past the highest id in `.wave/state.json` and in
+the archived states (`.wave/archive/*-state.json`), or `1` if there is neither.
+Do not list or read the plugin folder: the scripts are at the paths given here.
+Look only at `.wave/state.json` and at the names in `.wave/archive/`, each with
+one plain call.
 
 If `wave-init.sh` exits non-zero, print its stderr to the user and **stop** —
 do not invoke the orchestrator with no wave state behind it.
+
+If `wave-init.sh` exits 0 and printed a line on standard error, show that line to the user and go on.
 
 Then ask the remaining two scope questions (never guess an answer):
 - **ui** — does this wave touch anything the user looks at?
@@ -87,6 +101,7 @@ proceed to Step 2.
 Invoke the `wave-orchestrator` skill, passing:
 - The mode (`full`, `demo`, or `solo`)
 - The feature description
+- The lessons for this wave: `.wave/lessons-brief.md`
 
 The orchestrator owns everything from here. Do not implement, dispatch, or instruct further yourself. The orchestrator's `SKILL.md` defines exactly how each mode runs.
 
@@ -119,5 +134,23 @@ Every mode enforces:
 separate review dispatch. The dispatch tag, `phases.tsv` gating, the round
 ceiling and the budget gate are not enforced; the commit guard, the
 `.git/hooks/commit-msg` guard, and the PreCompact checkpoint still are.
+Before the first edit, choose the one or two topics that fit the task from
+`.wave/lesson-catalogue/topics.tsv`. Search those files and the project lessons
+file (its path is on the third line of `.wave/lessons-brief.md`; if there is no
+`.wave/lessons-brief.md`, it is `.wave/lessons.md`) for lines that start with
+`### `, and read the entries that match. If the project lessons file does not
+exist, go on without it; create it only when you record a miss. Do each
+matching check before you report the task as done. A decision of
+the user
+or an invariant wins over a lesson: tell the user about the conflict. When you
+fix a defect that your tests had not caught, add it to the project lessons file
+before you finish. If it does not exist, create it from the template named in
+`.wave/lessons-brief.md`; its header holds the format. With `template: none`,
+create it with the first line `# Project lessons` and the second line
+`Next id: P-0001`; each entry has a
+heading `### P-<4 digits> <must|should> <trigger>` and the five lines
+`- Check:`, `- Why:`, `- Siblings:`, `- Seen:` and `- Guard:`, in this order.
+An empty file counts as one that does not exist, and without the brief file
+`template: none` applies. A solo dispatch gets no `Lessons` line.
 
 Begin now.

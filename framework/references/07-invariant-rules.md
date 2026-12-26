@@ -13,6 +13,7 @@ These rules are **NON-NEGOTIABLE** regardless of wave, team, or context.
    - *v2 enforcement:* Bug Fix Team Lead runs on Opus specifically so root-cause analysis and options-generation have the reasoning budget to present real alternatives.
 
 5. **Save learnings.** Every bug fix → learning saved globally. No duplicates. Enhance existing.
+   - *Where:* every miss gets one answer (section "Lessons" of the pipeline reference): an entry in the project lessons file, a line under "Covered by the catalogue" in that file, or `single` with its reason in the file of the phase. A learning that helps other projects is also saved in the session's memory store (reference 09).
 
 6. **Planning docs never committed.** Analysis and planning docs stay SEPARATE from code repo.
    - *v2 enforcement:* `PreToolUse` hook on `Bash` enforces `git commit`: W-COMMIT-DOC blocks any commit whose staged diff touches paths matching `hooks/planning-paths.tsv`, and W-COMMIT-TRAILER blocks literal AI-attribution trailers.

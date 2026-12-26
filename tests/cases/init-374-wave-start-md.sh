@@ -158,4 +158,58 @@ case "$cr_line" in
   *'Change Request'*) fail "the cr question still asks about a Change Request: '$cr_line'" ;;
 esac
 
+# The start of a wave needs no permission decision. The pre-approved list covers
+# both scripts with and without "bash " in front, and holds nothing else.
+entries="$(printf '%s\n' "$allowed_line" | sed -E 's/^allowed-tools: *"?//; s/"? *$//; s/\), */)\n/g')"
+for script in wave-init.sh wave-set.sh; do
+  plain='Bash(${CLAUDE_PLUGIN_ROOT}/scripts/'"$script"':*)'
+  with_bash='Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/'"$script"':*)'
+  printf '%s\n' "$entries" | command grep -qxF -- "$plain" \
+    || fail "allowed-tools lost the plain form '$plain'"
+  printf '%s\n' "$entries" | command grep -qxF -- "$with_bash" \
+    || fail "allowed-tools does not pre-approve the form with bash in front: '$with_bash'"
+done
+for general in 'Bash(ls' 'Bash(cat' 'Bash(echo'; do
+  case "$allowed_line" in
+    *"$general"*) fail "allowed-tools must not hold a general entry beginning '$general'" ;;
+  esac
+done
+while IFS= read -r entry; do
+  case "$entry" in
+    'Bash(git:*)'|'Bash(npm:*)'|'Bash(pnpm:*)'|'Bash(yarn:*)'|'Bash(npx:*)'|'Bash(curl:*)') : ;;
+    'Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*)'|'Bash(${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*)') : ;;
+    'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-init.sh:*)'|'Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/wave-set.sh:*)') : ;;
+    *) fail "allowed-tools holds an entry that is not on the ruled list: '$entry'" ;;
+  esac
+done <<< "$entries"
+
+# Step 0 as one line, so that a wrapped sentence is still one sentence.
+step0="$(awk '/^### / {on = ($0 ~ /^### Step 0/); next} on' "$md" | tr '\n' ' ' | tr -s ' ')"
+no_chain='Put nothing in front of it and chain nothing after it (no `;`, `&&`, `|` and no redirect).'
+case "$step0" in
+  *"$no_chain"*) : ;;
+  *) fail "Step 0 does not forbid chaining after the start script: $no_chain" ;;
+esac
+no_list='Do not list or read the plugin folder: the scripts are at the paths given here.'
+case "$step0" in
+  *"$no_list"*) : ;;
+  *) fail "Step 0 does not forbid listing or reading the plugin folder: $no_list" ;;
+esac
+
+# The plain-call sentences start the first paragraph after the wave-init.sh block.
+after_block="$(awk '/wave-init\.sh --wave/ {seen = 1; next}
+                    seen == 1 && /^```/ {seen = 2; next}
+                    seen == 2 && NF {print; exit}' "$md")"
+case "$after_block" in
+  'Run it as the whole command'*) : ;;
+  *) fail "the text directly after the wave-init.sh block is not the plain-call rule: '$after_block'" ;;
+esac
+
+# The sentence on the plugin folder stands in the paragraph on <next-wave-id>.
+id_para="$(awk -v RS= '/Pick `<next-wave-id>`/' "$md" | tr '\n' ' ' | tr -s ' ')"
+case "$id_para" in
+  *'Pick `<next-wave-id>`'*"$no_list"*) : ;;
+  *) fail "the paragraph on <next-wave-id> does not go on to forbid listing the plugin folder" ;;
+esac
+
 exit $rc

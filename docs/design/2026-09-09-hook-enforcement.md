@@ -364,7 +364,7 @@ Cross-checks:
   `resolved_model: "unknown"` and a `W-RESOLVE-UNKNOWN` warning. Above the
   request → nothing. A `PostToolUse` hook cannot deny and never tries.
 - At `SubagentStop`, the agent transcript is streamed and the **modal tier of
-  model-reply turns with `usage.output_tokens > 0`** is compared with the
+  model replies with `usage.output_tokens > 0`, one vote per reply,** is compared with the
   requirement, reconciled against `resolvedModel`. Below it, the phase records
   `tier_ok: false` and `tainted: true`, one warning is emitted, and dependent
   dispatches carry a `W-TAINT` warning — **but are allowed**. A single
@@ -372,7 +372,7 @@ Cross-checks:
   answers a prompt with a small model) and by platform quota fallback; a
   platform-side downgrade is recorded, not punished, because the remedy of a
   gate here would be paid rework on a correct wave. A transcript with no
-  model-reply line, or lines with no `message.model`, records
+  model reply, or replies with no `message.model`, records
   `tier_verified: false` and `tier_ok: null` — unverifiable is not taint.
 - `subagent_type: "fork"` is denied during a full/demo wave (`W-FORK`): a fork
   inherits the orchestrator's entire context, which defeats §9's lean-context
@@ -577,8 +577,7 @@ out named resources before the next wave.
 
 ## 9. Token ledger and budgets (point 4)
 
-At `SubagentStop` the hook streams the agent transcript line by line, sums
-`message.usage` over `assistant` lines, and appends one line to
+At `SubagentStop` the hook streams the agent transcript line by line, sums `message.usage` once per reply (the lines that share a `message.id`), and appends one line to
 `.wave/ledger.jsonl`:
 
 ```json
@@ -898,7 +897,7 @@ Changed (minimal):
 | F5 | New `when` column with `anytime`; `AD` is `anytime` and exempt from `after`, the round ceiling and budgets. |
 | F6 | New principle 3 in §3 (a hook that could not read its input has measured nothing): `jq`/`flock` guards, a positive parse marker gating every deny, no `set -e`, no `exit 2` on error paths. |
 | F7 | `flock` a dedicated never-replaced `.wave/lock` held across the whole read-modify-write including the rename; `-w 10`; timeout warns; ledger appended under the same lock; duplicate `agent_id` named as the tell of a lost lock. |
-| F8 | The transcript tier check is a **warning**, judged on the modal tier of model-reply turns with output tokens, reconciled with `resolvedModel`. `tainted` no longer gates a dependent dispatch. |
+| F8 | The transcript tier check is a **warning**, judged on the modal tier of the model replies with output tokens, reconciled with `resolvedModel`. `tainted` no longer gates a dependent dispatch. |
 | F9 | `ui`, `behaviour_change` and `cr_enabled` start `"unknown"`; `TDE-RED` is denied (`W-SCOPE`) while any is unknown, naming `scripts/wave-set.sh`. A silent DR skip is impossible. |
 | F10 | `wave-init.sh` appends `.wave/` to `.git/info/exclude`; `.wave/**` is the first row of `hooks/planning-paths.tsv`. |
 | F11 | Tag enum stays the five values (a closed grammar is testable); `hooks/roles.tsv` maps the framework's role names onto them and the deny reason quotes it; `scanner` and `writer` resolve to the `executor` tier cell. |

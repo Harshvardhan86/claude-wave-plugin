@@ -11,7 +11,7 @@ Every team names its **dispatch pattern** (SDT / SDT-seq / PDT from [`01-archite
 | Dashboard Team | P | 3 (Lead + Executor + Reviewer) | SDT | Haiku | `run_in_background: true` | Continuous background |
 | Checkpoint Team | P | 3 (Lead + Executor + Reviewer) | SDT | Sonnet | — | Each wave end + `PreCompact` hook |
 | Bug Capture Team | QG | 4 (Lead + 2 Scanners + Reviewer) | PDT (scanners) → SDT (Reviewer) | Scanners: Sonnet · Reviewer: Opus | — | Quality gate phases |
-| Bug Fix Team | SA | 4 (Lead + Executor + Reviewer + Learner) | SDT-seq | Lead: Opus · Executor: Sonnet · Reviewer: Opus · Learner: Sonnet | Executor: `isolation: "worktree"` | On-demand when bugs found |
+| Bug Fix Team | SA | 3 (Lead + Executor + Reviewer) | SDT-seq | Lead: Opus · Executor: Sonnet · Reviewer: Opus | Executor: `isolation: "worktree"` | On-demand when bugs found |
 | Cleanup Team | P | 3 (Lead + Executor + Reviewer) | SDT | Sonnet | — | Between every wave |
 
 ## Per-Wave Teams (instantiated fresh each wave, lean context)

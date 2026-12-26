@@ -10,7 +10,7 @@
 #      stop of the phase's CLOSING role and only when no other agent of that
 #      phase is still running (spec section 6);
 #   2. reads the agent's own transcript and compares the MODAL tier of its
-#      model-reply turns with what the phase table required (spec section 7) —
+#      model replies with what the phase table required (spec section 7) —
 #      a warning and a recorded taint, never a block;
 #   3. appends one ledger line per agent with the token usage (spec section 9);
 #   4. increments `state.rounds["<PHASE>/<role>"]` once per concurrent group
@@ -209,42 +209,66 @@ WV_TS_OUTPUT=0
 WV_TS_CACHE_READ=0
 WV_TS_CACHE_CREATE=0
 WV_TS_SKIPPED=0
-WV_TS_EXCLUDED=0      # model-reply turns with no model, or no output tokens
-WV_TS_VOTES=0         # model-reply turns that DID carry a mappable tier
+WV_TS_EXCLUDED=0      # model replies with no tier vote
+WV_TS_VOTES=0         # model replies that DID carry a mappable tier
 WV_TS_TIER=""         # the modal tier's rank, or "" when unverifiable
 WV_TS_MODEL=""        # a model string representing that tier
 WV_TS_NOTE=""         # "" | "no transcript" | "transcript too large" | …
 
+# A transcript carries one line per content block of a reply, and every such line
+# repeats the message.id and the usage of the whole reply. So the unit here is
+# the reply: all the lines of one message.id, wherever they stand, give one turn,
+# the largest value of each token kind, and one tier vote (the model of the line
+# with the largest output, the first one on a tie). A line with no usable id is
+# a reply of its own.
 WV_TS_JQ='
 def num($v): if ($v|type) == "number" then $v else 0 end;
-reduce inputs as $l (
-  {turns:0, input:0, output:0, cread:0, ccreate:0, skipped:0, excluded:0, votes:{}};
-  ([$l | fromjson?]) as $p
+# One transcript line -> nothing, {bad:true}, or what it says about its reply.
+def rec($n):
+  . as $l
+  | ([fromjson?]) as $p
   | if ($p | length) == 0 then
-      (if ($l | test("^\\s*$")) then . else .skipped += 1 end)
+      (if ($l | test("^\\s*$")) then empty else {bad: true} end)
     else
       ($p[0]) as $o
-      | if ($o | type) != "object" then .skipped += 1
-        elif (($o.type // "") != "assistant") then .
+      | if ($o | type) != "object" then {bad: true}
+        elif (($o.type // "") != "assistant") then empty
         else
           ((if (($o.message? | type) == "object") then $o.message else {} end)) as $msg
           | ((if (($msg.usage? | type) == "object") then $msg.usage else {} end)) as $u
-          | (num($u.output_tokens)) as $out
-          | (($msg.model // "") | tostring) as $m
-          | .turns += 1
-          | .input += num($u.input_tokens)
-          | .output += $out
-          | .cread += num($u.cache_read_input_tokens)
-          | .ccreate += num($u.cache_creation_input_tokens)
-          | if ($m != "" and $out > 0)
-            then .votes[$m] = ((.votes[$m] // 0) + 1)
-            else .excluded += 1 end
+          | {k: (if ($msg.id | type) == "string" and $msg.id != ""
+                 then "id " + $msg.id else "line " + ($n | tostring) end),
+             m: (($msg.model // "") | tostring),
+             input: num($u.input_tokens),
+             output: num($u.output_tokens),
+             cread: num($u.cache_read_input_tokens),
+             ccreate: num($u.cache_creation_input_tokens)}
         end
-    end
+    end;
+# The table of replies is changed with |= only, and nothing is bound from it
+# outside that: a second reference makes jq copy the whole table on every line,
+# and a long transcript then takes minutes.
+reduce (foreach inputs as $l (0; . + 1; . as $n | $l | rec($n))) as $x (
+  {skipped:0, replies:{}};
+  if $x.bad then .skipped += 1
+  else
+    .replies[$x.k] |= (
+      ($x.m != "" and $x.output > (.voted // 0)) as $votes_here
+      | {input: ([.input, $x.input] | max),
+         output: ([.output, $x.output] | max),
+         cread: ([.cread, $x.cread] | max),
+         ccreate: ([.ccreate, $x.ccreate] | max),
+         model: (if $votes_here then $x.m else .model end),
+         voted: (if $votes_here then $x.output else .voted end)})
+  end
 )
-| ([(.turns|tostring), (.input|tostring), (.output|tostring), (.cread|tostring),
-    (.ccreate|tostring), (.skipped|tostring), (.excluded|tostring)] | join("\u001f")),
-  (.votes | to_entries[] | ((.value | tostring) + "\u001f" + .key))
+| .skipped as $skipped
+| [.replies[]] as $all
+| ([($all | length), ([$all[].input] | add // 0), ([$all[].output] | add // 0),
+    ([$all[].cread] | add // 0), ([$all[].ccreate] | add // 0), $skipped,
+    ([$all[] | select(.model == null)] | length)] | map(tostring) | join("\u001f")),
+  (reduce ($all[].model | strings) as $m ({}; .[$m] += 1)
+   | to_entries[] | ((.value | tostring) + "\u001f" + .key))
 '
 
 WV_TS_INCOMPLETE=0    # 1 when the settle below capped out without confirming
@@ -1572,7 +1596,7 @@ wv_main() {
         + (if $incomplete then {transcript_incomplete: true} else {} end)
         + (if $note != "" then {note: $note}
            elif ($excluded | tonumber) > 0 then
-             {note: ("\($excluded) of \($turns) model-reply line(s) were excluded from the tier vote (no message.model, or output_tokens 0)")}
+             {note: ("\($excluded) of \($turns) model replies were excluded from the tier vote (no message.model, a model with no known tier, or output_tokens 0)")}
            else {} end)
         + (if ($skipped | tonumber) > 0 then {skipped_lines: ($skipped | tonumber)} else {} end)
         + (if ($bg | length) > 0 then {bg_orphaned: $bg} else {} end)

@@ -54,11 +54,11 @@ In `--demo` mode you:
 
 These come from `framework/references/07-invariant-rules.md` and override anything else:
 
-1. **Lean context per dispatch.** No "just in case" dumps. Each Agent gets only what its phase needs.
+1. **Lean context per dispatch.** No "just in case" dumps. Each Agent gets only what its phase needs. The `Lessons` line is part of what a phase needs.
 2. **Strict TDD.** Tests first, watch them fail, then implement. No exceptions.
 3. **Strict build order.** build → app startup → tests. Never claim a feature works on `tsc passes` alone.
 4. **Never assume on bugs.** Present options, user decides. No auto-resolution.
-5. **Save learnings globally** after each bug fix. No duplicates; enhance existing notes.
+5. **Save learnings globally** after each bug fix. No duplicates; enhance existing notes. Lessons about this project go into its project lessons file; see Lessons.
 6. **Planning docs never committed** to the code repo. Use `.wave/` (gitignored) or external paths.
 7. **Auto-compact = STOP.** Tell the user, fresh terminal, resume from `.wave/checkpoints/<latest>.md`.
 8. **No team self-declares success** — internal reviewer signs off first.
@@ -75,7 +75,7 @@ Plus the rules baked into the demo on-ramps:
 
 ## Guidance for every wave
 
-**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
+**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Leave out `.wave/lesson-catalogue/`, `.wave/lessons.md`, `.wave/lessons-brief.md`, `.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
 
 **Long test runs are scarce.** Before a run longer than about ten minutes, dispatch the quick checks first and confirm that the machine is idle, the disk has room and every download the run needs still works. If the long run fails, let it finish, collect every failure and fix them in one round. Then start it again once; a second failure goes to the user. Start no fix while it runs, and if the code under test changes anyway, stop it and count what it did not reach as unproven.
 
@@ -85,7 +85,7 @@ Plus the rules baked into the demo on-ramps:
 
 **Reproduce before you answer.** When a user reports a visible defect, dispatch a subagent to find the code, reproduce the defect and return the file and line. In a full wave, tag that dispatch `P:AD R:executor`. In a demo wave, tag it `P:AC R:scanner`. Neither changes the wave's phases. Tell the user the cause only after it returns.
 
-**Prepare the worktree.** An agent working in a new worktree installs the dependencies from the lockfile before anything else and writes only inside that tree. It cannot write the main project's `.wave/` files, which is where the hooks look for them: it returns that text, and the phase's closing agent, dispatched without isolation, writes the file. If it reports that its checks could not run, its work is a draft: fix the environment and dispatch again.
+**Prepare the worktree.** An agent working in a new worktree installs the dependencies from the lockfile before anything else and writes only inside that tree. It cannot write the main project's `.wave/` files, which is where the hooks look for them: it returns that text, and the phase's closing agent, dispatched without isolation, writes the file. If it reports that its checks could not run, its work is a draft: fix the environment and dispatch again. A new worktree starts from a commit and holds no uncommitted or staged files. Where there is a remote, the client by default starts it from the remote's default branch; without a remote, or with its setting `worktree.baseRef` set to `head`, from the commit checked out in the session's work tree. Before the implementer starts its work, have the failing tests committed on the wave's branch, if the user agreed to that commit, or have the implementer bring them in from the wave's work tree; name the commit or the folder in the brief. The implementer first checks that they are present in its own tree and brings them in if they are not. The same holds for other work the agent needs.
 
 **Tests that depend on the machine.** A test that reads processes, permissions, mounts or signals can give a false result in a restricted sandbox. Have a subagent run it on the real machine, and read its output before you accept a pass.
 
@@ -93,11 +93,28 @@ Plus the rules baked into the demo on-ramps:
 
 **A check's remedy is safe.** A check can be wrong in both directions, so its message never tells the reader to delete or revert work. Prove a new check against one correct example and one deliberately broken one.
 
+## Lessons
+
+**At the start.** `scripts/wave-init.sh` prepares the lessons when the wave starts: it copies the catalogue to `.wave/lesson-catalogue/`, archives the saved blocks of the last wave and writes `.wave/lessons-brief.md` with four lines, `wave: <id>`, `topics: <absolute path of .wave/lesson-catalogue/topics/>`, `project lessons: <absolute path>` and `template: <absolute path>`. Read that file whenever you start or resume. If it is missing or names another wave, tell the user once that lessons start with the next wave, and go on without them; in a brief, name only the project lessons file then. If the line says `topics: none (<reason>)`, tell the user the reason: the lessons come back when the plugin folder is complete and readable. Go on without them then too, and name only the project lessons file. The third line of `.wave/lessons-brief.md` gives the path of the project lessons file and the fourth line the template, whatever wave that file names. If there is no `.wave/lessons-brief.md`, the project lessons file is `.wave/lessons.md` and `template: none` applies. Never start a running wave again for this: that would discard the record of its finished phases. Never read the installed catalogue during a wave: agents may not be allowed to. Choose at most three subjects by the questions in `.wave/lesson-catalogue/topics.tsv`; leave out `ci-parity`, `deploy` and `live-walk`; if more than three answers are yes, take the three whose topic files have the most entry headings (lines that start with `### `) that match the goal. Replace them with the `Subjects:` line of `.wave/ac.md` once the `LESSONS` block in that file says `wave=<id>` of this wave. If `docs/wave-lessons.md` has uncommitted entries, have them committed before the wave goes on; never stash them.
+
+**In every brief.** Put the matching line into the prompt, with the paths from `.wave/lessons-brief.md` and the wave id:
+
+```text
+Lessons, first reader: search <topic file> [<topic file>] [<topic file>] <project lessons file> for lines that start with "### ", one file per search or with the file-name prefix switched off, so that every hit starts with "### ". Read only the entries whose trigger matches this work, must first: at most 8 from the catalogue, and every matching entry of the project lessons file. If <project lessons file> does not exist, go on without it; do not create it. <Sentences of the phase entry.> Return `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`[, then one line `<id>: <at most ten words>` for each applied entry and each matching must entry you set aside]. Write `none` for an empty list. `unread` counts matching entries beyond the 8. A criterion, a gate, an invariant or a decision of the user wins over a lesson: report the conflict. Keep your whole message within 2,000 characters[; longer reasons go into <saved block file>].
+Lessons, later role: read entries <applied ids>[, and <set-aside ids>, which were set aside,] in <topics folder> and <project lessons file>; give that folder as the path of your search. If <project lessons file> does not exist, go on without it; do not create it. If an `L-` id has no entry in <topics folder>, look the id up in the file `retired.tsv`, which stands next to that folder. If the last column of its line there says `lesson:<id>`, read that entry instead, and follow further retired ids the same way; any other target needs no check from you: name the id and the target in your report. Check the work against each applied entry. A set-aside entry is not a defect; name it only if you find that it applies.
+```
+
+Square brackets mark a part that is left out where it does not apply. The first dispatch of a phase gets the first line, whatever its role. It names the topic of the phase and one subject, or two subjects for `[AC]`, `[DR]` and `[TDE-RED]`. Agents that start a phase in parallel each get the phase topic and one subject topic, each a different one, also in `[AC]`, `[DR]` and `[TDE-RED]`. When the wave has more subjects than a first reader searches, name those whose questions in `topics.tsv` fit the work of its dispatch best, in a `[BF-*]` row the defect; if two fit equally well, take the one that stands higher in `topics.tsv`. A dispatch that reproduces a reported defect gets it with the project lessons file only. What a match becomes stands in the phase entry; in a demo wave the skill says it, so leave it out. An agent in another worktree cannot resolve a relative path. Name entries by id; never paste them. In a full wave, save each returned block of a row that has a file as `.wave/reports/<PHASE>-lessons.md`; the lines for the closing agent, for the recorder of misses and for `[CL]` are in the section "Lessons" of reference 03. Blocks of agents that started in parallel stand one after the other in that file, each with its own first line. In a demo wave the agent writes the block into its own artifact, so nothing is saved. An agent that writes its artifact again writes the block again. If a phase returns without its LESSONS block, note it for the close; ask only while the agent can still be resumed.
+
+**For yourself.** Search the topic `dispatch` before the first brief of a wave. Search another `orchestrator` topic when its question in `topics.tsv` describes what you are about to do, once per wave each. When this wave is about to push, to deploy or to check a running release, search `ci-parity`, `deploy` or `live-walk` first, or put that topic into the first line for the agent that does it.
+
+**At the close.** Give every miss its answer: a new or extended entry in the project lessons file, `covered by <L-id>` with one line under "Covered by the catalogue" in the project lessons file, or `single` with a reason. The reviewer of a bug-fix row writes down the misses of its row itself, so the list for `[CL]` holds only the misses that no `.wave/bf-*.md` file counts. In a demo wave, put defects the user reported at the visual gate into the brief of `[TEET]`. After a full or demo wave has closed, run `scripts/wave-scorecard.sh` once before the next wave starts: its Lessons section shows which finished rows that write a file have no lessons block, and no hook runs it for you. A wave that is closed by hand keeps its unanswered misses: answer them before the next wave starts.
+
 ## Long-running work
 
 **Shared locks.** Give every run that waits for a shared lock a time limit. When the run holding the lock takes much longer than usual, have a subagent stop that exact process and report why; the lock then frees itself. Never delete `.wave/lock`. After an agent dies, check what its background jobs still hold.
 
-**Working or stopped?** An agent that ends without a report has stopped, even if something it started is still running. Compare its output files twice, about a minute apart, to see whether that work continues. Before you replace an agent, confirm that it has stopped, so that two agents never change the same file.
+**Working or stopped?** An agent that ends without a report has stopped, even if something it started is still running. Compare its output files twice, about a minute apart, to see whether that work continues. Before you replace an agent, confirm that it has stopped, so that two agents never change the same file. An agent that you stop yourself records no stop; the same can happen when an agent dies. Its phase is then not judged, so it cannot become done, and the rounds of its phase and role are not counted. Delete its entry under `active` in `.wave/state.json` before the closing agent of that phase stops; if that agent has already stopped, delete the entry and run the closing agent once more.
 
 **A report is a claim until its agent has stopped.** Before you dispatch into a worktree, confirm that no earlier agent is still working there and that its report is no longer changing.
 
@@ -111,7 +128,7 @@ Plus the rules baked into the demo on-ramps:
 |---|---|---|
 | AC | DR | `.wave/ac.md` with numbered, testable, brutal criteria |
 | DR | RED | `.wave/dr.md` with component API audit, mockup, visual ACs |
-| RED | GREEN | Failing tests committed (or staged) + RED-fail terminal output pasted |
+| RED | GREEN | Failing tests committed, or their folder named in the implementer's brief + RED-fail terminal output pasted |
 | GREEN | (gate) | Live stack started, full test suite passing, Playwright screenshot at `.wave/screenshots/green-<route>.png` |
 | (gate) | TEET | User has typed approval after seeing the screenshot |
 | TEET | done | Computed-style assertions pass, final screenshot, summary diff vs AC |
@@ -131,6 +148,7 @@ Keep it terse. Artifacts live in files; the user reads those, not your play-by-p
 ## When auto-compact looms
 
 Invoke `/wave-orchestrator:wave-checkpoint` before context fills. The next session resumes from `.wave/checkpoints/<latest>.md`.
+If that call is refused, ask the user to type `/wave-orchestrator:wave-checkpoint`; during an active wave the `PreCompact` hook writes its own checkpoint before a compaction.
 
 ## Hook-enforced contract
 
@@ -207,12 +225,22 @@ no other agent of that phase remains active. A marker is a line-matching regex.
 | CCP | `.wave/checkpoints/<ts>-ccp.md` | exists |
 | VB, COMMIT, CL, AD | — | — |
 
+`[CL]` writes `.wave/cl.md`, which no gate checks; for lessons it counts as a row with a file.
+
 TEET and BTEET also produce `.wave/findings/TEET.md` and
 `.wave/findings/BTEET.md`, with `^FINDINGS: [0-9]+$`. The seven BF rows are
-`BF-BC`, `BF-ES`, `BF-SEA`, `BF-DS`, `BF-BSEA`, `BF-TEET` and `BF-BTEET`.
-UI GREEN additionally needs a non-empty `.wave/screenshots/green-<name>.png`.
-A `*-precompact.md` checkpoint does not satisfy CCP. These checks establish
+`BF-BC`, `BF-ES`, `BF-SEA`, `BF-DS`, `BF-BSEA`, `BF-TEET` and `BF-BTEET`. UI
+GREEN additionally needs a non-empty `.wave/screenshots/green-<name>.png`. A
+`*-precompact.md` checkpoint does not satisfy CCP. These checks establish
 artifact presence and marker syntax; the reviewers still verify the evidence.
+`[UIA]` and `[AC]` count as done once their closing agent has stopped and the
+file holds a numbered criterion, so a rejected verdict does not stop the next
+phase by itself. After a rejection, repair and review again, and do not dispatch
+the next phase on a rejected file. A start leaves the phase files of an earlier
+wave in place, and they satisfy these checks: before the first dispatch, move
+`.wave/*.md` except `lessons.md` and `lessons-brief.md`, `.wave/findings/*.md`,
+`.wave/screenshots/green-*.png` and `.wave/checkpoints/*-ccp.md` to a new folder
+in `.wave/archive/`.
 
 Order follows each row's `after`, not file order. Skipping a conditional or
 out-of-mode row is **transitive**: look through its own `after` and finish the
@@ -229,8 +257,9 @@ paths and phase codes are case-sensitive:
 
 - `.wave/approvals/dr-open.md`: one `RESOLVED:` line for every `^OPEN:` line in
   `.wave/dr.md`, ignoring fenced code blocks, before `TDE-RED`; this gate applies only when DR ran (it is skipped together with DR when the wave has no UI or behaviour change).
-- `.wave/approvals/green-visual.md`: approval after viewing the GREEN screenshot,
-  required for UI phases ordered after `TDE-GREEN`.
+- `.wave/approvals/green-visual.md`: approval after viewing the GREEN
+  screenshot, required in a wave with a UI for every phase ordered after
+  `TDE-GREEN`.
 - `.wave/approvals/bf-<X>.md`: the selected strategy before a `BF-<X>` dispatch,
   `bf-ES.md` included.
 - `.wave/approvals/rerun-<PHASE>-<role>.md`: approval before a third round of the
@@ -239,8 +268,19 @@ paths and phase codes are case-sensitive:
 - `.wave/approvals/commit-doc.md`: a planning-document exception, which changes
   that commit deny to a warning; it does not override the message guard.
 
+An approval file stays valid until you remove or rename it, or until a new wave
+starts: it opens every later round, not only the one it was written for. This
+holds for the rerun, budget, bf, green-visual and commit-doc approvals. After
+the round it covers, remove or rename the file. In a wave with a UI, every phase
+after `[TDE-GREEN]` needs `green-visual.md`, so remove that one only when an
+approved screen changes. With present models, an approval for a budget overrun
+is the usual case, not an exception.
+
+A question to the user may mark one option as recommended and say why. An answer
+"as recommended" is recorded with the option it meant.
+
 Approval files are local records, not signatures or durable audit history. Carry
-approved exceptions into the checkpoint text when a committable record is needed.
+approvals into the checkpoint text when a committable record is needed.
 
 **Orchestrator-only rules (full/demo).** Dispatch implementation and verification:
 
@@ -261,7 +301,8 @@ approved exceptions into the checkpoint text when a committable record is needed
   `.wave/reports/<PHASE>-<ROLE>-<agent_id>.md` and return a shorter summary.
   `stop_hook_active: true` never triggers another block.
 - Prompts over 8,000 or 24,000 characters warn. A block of at least 4,000
-  characters copied byte-for-byte from a `.wave/` file is denied; pass its path.
+  characters copied byte-for-byte from a `.wave/` file (the copy of the catalogue is not
+  searched) is denied; pass its path.
   A third completed phase/role round requires the rerun approval above;
   concurrent agents of the same phase/role count as one round.
 
@@ -294,14 +335,17 @@ per agent, even when an artifact check fails: phase, role, requested/resolved
 model, tier verification, input/output/cache tokens, turns and stop time.
 Unusable transcripts are noted, not treated as zero-cost proof. State and ledger
 writes share `.wave/lock`; timed-out appends are spooled in `.wave/ledger.pending/`
-and drained once. Output spend is a per-phase total against `hooks/budgets.tsv`
+and drained once on the next successful acquisition; a wave start moves the
+lines still waiting to the earlier wave's archived ledger instead. Output spend is a per-phase total against `hooks/budgets.tsv`
 multiplied by `fanout`: over 1× warns, over 2× denies the next dispatch without
 approval. Unreadable accounting cannot justify a deny.
 
 `scripts/wave-scorecard.sh` writes `.wave/scorecard.md` with phase/role/model spend,
 budget ratios and rework, plus GREEN output tokens per changed line and its
-passing-test count, and a `## Delivery` section under the title whenever the wave
-recorded a verdict.
+passing-test count, a `## Delivery` section under the title whenever the wave
+recorded a verdict, and a `## Lessons` section: which done rows with a lessons
+topic and a file hold a lessons block of this wave, the misses recorded, and the
+checker's result for the project lessons file.
 The scorecard pointer appears once, from the call that closes the wave (in solo,
 the first `Stop` with a ledger), not on every turn. If a `Stop` reports the wave
 complete but not closed, close it with `scripts/wave-close.sh`; that bare form

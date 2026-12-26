@@ -88,6 +88,10 @@ The `**Data states:**` line is required on every criterion that asserts on a use
 
 6. Return to the orchestrator with the file path and a one-line summary of how many ACs and how many are flagged for user approval.
 
+**Lessons.** Follow the `Lessons` line of your brief. If there is none, use the `.wave/` folder that holds `state.json`: search `.wave/lesson-catalogue/topics/criteria.md` and the project lessons file (its path is on the third line of `.wave/lessons-brief.md`; if there is no `.wave/lessons-brief.md`, it is `.wave/lessons.md`), for lines that start with `### `, and read only the entries whose trigger matches. Read at most 8 catalogue entries, `must` first, and every matching entry of the project lessons file; `unread` is the number of matching catalogue entries beyond 8. If the project lessons file does not exist, go on without it; do not create it. If the topic file does not exist, this wave has no catalogue lessons. Turn each matching check into a criterion or a negative case. Cover each case on the `Siblings:` line of a matching project entry, or write why it does not apply. Unless you only return text, write the block `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`, with the wave id of `.wave/state.json`, and one line of at most ten words per id in `.wave/ac.md`.
+
+Answer the questions in `.wave/lesson-catalogue/topics.tsv` and end the file with `Subjects: <topic>, ...`, at most three. Leave out `ci-parity`, `deploy` and `live-walk`. If more than three answers are yes, take the three whose topic files have the most entry headings (lines that start with `### `) that match the goal. If that map does not exist, the line is left out. If no answer is yes, the line reads `Subjects: none`.
+
 ## Self-check before returning
 
 - Could a junior dev write a Playwright test from each AC without further questions? If no, rewrite.

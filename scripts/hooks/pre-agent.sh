@@ -1363,7 +1363,13 @@ wv_paste_gate() {
   [ -n "$WV_WAVE_DIR" ] || return 0
   [ -d "$WV_WAVE_DIR" ] || return 0
 
-  local f size len rel
+  local f size len rel top
+  # The wave folder as a pattern that matches only itself, for `find -path`: a
+  # project path may hold a square bracket.
+  top="${WV_WAVE_DIR//\\/\\\\}"
+  top="${top//\[/\\[}"
+  top="${top//\*/\\*}"
+  top="${top//\?/\\?}"
   while IFS= read -r f; do
     [ -f "$f" ] || continue
     size="$(wc -c < "$f" 2>/dev/null)"
@@ -1376,7 +1382,14 @@ wv_paste_gate() {
     rel=".wave${f#"$WV_WAVE_DIR"}"
     wv_rule_deny W-PASTE "$len" "$rel"
     return 1
-  done < <(find "$WV_WAVE_DIR" -type f 2>/dev/null | sort)
+  # The copy of the lesson catalogue is not searched: every file the walk hands
+  # on starts programs, and the copy would slow every long brief. Only the copy
+  # directly below the wave folder is left out: a folder of that name deeper down
+  # is searched like any other. A file under 4,000 bytes holds no such block, so
+  # `find` drops it before any program is started for it. The temporary folder
+  # that a stopped wave start leaves directly below the wave folder is half a
+  # copy and is left out the same way; a file of such a name is not.
+  done < <(find "$WV_WAVE_DIR" ! -path "$top/*/*" -type d -name '.lesson-catalogue.*' -prune -o ! -path "$top/*/*" -name lesson-catalogue -prune -o -type f -size +3999c -print 2>/dev/null | sort)
   return 0
 }
 

@@ -19,7 +19,7 @@
 # `--mutant <label>` runs only that row (used to re-check a single new
 # mutant without replaying the rest of the sweep).
 #
-# Fifty mutants. The first eight are the task-10-brief's own six plus the two properties the fix
+# Fifty-five mutants. The first eight are the task-10-brief's own six plus the two properties the fix
 # rounds added, which cases pinned and no mutant could break:
 #   1. the planning-path glob is unanchored (drops `^`/`$`)
 #   2. the trailer regex is loosened to the bare word "claude"
@@ -95,7 +95,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for d in scripts hooks tests; do
+for d in scripts hooks tests framework; do
   cp -a "$WV_REPO_ROOT/$d" "$WV_TREE/" || exit 1
 done
 git -C "$WV_TREE" init -q 2>/dev/null
@@ -123,6 +123,8 @@ wv_register_target() {
 wv_register_target scripts/hooks/pre-commit-guard.sh
 wv_register_target scripts/hooks/lib.sh
 wv_register_target scripts/hooks/pre-compact.sh
+# the manual form of the checkpoint; absent in a tree that does not ship it
+[ ! -f "$WV_TREE/scripts/wave-checkpoint.sh" ] || wv_register_target scripts/wave-checkpoint.sh
 wv_register_target scripts/hooks/stop.sh
 wv_register_target scripts/hooks/subagent-stop.sh
 wv_register_target scripts/hooks/user-prompt.sh
@@ -387,6 +389,39 @@ wv_run_mutant globunanchored        scripts/hooks/pre-commit-guard.sh wv_body_gl
 wv_run_mutant trailerloosened       scripts/hooks/lib.sh wv_body_trailerloosened       'commit-*' 'solo-guard-*'
 wv_run_mutant agentidguardremoved   scripts/hooks/pre-commit-guard.sh wv_body_agentidguardremoved   'commit-*' 'solo-guard-*'
 wv_run_mutant noledgersection       scripts/hooks/pre-compact.sh      wv_body_noledgersection       'compact-*' 'solo-guard-336*'
+
+# --- the manual checkpoint (scripts/wave-checkpoint.sh) ---------------------
+# A file of the same second is overwritten; a linked checkpoints folder is
+# followed; a refusal with --render stops the command. All three are killed by
+# checkpoint-command.
+wv_body_checkpointoverwrites() { cat <<'PY'
+old = 'if (set -C; : > "$file") 2>/dev/null; then break; fi'
+assert old in s, "anchor missing: the checkpoint file is created only if it does not exist"
+s = s.replace(old, 'if : > "$file" 2>/dev/null; then break; fi', 1)
+PY
+}
+wv_body_checkpointlinkfollowed() { cat <<'PY'
+old = '[ ! -L "$dir" ] || not_saved'
+assert old in s, "anchor missing: the refusal of a linked checkpoints folder"
+s = s.replace(old, 'true || not_saved', 1)
+PY
+}
+wv_body_checkpointrenderfails() { cat <<'PY'
+old = '[ "$render" = 1 ] && exit 0; '
+assert old in s, "anchor missing: a rendered refusal ends with 0"
+s = s.replace(old, '', 1)
+PY
+}
+if [ -f "$WV_TREE/scripts/wave-checkpoint.sh" ]; then
+  for wv_label in checkpointoverwrites checkpointlinkfollowed checkpointrenderfails; do
+    WV_EXPECT[$wv_label]=checkpoint-command
+    wv_run_mutant "$wv_label" scripts/wave-checkpoint.sh "wv_body_$wv_label" 'checkpoint-command'
+  done
+elif [ -z "$WV_ONLY_MUTANT" ]; then
+  wv_total=$((wv_total + 1))
+  wv_survived=$((wv_survived + 1))
+  wv_rows+=("checkpoint|NOT-APPLIED|scripts/wave-checkpoint.sh is missing|-")
+fi
 wv_run_mutant scorecardtwice        scripts/hooks/lib.sh              wv_body_scorecardtwice        'stopcard-*'
 wv_run_mutant reminderwithnowave    scripts/hooks/user-prompt.sh      wv_body_reminderwithnowave    'prompt-inject-*'
 wv_run_mutant waveidbound           scripts/wave-init.sh              wv_body_waveidbound           'init-36*'
@@ -910,6 +945,29 @@ PY
 }
 WV_EXPECT[renderunchecked]=init-hook-render-fault
 wv_run_mutant renderunchecked scripts/wave-init.sh wv_body_renderunchecked 'init-hook-render-fault*'
+
+# The call of the step that moves the earlier wave's approvals, ledger and state
+# to the archive is gone, so a new wave inherits them. Killed by
+# init-earlier-wave-archived.
+wv_body_earlierwavekept() { cat <<'PY'
+old = '\nwv_archive_earlier_wave\n'
+assert old in s, "anchor missing: wave-init.sh's call of wv_archive_earlier_wave"
+s = s.replace(old, '\n', 1)
+PY
+}
+WV_EXPECT[earlierwavekept]=init-earlier-wave-archived
+wv_run_mutant earlierwavekept scripts/wave-init.sh wv_body_earlierwavekept 'init-earlier-wave-archived'
+
+# The start no longer ignores TERM, INT and HUP once it holds the lock, so a
+# signal ends it part way. Killed by init-start-signals.
+wv_body_startstoppable() { cat <<'PY'
+old = "\ntrap '' TERM INT HUP\n"
+assert old in s, "anchor missing: wave-init.sh ignores the signals once it holds the lock"
+s = s.replace(old, '\n', 1)
+PY
+}
+WV_EXPECT[startstoppable]=init-start-signals
+wv_run_mutant startstoppable scripts/wave-init.sh wv_body_startstoppable 'init-start-signals'
 
 # --- the table --------------------------------------------------------------
 

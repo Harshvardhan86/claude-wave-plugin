@@ -1,6 +1,6 @@
 # wave-orchestrator
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/LICENSE) [![Version](https://img.shields.io/badge/version-0.3.1-blue.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CHANGELOG.md) [![Plugin](https://img.shields.io/badge/plugin-ready-7C3AED.svg)](https://docs.claude.com/en/docs/claude-code/plugins) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/LICENSE) [![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CHANGELOG.md) [![Plugin](https://img.shields.io/badge/plugin-ready-7C3AED.svg)](https://docs.claude.com/en/docs/claude-code/plugins) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md)
 
 > Run your coding agent like an engineering org. Wave-based execution with dedicated sub-agents per phase, computed-style visual verification, no "tsc passes" lies.
 
@@ -64,6 +64,7 @@ This plugin packages that workflow.
   Missing hook prerequisites warn and allow; install them for the gates to operate.
 - For UI waves: a browser-driving setup such as Playwright. The framework's TEET phase uses Playwright via the official MCP.
 - Optional but recommended: the [CodeRabbit plugin](https://www.coderabbit.ai/) if you want the `[CR]` Code Review gate at Phase 3.5.
+- Optional: Python 3.8 or later, for the checker of the lessons catalogue (`framework/lessons/check.py`). Looking up and recording lessons works without it.
 
 ## Install
 
@@ -122,13 +123,21 @@ This invokes the canonical pipeline: 31 phase rows, 18 of which run in every ful
 
 Before that first dispatch the command asks whether the wave introduces new vocabulary and whether it changes existing behaviour. Both answers are required: they decide four of the conditional rows, and an unanswered scope flag is never read as "no".
 
-If context fills before completion, `/wave-orchestrator:wave-checkpoint` writes resume state to `.wave/checkpoints/`. A fresh session picks up exactly where you left off.
+If context fills before completion, `/wave-orchestrator:wave-checkpoint` writes resume state to `.wave/checkpoints/`. A fresh session reads that file and goes on from there; a part that was not filled in says so in the file.
 
 ## What you get
 
 ### The full v2 framework (`framework/`)
 
 This plugin **vendors the complete Wave Execution Framework v2** — refined over months of production engineering work where bugs cost real money. A table of 31 phase rows: 18 run in every full wave, 7 are the `[BF-*]` fix rows that run only when the scan before them reported findings, and 6 depend on the wave's scope — `[UIA]` at 0.5 and `[ES]` at 4.2 (new vocabulary), `[BEN]` at 0.8 and `[BEN-CLOSE]` at 12.5 (changed behaviour), `[DR]` Design Review at 1.5 (UI **or** changed behaviour) and `[CR]` Code Review at 3.5 (optional, opt-in). Maximum surface per wave: 31 phases; the smallest full wave runs 18. Model-routed across three tiers (advisor, executor, mechanical), with hook-enforced invariants and worktree isolation for writing dispatches.
+
+### The lessons catalogue (`framework/lessons/`)
+
+The catalogue is a set of field lessons for the agent that does the work: one file per topic, and in each entry a trigger the reader can see, a check to make and the reason for it. An agent reads only the entries whose trigger matches its work.
+
+The guidance tells the orchestrator to put fixed lines into the briefs that name the files to search or the entries to read; in a demo wave the phase skill names its topic too. The project lessons file is `.wave/lessons.md`, or `docs/wave-lessons.md` in a project that shares it. No hook checks that an agent looked: the scorecard shows which finished rows that write a file have no lessons block.
+
+Every wave keeps a copy of the catalogue, about 0.6 MB, in `.wave/lesson-catalogue/`. The copy is written again at every start, so never write into it: a project's own lessons go into the project lessons file. [CONTRIBUTING.md](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/CONTRIBUTING.md) says how to propose a lesson for the catalogue.
 
 ### Demo on-ramps (`skills/`)
 
@@ -161,7 +170,8 @@ hand-off artifacts and markers, scope answers, design-review resolutions, UI
 screenshot approval and bug-fix strategy approval. Hooks keep the full/demo
 orchestrator focused on dispatch by gating tracked source edits, source reads,
 recognised build/test commands, nested dispatches and forks. Third phase/role
-rounds and output-token budget overruns require recorded approval.
+rounds and output-token budget overruns require recorded approval. With present
+models, an approval for a budget overrun is the usual case, not an exception.
 
 Every main-session full/demo `Agent` dispatch starts its `description` with:
 
@@ -203,8 +213,11 @@ wave closes and does not consult `enforce`.
 The append-only `.wave/ledger.jsonl` records requested/resolved models and
 input/output/cache tokens per agent, including failed hand-offs.
 `scripts/wave-scorecard.sh` writes `.wave/scorecard.md` with spend, budget ratios,
-rework and GREEN output per changed line. Model downgrades warn and are recorded. Long prompts
-warn; copying ≥4,000 characters from a `.wave/` file into a prompt is denied.
+rework, GREEN output per changed line and a `## Lessons` section: which done rows
+with a lessons topic and a file hold a lessons block of this wave, the misses
+recorded, and the checker's result for the project lessons file. Model downgrades warn and are recorded. Long prompts
+warn; copying ≥4,000 characters from a `.wave/` file into a prompt is denied
+(the copy of the catalogue is not searched).
 Pass a report path and return a summary under 2,000 characters.
 
 v0.2.1 adds these enforced contracts:
@@ -314,6 +327,8 @@ successful manifest validation alone is not a release gate.
 9. No hanging the system — teams must not deadlock or block indefinitely.
 10. The orchestrator is the single throat to choke — all decisions and user interactions flow through it.
 
+For where the learnings of invariant 5 go, see section "Lessons" of the pipeline reference.
+
 Invariant 6 is hook-enforced in v0.2.0. Invariant 7’s checkpoint is enforced;
 its fresh-terminal stop is advised because PreCompact cannot block compaction. See [`framework/references/11-hooks-and-automation.md`](https://github.com/Harshvardhan86/claude-wave-plugin/blob/main/framework/references/11-hooks-and-automation.md).
 
@@ -348,19 +363,26 @@ wave-orchestrator/
 │
 ├── framework/                                   # full Wave Execution Framework v2
 │   ├── SKILL.md                                 # canonical pipeline + 10 invariants
-│   └── references/                              # 12 load-on-demand reference docs
-│       ├── 01-architecture.md
-│       ├── 02-standing-teams.md
-│       ├── 03-wave-pipeline.md
-│       ├── 04-meta-orchestration.md
-│       ├── 05-language-binding-rules.md
-│       ├── 06-team-quick-reference.md
-│       ├── 07-invariant-rules.md
-│       ├── 08-worktree-strategy.md
-│       ├── 09-platform-deltas.md
-│       ├── 10-model-routing.md
-│       ├── 11-hooks-and-automation.md
-│       └── 12-mcp-and-plugins.md
+│   ├── references/                              # 12 load-on-demand reference docs
+│   │   ├── 01-architecture.md
+│   │   ├── 02-standing-teams.md
+│   │   ├── 03-wave-pipeline.md
+│   │   ├── 04-meta-orchestration.md
+│   │   ├── 05-language-binding-rules.md
+│   │   ├── 06-team-quick-reference.md
+│   │   ├── 07-invariant-rules.md
+│   │   ├── 08-worktree-strategy.md
+│   │   ├── 09-platform-deltas.md
+│   │   ├── 10-model-routing.md
+│   │   ├── 11-hooks-and-automation.md
+│   │   └── 12-mcp-and-plugins.md
+│   └── lessons/                                 # lessons catalogue
+│       ├── README.md                            # how to add, change or retire a lesson
+│       ├── topics/                              # one file per topic
+│       ├── topics.tsv                           # the question that selects each topic
+│       ├── retired.tsv                          # where a retired id leads
+│       ├── project-lessons-template.md          # format of a project's own lessons file
+│       └── check.py                             # checker (Python, optional)
 │
 ├── skills/                                      # demo on-ramps + orchestrator
 │   ├── wave-orchestrator/SKILL.md
@@ -383,13 +405,15 @@ wave-orchestrator/
 │   ├── budgets.tsv
 │   ├── planning-paths.tsv
 │   ├── orchestrator-writable.tsv
-│   └── reasons.tsv                             # rule ids, precedence, remedies
+│   ├── reasons.tsv                             # rule ids, precedence, remedies
+│   └── released/                               # commit-message hook as 0.2.1 installed it, kept to recognise it
 │
 ├── scripts/
 │   ├── hooks/                                  # 13 event scripts + shared lib.sh
 │   ├── wave-init.sh                            # state, local exclude, commit-msg guard
 │   ├── wave-set.sh                             # scope answers
 │   ├── wave-close.sh                           # wave lifetime
+│   ├── wave-checkpoint.sh                      # writes the checkpoint file
 │   ├── wave-scorecard.sh                       # ledger report
 │   └── qr.html                                 # parametric QR-code generator
 │
@@ -400,6 +424,7 @@ wave-orchestrator/
     ├── cases/                                  # JSON fixtures and shell cases
     ├── fixtures/                               # payloads, state and transcripts
     ├── golden/                                 # independent phase/tier and budget data
+    ├── generated/                              # word list of the lessons catalogue
     ├── lib/                                    # harness assertions
     └── tools/mutants-*.sh                       # focused mutation drivers
 ```
@@ -428,12 +453,12 @@ This plugin is in early public release. If you're using this plugin in a real en
 
 - 🎤 **[Beyond Vibe Coding — Delhi NCR builders meetup, May 2026](https://www.linkedin.com/posts/harshvardhan-chouhan_claude-delhi-event-recap-ugcPost-7459117381680881664-tJ1q)** — the talk that introduced this framework. Recap with photos and the core thesis.
 - ✍️ **[The Two Birthday Cakes: Why 483,000 Tokens Is the Cheap Part of Shipping to Production](https://www.linkedin.com/pulse/two-birthday-cakes-why-483000-tokens-cheap-part-shipping-chouhan-mpk8c)** — the token-cost question, answered as a bedtime story.
-- ✍️ *Coming soon:* TDD with sub-agents — the patterns from this plugin. Acceptance criteria, evidence-first verification, brutal silent-error scans.
 
 ## Status
 
-**v0.3.1** — guidance and upkeep: new checks written into the phases where they are
-cheapest, and a corrected install block. v0.3.0 added
+**v0.4.0** — a catalogue of lessons for the agents of a wave, and a new wave that
+no longer inherits the approvals or the token count of the one before it. v0.3.1
+added checks to the phases where they are cheapest; v0.3.0 added
 the benefit contract and the wave-complete close. See the contract and declared bounds above.
 Issues and PRs are welcome.
 

@@ -35,7 +35,7 @@ Set per-wave via the orchestrator's `cr_enabled` flag (see [`04-meta-orchestrati
 
 **Invocation**
 
-The CodeRabbit plugin exposes a single review action per wave. The orchestrator invokes it as a single plugin call — this is a Quality Gate topology (QG), not a team topology. Findings are returned to the orchestrator and routed into the standing Bug Fix Team loop (Lead presents OPTIONS, user decides, Executor applies, Reviewer verifies, Learner records).
+The CodeRabbit plugin exposes a single review action per wave. The orchestrator invokes it as a single plugin call — this is a Quality Gate topology (QG), not a team topology. Findings are returned to the orchestrator and routed into the standing Bug Fix Team loop (Lead presents OPTIONS, user decides, Executor applies, Reviewer verifies and records the miss).
 
 **Fallback**
 
@@ -65,6 +65,8 @@ The orchestrator passes a `ToolSearch` select string to each dispatch's prompt s
 | Version Bump | `select:Bash` |
 | Git Commit | `select:Bash` |
 | `[CL]`, `[CCP]`, `[AD]` | `select:Bash,Write,TaskUpdate` |
+
+Every dispatch whose brief has a `Lessons` line also gets Read and Grep. If that line names a file to write, it also gets Write.
 
 This keeps each Agent dispatch's surface area small — Playwright does not leak into `[AC]`, CodeRabbit does not leak into `[TEET]`, and so on.
 

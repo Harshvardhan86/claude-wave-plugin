@@ -31,6 +31,7 @@ WAVE N START
 │    `AC-n`. `[OA]` maps both sets to evidence; either failing is a gap in the
 │    alignment percentage.
 │    Output: `.wave/uia.md`, one block per criterion, each heading matching `^UIA-[0-9]+`
+│    Lessons: `benefit`.
 │
 ├─ Phase 0.8:  [BEN]       Benefit Contract ─────────────────────────── (E)
 │  CONDITIONAL: runs ONLY when `behaviour_change` is true. After `[UIA]`.
@@ -61,6 +62,7 @@ WAVE N START
 │    GATE: `[AC]`, `[ACB]` and `[DR]` receive `ben.md`. If the benefit can only be
 │    observed end to end, `ben.md` says so and names the command; `[TEET]` runs it.
 │    Output: `.wave/ben.md` with `BEN-VERIFIED red=<n> authorities=<n>`, both ≥ 1
+│    Lessons: `benefit`. Use the matching checks in the census.
 │
 ├─ Phase 1:    [AC]        Acceptance Criteria ─────────────────────── (E)
 │  Team: AC Team — Lead (Opus) + 2 Executors (Sonnet) + Reviewer (Opus)
@@ -69,6 +71,9 @@ WAVE N START
 │    - Executor 1: Writes functional acceptance criteria against the plan
 │    - Executor 2: Writes non-functional criteria (perf, security, edge cases)
 │    - Reviewer: Challenges every criterion — "is this testable? is this complete?"
+│    A rejected verdict of the Reviewer does not stop the next phase by itself:
+│    `[AC]`, like `[UIA]`, counts as done once the file holds a numbered criterion. After a rejection,
+│    repair and review again, and do not dispatch the next phase on a rejected file.
 │    DATA-STATE MATRIX: every criterion that asserts on a user-visible surface carries a
 │    `**Data states:**` line and must hold in all three pinned states —
 │      * empty:   no records at all
@@ -80,6 +85,14 @@ WAVE N START
 │    the user submits a value the interface filled in; state whether it is accepted and, if
 │    not, which message appears. *Person unavailable:* a step waits for one named person who
 │    is away; state who else can act, or record the user's decision that nobody can.
+│    Lessons: `criteria`. Turn each matching check into a criterion or a negative case.
+│    Cover each case on the `Siblings:` line of a matching project
+│    entry, or write why it does not apply.
+│    The brief of the first dispatch adds these sentences, with the absolute path of the file:
+│    Answer the questions in `.wave/lesson-catalogue/topics.tsv` and return
+│    `Subjects: <topic>, ...` with your block, at most three.
+│    Leave out `ci-parity`, `deploy` and `live-walk`.
+│    If more than three answers are yes, take the three whose topic files have the most entry headings (lines that start with `### `) that match the goal.
 │
 ├─ Phase 1.2:  [ACB]       Brutal AC Review ────────────────────────── (E)
 │  Team: AC Hardening Team (SEPARATE from AC Team — fresh eyes)
@@ -100,6 +113,8 @@ WAVE N START
 │  - **Failures keep their cause.** A failure shown to the user carries its own code, which
 │    every system between the server and the user passes on unchanged. It advises a retry
 │    only when a retry can work. The server records every refused action.
+│    Lessons: `criteria`. Cover each case on the `Siblings:` line of a matching project
+│    entry, or write why it does not apply.
 │
 ├─ Phase 1.5:  [DR]        Design Review (UI or behaviour-changing waves) ─ (E)
 │  CONDITIONAL GATE: runs when the wave ships UI (web, mobile, Storybook, CLI-TUI)
@@ -140,6 +155,10 @@ WAVE N START
 │    to do something is offered at each of them, or the row says why not.
 │    GATE: [TDE-RED] does NOT begin while any DR OPEN item is unresolved by the user.
 │    Output: `.wave/dr.md` (component API audit, mockup, visual ACs, OPEN items)
+│    Lessons: `design`. Change the design to meet a matching check, or put it under set-aside with the
+│    reason. Write an OPEN item only when the choice belongs to the user.
+│    Cover each case on the `Siblings:` line of a matching project
+│    entry, or write why it does not apply.
 │
 ├─ Phase 2:    [TDE-RED]   Write Tests, Verify FAIL ────────────────── (SA)
 │  Team: TDD-RED Team — Lead (Sonnet) + Test Writer (Sonnet) + Verifier (Sonnet)
@@ -158,6 +177,7 @@ WAVE N START
 │    under test is never the only thing that stops it. After the RED run, confirm that none
 │    is left.
 │    WARNING: AC is the guiding principle — every AC maps to at least 1 test
+│    Lessons: `red-tests`. Each matching check that a test can express becomes a failing test.
 │
 ├─ Phase 3:    [TDE-GREEN] Implement, Verify PASS ──────────────────── (SA)
 │  Team: TDD-GREEN Team — Lead (Sonnet) + Implementer (Sonnet) + Reviewer (Opus)
@@ -180,12 +200,14 @@ WAVE N START
 │    use, walk each main user journey that uses it from a new session with browser storage
 │    cleared. List the journeys in `.wave/green.md`.
 │    WARNING: Strict sequential: build → app startup → tests (NO shortcuts)
+│    Lessons: `implementation`. Apply the matching checks before you write code.
 │
 ├─ Phase 3.5:  [CR]        Code Review Gate — OPTIONAL ─────────────── (QG)
 │  Active only when orchestrator's `cr_enabled` flag is true.
 │  Team: CodeRabbit Plugin (managed by the CodeRabbit MCP)
 │  Pattern: single plugin invocation; findings fed into Bug Fix Team loop
 │  If cr_enabled is false, pipeline jumps straight to Phase 4.
+│  Lessons: none.
 │
 │  ┌─ SEQUENTIAL QUALITY GATE PIPELINE ─────────────────────────────────┐
 │  │ Each gate scans, then findings are fixed before the next gate.     │
@@ -194,11 +216,13 @@ WAVE N START
 ├─ Phase 4:    [BC]        Bug Capture ─────────────────────────────── (QG)
 │  │  Team: Bug Capture Team (standing team — see 02-standing-teams.md §2.5)
 │  │  Models: PDT scanners on Sonnet; Reviewer on Opus
+│  │    Lessons: `bug-scan`.
 │  │
 ├─ Phase 4.1:  [BF-BC]    Bug Fix for BC findings ─────────────────── (SA)
 │  │  Team: Bug Fix Team (standing team — see 02-standing-teams.md §2.5)
 │  │  Models: Lead (Opus) → user decision → Executor (Sonnet, isolation: worktree) → Reviewer (Opus)
 │  │  GATE: Requires user approval for each fix strategy
+│  │    Lessons: `fix-rounds`.
 │  │
 ├─ Phase 4.2:  [ES]        Empty-State Scan ────────────────────────── (QG)
 │  │  CONDITIONAL: runs ONLY when `vocabulary` is true. After `[BF-BC]`.
@@ -210,12 +234,14 @@ WAVE N START
 │  │      being non-zero, with file and line, unless a criterion explicitly accepts
 │  │      hiding it
 │  │  Output: `.wave/findings/ES.md`, first matching line `FINDINGS: <n>`
+│  │    Lessons: `silent-scan`.
 │  │
 ├─ Phase 4.3:  [BF-ES]    Bug Fix for ES findings ─────────────────── (SA)
 │  │  Team: Bug Fix Team (standing). Runs only when `[ES]` reported `n >= 1`.
 │  │  GATE: user approval per fix, recorded in `.wave/approvals/bf-ES.md`.
 │  │  When `[ES]` does not run at all there is nothing for `[BF-ES]` to fix and it is
 │  │  skipped too; `[SEA]` follows `[BF-ES]` and is reached either way.
+│  │    Lessons: `fix-rounds`.
 │  │
 ├─ Phase 5:    [SEA]       Silent Error Scan ───────────────────────── (QG)
 │  │  Team: Silent Error Team — Lead + Scanner + Reviewer, all Sonnet, Pattern: SDT
@@ -224,9 +250,11 @@ WAVE N START
 │  │    - Reviewer validates each finding is a real risk
 │  │  - **Timeouts keep their name.** Report every handler that shows a timeout as "service
 │  │    unavailable" or as any other cause.
+│  │    Lessons: `silent-scan`.
 │  │
 ├─ Phase 5.1:  [BF-SEA]   Bug Fix for SEA findings ────────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
+│  │    Lessons: `fix-rounds`.
 │  │
 ├─ Phase 6:    [DS]        Dependency Validation ───────────────────── (QG)
 │  │  Team: Dependency Audit Team — Lead + Auditor + Reviewer, all Sonnet, Pattern: SDT
@@ -245,9 +273,11 @@ WAVE N START
 │  │    connection the tests need. The repository starts each one, or the tests stop at once
 │  │    and print the command that does. A service that someone has to remember to start is
 │  │    a finding.
+│  │    Lessons: `dependency-scan`.
 │  │
 ├─ Phase 6.1:  [BF-DS]    Bug Fix for DS findings ─────────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
+│  │    Lessons: `fix-rounds`.
 │  │
 ├─ Phase 7:    [BSEA]      Brutal Silent Error Scan ────────────────── (QG)
 │  │  Team: SEA Hardening Team (SEPARATE from SEA team — fresh eyes)
@@ -256,9 +286,11 @@ WAVE N START
 │  │    - Adversarial scanner injects fault scenarios mentally, traces error paths
 │  │    - Checks: What if DB is down? API returns 500? Disk full? Network partition?
 │  │    - Reviewer confirms no silent failure path remains
+│  │    Lessons: `silent-scan`.
 │  │
 ├─ Phase 7.1:  [BF-BSEA]  Bug Fix for BSEA findings ──────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
+│  │    Lessons: `fix-rounds`.
 │  └────────────────────────────────────────────────────────────────────┘
 │
 ├─ Phase 8:    [OA]        Output Alignment Check ──────────────────── (E)
@@ -267,6 +299,7 @@ WAVE N START
 │    - Comparator diffs actual output against every AC line item
 │    - Reviewer flags any AC not demonstrably met
 │    - Lead reports alignment percentage and gaps
+│    Lessons: `alignment`.
 │
 │  ┌─ E2E TESTING PIPELINE ─────────────────────────────────────────────┐
 │  │                                                                    │
@@ -280,6 +313,7 @@ WAVE N START
 │  │      → If browser app: include Playwright E2E scenarios (Playwright MCP, see 12-mcp-and-plugins.md)
 │  │    - Writer 3 (Sonnet): Integration test cases (cross-service, message queues, event chains)
 │  │    - Reviewer (Opus) validates coverage against AC — no untested AC item survives
+│  │    Lessons: `e2e-design`.
 │  │
 ├─ Phase 10:   [TEET]      True End-to-End Testing ─────────────────── (SA)
 │  │  Team: E2E Team — Lead + Backend Tester + Frontend Tester + Integration Tester, all Sonnet
@@ -302,9 +336,11 @@ WAVE N START
 │  │    personal details removed. If there is no real data yet, say so in `.wave/teet.md`.
 │  │  - **Look at the evidence.** Open every screenshot, and every video the run recorded,
 │  │    before you report a result.
+│  │    Lessons: `e2e-run`. Add the matching checks to the walk.
 │  │
 ├─ Phase 10.1: [BF-TEET]   Bug Fix for TEET findings ──────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
+│  │    Lessons: `fix-rounds`.
 │  │
 ├─ Phase 11:   [BTEET]     Brutal E2E Test Hardening ───────────────── (QG)
 │  │  Team: E2E Hardening Team (SEPARATE from TEET — fresh eyes)
@@ -315,6 +351,7 @@ WAVE N START
 │  │      What if 10K concurrent users? DB drops mid-transaction? Network partitions during
 │  │      E2E flow? Race conditions? Data corruption? Partial failures mid-sequence?
 │  │    - Reviewer confirms no happy-path-only E2E tests survive
+│  │    Lessons: `e2e-design`.
 │  │
 ├─ Phase 12:   [BTEET-X]   Execute Brutalized E2E Tests ────────────── (SA)
 │  │  Team: E2E Execution Team — Lead + Backend Executor + Frontend Executor + Reviewer, all Sonnet
@@ -322,9 +359,11 @@ WAVE N START
 │  │    - Runs the hardened test suite from [BTEET]
 │  │    - Frontend with Playwright screenshots. All evidence collected.
 │  │    - Reviewer validates all brutal tests executed with evidence
+│  │    Lessons: `e2e-run`.
 │  │
 ├─ Phase 12.1: [BF-BTEET]  Bug Fix for BTEET findings ─────────────── (SA)
 │  │  Team: Bug Fix Team (standing). GATE: user approval per fix.
+│  │    Lessons: `fix-rounds`.
 │  └────────────────────────────────────────────────────────────────────┘
 │
 ├─ Phase 12.5: [BEN-CLOSE] Benefit Verdict ──────────────────────────── (E)
@@ -352,15 +391,19 @@ WAVE N START
 │    guaranteed is that the verdict cannot be silent: it is recorded in wave state, the
 │    scorecard prints it, and `W-UNDELIVERED` announces it at the close.
 │    Output: `.wave/ben-close.md` with `BENEFIT: DELIVERED` or `BENEFIT: UNDELIVERED`
+│    Lessons: `benefit`.
 │
 │  ┌─ PARALLEL FINALIZATION ────────────────────────────────────────────┐
 ├─ Phase 13:   Version Bump ─────────────────── (Standalone, model: Haiku) │
+│    Lessons: `version-commit`.
 ├─ Phase 14:   Git Commit (specific files only, model: Sonnet) ────────── │
 │                 PreToolUse hook blocks any planning-docs path in the commit
 │                 - **Commit only what passed.** The commit agent compares the tree with the
 │                   one that last passed the tests, types and build. If anything except the
 │                   version number changed since, it runs them again and commits only when
 │                   they pass.
+│    Lessons: `version-commit`. Include `docs/wave-lessons.md` when the project uses it.
+│    An entry added after the last passing test run is a change for 'Commit only what passed'.
 │  └────────────────────────────────────────────────────────────────────┘
 │
 ├─ Phase 15:   [CL]        Cleanup ─────────────────────────────────── (P)
@@ -370,19 +413,25 @@ WAVE N START
 │    removed from a shared service, and the free disk space before and after cleanup. Stop a
 │    process only by its recorded id or its exact working directory, never by a name
 │    pattern.
+│    Lessons: `cleanup`.
 │
 ├─ Phase 16:   [CCP]       Save Checkpoint ─────────────────────────── (P)
 │  Team: Checkpoint Team (standing team — see 02-standing-teams.md §2.4), model: Sonnet
 │  - **Deferral check.** The wave closes by itself when its last phase stops, so dispatch
 │    `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or
-│    left for later. Each item needs a backlog entry named for what a user would notice, or
+│    left for later. Leave out `.wave/lesson-catalogue/`, `.wave/lessons.md`,
+│    `.wave/lessons-brief.md`, `.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`.
+│    Each item needs a backlog entry named for what a user would notice, or
 │    a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is
 │    never deferred this way: the user rules on it in its bug-fix phase.
 │  - **External services.** The checkpoint names every external service the tests need and
 │    the command that starts it.
+│    Lessons: `checkpoint`. Name the project lessons file, and say so if it is shared and has
+│    uncommitted entries.
 │
 ├─ Phase 17:   [AD]        Dashboard Update ────────────────────────── (P)
 │  Team: Dashboard Team (standing team — see 02-standing-teams.md §2.3), model: Haiku, run_in_background
+│  Lessons: none.
 │
 WAVE N COMPLETE (every `when=phase` row of the mode settled — done, or skipped by mode or a false
            condition; `[AD]` is `anytime` and never counts — closed by the closing stop that completes it)
@@ -427,7 +476,52 @@ Every dispatch receives only the deferred tools it needs, via `ToolSearch`:
 | `[BEN-CLOSE]` | Read, Grep, Bash (runs the benefit test and the orphan-state sweep) |
 | `[TEET-TC]` | Read, Grep, WebFetch |
 | `[TEET]`, `[BTEET-X]` | Bash, Playwright MCP (when UI in scope), Monitor |
-| Version Bump / Git Commit | Bash only |
+| Version Bump / Git Commit | Bash |
 | `[CL]`, `[CCP]`, `[AD]` | Bash, Write |
 
+Every dispatch whose brief has a `Lessons` line also gets Read and Grep. If that line names a file to write, it also gets Write.
+
 Each Agent dispatch expresses its tool needs via a `ToolSearch` select in its prompt, so tools not relevant to the phase remain deferred and do not pollute context (Invariant 1).
+
+## 3.5 Lessons
+
+`framework/lessons/topics/` holds the lessons, one file per topic; `wave-init.sh` copies them to `.wave/lesson-catalogue/` when a wave starts, and agents read the copy. The `Lessons:` line of a phase entry names the topic of that phase and, where it matters, what a matching check becomes. No agent reads the whole folder.
+
+**The brief carries the lookup.** No dispatched agent reads this file, so what the brief leaves out does not happen. Every duty of an agent therefore has a fixed line. Put the lines into the prompt, not into the description, with absolute paths and the wave id filled in. Square brackets mark a part that is left out where it does not apply.
+
+```text
+Lessons, first reader: search <topic file> [<topic file>] [<topic file>] <project lessons file> for lines that start with "### ", one file per search or with the file-name prefix switched off, so that every hit starts with "### ". Read only the entries whose trigger matches this work, must first: at most 8 from the catalogue, and every matching entry of the project lessons file. If <project lessons file> does not exist, go on without it; do not create it. <Sentences of the phase entry.> Return `LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>`[, then one line `<id>: <at most ten words>` for each applied entry and each matching must entry you set aside]. Write `none` for an empty list. `unread` counts matching entries beyond the 8. A criterion, a gate, an invariant or a decision of the user wins over a lesson: report the conflict. Keep your whole message within 2,000 characters[; longer reasons go into <saved block file>].
+Lessons, later role: read entries <applied ids>[, and <set-aside ids>, which were set aside,] in <topics folder> and <project lessons file>; give that folder as the path of your search. If <project lessons file> does not exist, go on without it; do not create it. If an `L-` id has no entry in <topics folder>, look the id up in the file `retired.tsv`, which stands next to that folder. If the last column of its line there says `lesson:<id>`, read that entry instead, and follow further retired ids the same way; any other target needs no check from you: name the id and the target in your report. Check the work against each applied entry. A set-aside entry is not a defect; name it only if you find that it applies.
+Lessons, closing agent: copy every block whose first line says `wave=<id>` from <saved block file, or your own block> into <phase file>[, above its verdict line][, and write `Subjects: <names>` as the last line of that file]. Report any block with another wave id and do not copy it.[ You review this phase, so open the saved block only after your review.]
+Lessons, recorder: after your review, give every miss of this phase one answer and write it down yourself; no later agent does it for you. A miss is a confirmed defect that this wave's own failing-first tests did not catch. The answers are a new entry or an extended entry in <project lessons file>, `covered by <L-id>` with one line under "Covered by the catalogue" in that file, or `single` with a reason. First search that file, <topic file of the phase that found the defect> and <subject topic files>. The header of <template path> holds the format and the rules. Describe the kind of defect, not the one case. Write `MISSES: total=<n> new=<n> known=<n> covered=<n> single=<n>` into <phase file>: known counts extended entries, and the last four add up to the first. Write each `single` answer with its reason into <phase file>.
+Lessons, cleanup: write down the answers listed here, which no other agent has written: <each miss with its answer>. The new, extended and covered answers go into <project lessons file>, and each `single` answer with its reason goes into <path of .wave/cl.md>. The header of <template path> holds the format and the rules. Write <path of .wave/cl.md> anew; its first line is `CLEANUP wave=<id>`. End that file with one line for these answers, `MISSES: total=<n> new=<n> known=<n> covered=<n> single=<n>`: known counts extended entries, and the last four add up to the first. Never remove <project lessons file> or `.wave/lesson-catalogue/`.
+```
+
+**Who gets which.** Every dispatch gets the first or the second line, except `[CR]` and an `[AD]` dispatch that only redraws the dashboard or takes counts. The first dispatch of a phase gets the first line, whatever its role. Agents that start a phase in parallel each get the phase topic and one subject topic, each a different one, also in `[AC]`, `[DR]` and `[TDE-RED]`, without the bracket for longer reasons. Every other role gets the second line, with the applied and the set-aside ids from the block. The agent that closes the phase gets the third line as well, if the row has a file: the reviewer if the row has one, otherwise the lead, otherwise the executor. In a row with one role that is the first reader, and it copies its own block; a phase file then holds one block for each agent that worked in parallel. The reviewer of each `[BF-*]` row also gets the fourth line, and the executor of `[CL]` the fifth. A dispatch that reproduces a reported defect gets the first line with the project lessons file only.
+
+**The LESSONS block.** The first reader returns it with its report:
+
+```text
+LESSONS: wave=<id> topics=<names> applied=<ids> set-aside=<ids> unread=<n>
+<id>: <what was done, or why it does not apply, in at most ten words>
+```
+
+Every applied entry and every matching `must` entry that was set aside gets its own line. `unread` counts matching entries beyond the limit of 8. The version bump, the commit, `[CL]`, `[CCP]` and a dispatch that reproduces a defect return the first line only.
+
+**The return stays short.** Report and block together keep within the 2,000 characters that `W-LONG-RETURN` allows. An agent that can write to the saved block file puts longer reasons there. If that rule stopped an agent and its shortened return has no block, search `.wave/reports/<PHASE>-<ROLE>-<agent_id>.md` for `LESSONS:`.
+
+**From the block to the file.** Save the returned block as `.wave/reports/<PHASE>-lessons.md`, above any longer reasons that are already there. Blocks of agents that started in parallel stand one after the other in that file, each with its own first line. The block of a later agent that got the first line for a third subject is added the same way. When a phase runs again and its file is written anew, the closing agent of that round copies the saved block again. Later roles get the ids of all blocks. The first line of the file carries the wave id, and a block with another wave id is never copied or counted. Pass the ids on without the reasons. The closing agent copies the block into the phase's file. If it is also the reviewer, it opens the saved block only after its review, because it judges the work and not the reasons for it. `[CL]` writes its line into `.wave/cl.md`. The version bump, the commit and a dispatch that reproduces a defect have no file, so they leave the line in their return, and nothing is saved for them. No hook checks the LESSONS block. Where the row has a reviewer, the reviewer confirms each applied entry in the work. A set-aside entry is not a defect.
+
+**A lesson is advice.** A criterion, a gate, an invariant or a decision of the user wins over it. Report the conflict.
+
+**Subject topics.** The brief of the first `[AC]` agent names `.wave/lesson-catalogue/topics.tsv` by its absolute path. That agent answers its questions and returns `Subjects: <topic>, ...` with its block, at most three. The closing agent makes it the last line of `.wave/ac.md`. A name that is not in the map is ignored and reported. If that map does not exist, the line is left out. If no answer is yes, the line reads `Subjects: none`, which is not reported, and the first readers search the phase topic only. The first readers of `[AC]`, `[DR]` and `[TDE-RED]` search two of the subjects. If there are three, one later agent of the phase gets the first line as well, with the third subject as its only topic. If the phase has no later agent, the third subject is not searched in that phase. Every other first reader searches one. When the wave has more subjects than a first reader searches, name those whose questions in `topics.tsv` fit the work of its dispatch best, in a `[BF-*]` row the defect; if two fit equally well, take the one that stands higher in `topics.tsv`.
+
+**Pushing, deploying, checking.** `ci-parity`, `deploy` and `live-walk` never stand on the `Subjects:` line. When this wave is about to push, to deploy or to check a running release, put the matching topic into the first line for the agent that does it, or search it yourself if no agent does.
+
+**The project lessons file** holds this project's own misses. It is `docs/wave-lessons.md` of the folder the wave runs in if its first line is `# Project lessons`, otherwise `.wave/lessons.md` of the wave's own folder. `wave-init.sh` decides this and writes the path to the third line of `.wave/lessons-brief.md`. The brief always gives the path. If the project lessons file does not exist when a miss is recorded, create it from the template named in `.wave/lessons-brief.md`. With `template: none`, create it with the first line `# Project lessons` and the second line `Next id: P-0001`. A brief that then asks for an entry also gives its form, because there is no header to read: a heading `### P-<4 digits> <must|should> <trigger>` and the five lines `- Check:`, `- Why:`, `- Siblings:`, `- Seen:` and `- Guard:`, in this order. An empty file counts as one that does not exist. The third line of `.wave/lessons-brief.md` gives the path of the project lessons file and the fourth line the template, whatever wave that file names. If there is no `.wave/lessons-brief.md`, the project lessons file is `.wave/lessons.md` and `template: none` applies. Where the fourth or the fifth line names <project lessons file>, give the path of the third line of the brief file, followed by `(if it does not exist, create it from <template path>)` with the path of the fourth line; if that line says `none`, by `(if it does not exist, create it with the lines "# Project lessons" and "Next id: P-0001")`. In every other line give the path alone. The template is `.wave/lesson-catalogue/project-lessons-template.md`, and its header holds the format and the upkeep rules. An entry that matches always counts, beyond the limit of 8. `[AC]`, `[ACB]` and `[DR]` cover each case on its `Siblings:` line or write why it does not apply; the sentences of their phase entries say so. The deferral check leaves out `.wave/lesson-catalogue/`, `.wave/lessons.md`, `.wave/lessons-brief.md`, `.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`.
+
+**A shared file is part of the wave.** `[COMMIT]` includes `docs/wave-lessons.md` when the project uses it; the sentence of its phase entry says so. An entry added after the last passing test run is a change for "Commit only what passed". Entries added at `[CL]` are committed first in the next wave.
+
+**Record a miss.** A miss is a confirmed defect that the wave's own failing-first tests did not catch. The reviewer of each `[BF-*]` row gives every miss one answer: a new entry in the project lessons file, an extended entry, `covered by <L-id>` when a catalogue lesson already says it, with one line under "Covered by the catalogue" in that file, or `single` with a reason. The fourth line tells it so, and names the topics to search first: the topic of the phase that found the defect, and the wave's subject topics. `covered` and `new` are relative to those topics. An entry describes the kind of defect, not the one case. `.wave/bf-<X>.md` then carries `MISSES: total=<n> new=<n> known=<n> covered=<n> single=<n>`. `new` counts new entries and `known` counts extended ones. The last four add up to the first.
+
+**Account for the rest.** Before you dispatch `[CL]`, list every miss that no bug-fix file counts, such as a defect the user reported, and give each its answer. The list goes into the fifth line. The reviewer of a bug-fix row writes down the misses of its row itself, so the list for `[CL]` holds only the misses that no `.wave/bf-*.md` file counts. The executor writes the entries and adds one `MISSES:` line for them at the end of `.wave/cl.md`, whose first line is `CLEANUP wave=<id>`.

@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # tests/cases/docs-376-readme-changelog.sh — AC-376.
 # Verify README.md and CHANGELOG.md:
-# - README carries a hooks section and the 0.3.1 badge and Status paragraph
-# - CHANGELOG has the current 0.3.1 entry; the 0.3.0 contracts are history and
-#   stay, as do the historical 0.2.1 rule contracts and the 0.2.0 entry listing
+# - README carries a hooks section and the 0.4.0 badge and Status paragraph
+# - CHANGELOG has the current 0.4.0 entry; the 0.3.1 and 0.3.0 entries are history
+#   and stay, as do the historical 0.2.1 rule contracts and the 0.2.0 entry listing
 #   the hooks layer, three modes and data files
 # - every other mention of 0.3.0 in the live docs says when something arrived
-#   and stays (0.3.1 is stated in exactly: plugin.json, the badge, the Status
-#   paragraph, the CHANGELOG entry and docs/releases/v0.3.1.md)
+#   and stays (docs-031-misc pins the files that state 0.4.0 and 0.3.1)
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -25,15 +24,15 @@ if ! command grep -F 'Hook enforcement (v0.2.0)' "$readme" >/dev/null 2>&1; then
   fail "README missing 'Hook enforcement (v0.2.0)' section"
 fi
 
-if ! command grep -F 'version-0.3.1-blue.svg' "$readme" >/dev/null 2>&1; then
-  fail "README missing 0.3.1 version badge"
+if ! command grep -F 'version-0.4.0-blue.svg' "$readme" >/dev/null 2>&1; then
+  fail "README missing 0.4.0 version badge"
 fi
-if command grep -F 'version-0.3.0-blue.svg' "$readme" >/dev/null 2>&1; then
-  fail "README still carries the 0.3.0 version badge"
+if command grep -F 'version-0.3.1-blue.svg' "$readme" >/dev/null 2>&1; then
+  fail "README still carries the 0.3.1 version badge"
 fi
 status="$(sed -n '/^## Status/,/^## Contributing/p' "$readme")"
-if ! command grep -F '**v0.3.1**' <<< "$status" >/dev/null 2>&1; then
-  fail "README Status paragraph does not state v0.3.1"
+if ! command grep -F '**v0.4.0**' <<< "$status" >/dev/null 2>&1; then
+  fail "README Status paragraph does not state v0.4.0"
 fi
 
 # Check CHANGELOG
@@ -42,17 +41,28 @@ if ! command grep -F '## [0.2.0]' "$changelog" >/dev/null 2>&1; then
   fail "CHANGELOG missing [0.2.0] entry"
 fi
 
-# The current release has its own entry, above the 0.3.0 one.
-newest="$(sed -n '/^## \[0.3.1\]/,/^## \[0.3.0\]/p' "$changelog")"
+# The current release has its own entry, above the 0.3.1 one.
+newest="$(sed -n '/^## \[0.4.0\]/,/^## \[0.3.1\]/p' "$changelog")"
 if [ -z "$newest" ]; then
-  fail "CHANGELOG has no [0.3.1] entry above [0.3.0]"
+  fail "CHANGELOG has no [0.4.0] entry above [0.3.1]"
 fi
-if [ "$(command grep -n '^## \[' "$changelog" | head -1 | cut -d: -f2- | cut -c1-9)" != '## [0.3.1' ]; then
-  fail "CHANGELOG's first entry is not [0.3.1]"
+if [ "$(command grep -n '^## \[' "$changelog" | head -1 | cut -d: -f2- | cut -c1-9)" != '## [0.4.0' ]; then
+  fail "CHANGELOG's first entry is not [0.4.0]"
 fi
-for term in '## [0.3.1] — 20' 'Superseded-test census' 'Rule-copy census' 'Deferral check' \
-            'Limits census' 'Long test runs are scarce' '0.4.0'; do
-  if ! command grep -F "$term" <<< "$newest" >/dev/null 2>&1; then
+for term in '## [0.4.0] — 20' 'catalogue of lessons' 'project lessons file' '## Lessons' \
+            'inherited the approvals' 'interrupted part way' 'checkpoint command could save nothing' \
+            '### Known limits' 'has not been measured' 'ignores TERM, INT and HUP' '--force' \
+            'a waiting ledger file' 'planned for a later release'; do
+  if ! command grep -F -e "$term" <<< "$newest" >/dev/null 2>&1; then
+    fail "CHANGELOG 0.4.0 entry missing $term"
+  fi
+done
+
+# The 0.3.1 entry is history now and stays as written.
+previous="$(sed -n '/^## \[0.3.1\]/,/^## \[0.3.0\]/p' "$changelog")"
+for term in '## [0.3.1] — 2026-12-04' 'Superseded-test census' 'Rule-copy census' 'Deferral check' \
+            'Limits census' 'Long test runs are scarce' 'planned for 0.4.0, not 0.3.1'; do
+  if ! command grep -F "$term" <<< "$previous" >/dev/null 2>&1; then
     fail "CHANGELOG 0.3.1 entry missing $term"
   fi
 done

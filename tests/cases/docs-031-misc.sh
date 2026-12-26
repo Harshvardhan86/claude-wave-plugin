@@ -3,9 +3,10 @@
 # contract of the table in docs-031-contracts.sh.
 #
 #   a. skill descriptions stay within the 200 characters CONTRIBUTING.md allows
-#   b. 0.3.1 is stated in exactly: plugin.json, the README, the CHANGELOG and
-#      docs/releases/v0.3.1.md; the 0.3.0 notes and the design document that
-#      promised a different 0.3.1 no longer do
+#   b. 0.4.0 is stated in exactly: plugin.json, the README, the CHANGELOG and
+#      docs/releases/v0.4.0.md; the earlier notes and the design document that
+#      promised a different 0.4.0 no longer do. 0.3.1 is history: it stays in
+#      the README, the CHANGELOG and its own notes
 #   c. the W-STATE message tells the truth: wave-init.sh refuses a damaged
 #      state file, and its reason does not claim a rewrite
 #   d. no private folder name, machine user name or machine user number sits in
@@ -13,6 +14,8 @@
 #   e. guards that must stay true: the three pinned data states, no remedy that
 #      deletes work, the checkpoint command's tools, the commit rule, the
 #      verbatim invariant lines, the e2e scope prompt
+#   f. the README front page: its structure tree names every entry directly
+#      under hooks/, and it announces no writing that does not exist yet
 set -u
 
 # shellcheck source=tests/lib/assert.sh
@@ -34,18 +37,23 @@ for f in "$root"/skills/*/SKILL.md; do
   fi
 done
 
-# ---- b. where 0.3.1 is stated ---------------------------------------------
-allowed=$'.claude-plugin/plugin.json\nREADME.md\nCHANGELOG.md\ndocs/releases/v0.3.1.md'
-while IFS= read -r f; do
-  case "$f" in tests/*) continue ;; esac
-  if ! printf '%s\n' "$allowed" | command grep -qxF "$f"; then
-    fail "$f states 0.3.1, which is stated in exactly plugin.json, the README, the CHANGELOG and docs/releases/v0.3.1.md"
-  fi
-done < <(cd "$root" && git ls-files -co --exclude-standard | while IFS= read -r p; do [ -f "$p" ] && command grep -lF '0.3.1' "$p" 2>/dev/null; done)
-for f in $allowed; do
-  [ -f "$root/$f" ] || { fail "$f does not exist"; continue; }
-  command grep -qF '0.3.1' "$root/$f" || fail "$f does not state 0.3.1"
-done
+# ---- b. where the current and the previous version are stated ---------------
+# stated_in <version> <files, one per line>: outside tests/, exactly these files
+stated_in() {
+  local v="$1" allowed="$2" f
+  while IFS= read -r f; do
+    case "$f" in tests/*) continue ;; esac
+    if ! printf '%s\n' "$allowed" | command grep -qxF "$f"; then
+      fail "$f states $v, which is stated in exactly: $(printf '%s' "$allowed" | tr '\n' ' ')"
+    fi
+  done < <(cd "$root" && git ls-files -co --exclude-standard | while IFS= read -r p; do [ -f "$p" ] && command grep -lF "$v" "$p" 2>/dev/null; done)
+  for f in $allowed; do
+    [ -f "$root/$f" ] || { fail "$f does not exist"; continue; }
+    command grep -qF "$v" "$root/$f" || fail "$f does not state $v"
+  done
+}
+stated_in 0.4.0 $'.claude-plugin/plugin.json\nREADME.md\nCHANGELOG.md\ndocs/releases/v0.4.0.md'
+stated_in 0.3.1 $'README.md\nCHANGELOG.md\ndocs/releases/v0.3.1.md'
 
 # ---- c. W-STATE tells the truth -------------------------------------------
 wd="$(mktemp -d "$WV_RUN_TMP/$name.init.XXXXXX")"
@@ -88,7 +96,7 @@ done < <(cd "$root" && git ls-files -co --exclude-standard)
 # ---- e. guards that must stay true ----------------------------------------
 command grep -qF 'Every criterion that asserts on a user-visible surface must hold in three pinned data states:' "$root/skills/ac-writer/SKILL.md" \
   || fail "ac-writer: the sentence naming the three pinned data states is missing or changed; the two situational states sit next to it, not in its place"
-command grep -qF 'allowed-tools: "Bash(mkdir:*), Bash(date:*), Bash(git:*)"' "$root/commands/wave-checkpoint.md" \
+command grep -qxF "allowed-tools: 'Bash(\"\${CLAUDE_PLUGIN_ROOT}\"/scripts/wave-checkpoint.sh:*), Bash(\${CLAUDE_PLUGIN_ROOT}/scripts/wave-checkpoint.sh:*), Bash(bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/wave-checkpoint.sh:*), Bash(bash \${CLAUDE_PLUGIN_ROOT}/scripts/wave-checkpoint.sh:*), Edit(//**/.wave/checkpoints/**)'" "$root/commands/wave-checkpoint.md" \
   || fail "commands/wave-checkpoint.md: its allowed tools changed; the command needs no more than these"
 command grep -qF '**No commit yet.**' "$root/skills/green-impl/SKILL.md" \
   || fail "green-impl lost its 'No commit yet' rule"
@@ -105,6 +113,20 @@ command grep -qF '9. No hanging the system — teams must not deadlock or block 
   || fail "README.md: the verbatim invariant 9 line changed"
 command grep -qF 'does not answer a list of reported defects' "$root/tests/e2e.sh" \
   || fail "tests/e2e.sh scenario f: the scope prompt does not also say that the wave answers no list of reported defects"
+
+# ---- f. the README front page ----------------------------------------------
+tree="$(awk '/^## Repository structure/ {on=1; next} on && /^## / {exit} on' "$root/README.md")"
+[ -n "$tree" ] || fail "README.md: no section 'Repository structure'"
+while IFS= read -r e; do
+  [ -n "$e" ] || continue
+  printf '%s\n' "$tree" | command grep -qE "── ${e//./\\.}(/| |\$)" \
+    || fail "README.md: the structure tree does not name hooks/$e"
+done < <( cd "$root" && git ls-files -co --exclude-standard -- hooks | cut -d/ -f2 | sort -u )
+# proven on a planted entry: the check must miss a name the tree lacks
+printf '%s\n' "$tree" | command grep -qE "── no-such-entry(/| |\$)" \
+  && fail "the structure-tree check matches a name the tree does not hold"
+command grep -qiE 'coming soon' "$root/README.md" \
+  && fail "README.md announces writing that does not exist yet (a 'coming soon' line)"
 
 printf 'RAN docs-031 %s decision=%s\n' "$name" "$([ "$rc" = 0 ] && echo allow || echo deny)" >> "$log"
 exit $rc

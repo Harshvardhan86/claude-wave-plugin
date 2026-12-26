@@ -11,7 +11,7 @@ These teams persist across ALL waves. Instantiated once at session start and rem
 | Dashboard Team | P | SDT, `run_in_background: true` | Haiku |
 | Checkpoint Team | P | SDT | Sonnet |
 | Bug Capture Team | QG | PDT (static + runtime scanners) then Reviewer | Sonnet / Sonnet / **Opus** |
-| Bug Fix Team | SA | SDT-seq (Lead → user decision → Executor → Reviewer → Learner) | **Opus** / Sonnet / **Opus** / Sonnet |
+| Bug Fix Team | SA | SDT-seq (Lead → user decision → Executor → Reviewer) | **Opus** / Sonnet / **Opus** |
 | Cleanup Team | P | SDT | Sonnet |
 
 ## 2.1 Orchestrator (L3 — Singleton)
@@ -63,7 +63,7 @@ These teams persist across ALL waves. Instantiated once at session start and rem
 | Bug Scan Team     QUEUED    depends:GREEN    -             |
 +===========================================================+
 | Bugs: 0 captured | 0 fixed | 0 pending user decision      |
-| Learnings: 3 saved this session                            |
+| Misses: 3 recorded this wave                               |
 | Checkpoint: wave-1-complete (3m ago)                       |
 +===========================================================+
 ```
@@ -80,7 +80,7 @@ These teams persist across ALL waves. Instantiated once at session start and rem
 
 After auto-compact → STOP. Fresh terminal required. Load checkpoint. Resume precisely.
 
-**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
+**Deferral check.** The wave closes by itself when its last phase stops, so dispatch `[CCP]` last, after `[AD]`, and check first. Search `.wave/` for anything deferred, not started or left for later. Leave out `.wave/lesson-catalogue/`, `.wave/lessons.md`, `.wave/lessons-brief.md`, `.wave/reports/*-lessons.md` and `.wave/archive/*-lessons.md`. Each item needs a backlog entry named for what a user would notice, or a recorded user decision to drop it; until then, do not dispatch `[CCP]`. A defect is never deferred this way: the user rules on it in its bug-fix phase.
 
 **External services.** The checkpoint names every external service the tests need and the command that starts it.
 
@@ -96,7 +96,7 @@ After auto-compact → STOP. Fresh terminal required. Load checkpoint. Resume pr
   "pending_user_decisions": [],
   "bugs_found": [],
   "bugs_fixed": [],
-  "learnings_saved": [],
+  "misses_recorded": [],
   "permissions_acquired": [],
   "files_modified": [],
   "test_state": { "total": 0, "passing": 0, "failing": 0 },
@@ -117,19 +117,19 @@ v2 adds `model_assignments` so a resumed session knows which models are mid-phas
 - Scanner-Runtime runs the app, captures runtime errors, edge cases.
 - Reviewer (Opus) validates each bug is reproducible with a minimal repro case — Opus because false-positive bugs waste the whole Bug Fix loop.
 
-**Bug FIX Team (SA)** — SDT-seq: Lead → user decision → Executor → Reviewer → Learning Recorder. Models: **Opus / (user) / Sonnet / Opus / Sonnet**.
+**Bug FIX Team (SA)** — SDT-seq: Lead → user decision → Executor → Reviewer. Models: **Opus / (user) / Sonnet / Opus**.
 
 - Lead (Opus) analyzes root cause, presents fix OPTIONS to user (never assumes).
 - Executor (Sonnet) implements the user-approved fix.
 - Reviewer (Opus) verifies fix does not introduce regressions.
-- Learning Recorder (Sonnet) saves learnings globally — no duplicates, enhances existing entries.
+- Reviewer (Opus) also gives the miss one answer and writes it down (section "Lessons" of the pipeline reference): an entry in the project lessons file, a line under "Covered by the catalogue" in that file, or `single` with its reason in the file of the phase. No duplicates: an existing entry is extended first. A learning that helps other projects is also saved in the session's memory store.
 
 **Interaction protocol:**
 
 1. Capture team finds bug → files with severity + repro steps.
 2. Bug presented to USER for fix strategy decision (never assume — Invariant Rule 4). The orchestrator NEVER auto-approves a bug fix. The Bug Fix Team Lead presents OPTIONS (not a single recommendation) so the user makes an informed choice.
 3. User approves approach → Fix team implements (Sonnet) in a worktree-isolated dispatch (`isolation: "worktree"`).
-4. Fix team reviewer (Opus) verifies → Learning recorder saves the pattern.
+4. Fix team reviewer (Opus) verifies and records the miss.
 5. Dashboard team updates bug counters.
 
 ## 2.6 Cleanup Team (P) — SDT, model: Sonnet
@@ -141,3 +141,5 @@ v2 adds `model_assignments` so a resumed session knows which models are mid-phas
 - Reviewer verifies clean slate — next wave starts with zero contamination.
 
 **Cleanup report.** Dispatch `[CL]` after the version bump and the commit have stopped, and `[CCP]` after `[CL]`. The report names each process stopped, each test object removed from a shared service, and the free disk space before and after cleanup. Stop a process only by its recorded id or its exact working directory, never by a name pattern.
+
+Cleanup never removes the project lessons file or `.wave/lesson-catalogue/`.

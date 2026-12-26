@@ -36,4 +36,26 @@ case "$CLI_STDOUT" in
   *) fail "0-byte ledger stdout does not name the absent ledger: '$CLI_STDOUT'" ;;
 esac
 
+# Rows are done and there is still no ledger (absent, then 0 bytes): agents did
+# run, so "nothing has been dispatched" would be false. The message says what is
+# missing and what follows from it.
+jq '.phases.AC = {status: "done"} | .phases.DR = {status: "done"}' "$WV_PROJECT/.wave/state.json" > "$WV_PROJECT/state.new" \
+  && cp "$WV_PROJECT/state.new" "$WV_PROJECT/.wave/state.json" || fail "not planted: the done rows"
+[ "$(jq -r '.phases.AC.status' "$WV_PROJECT/.wave/state.json")" = done ] || fail "not planted: row AC is not done"
+for kind in absent empty; do
+  case "$kind" in
+    absent) rm -f "$WV_PROJECT/.wave/ledger.jsonl" ;;
+    empty) : > "$WV_PROJECT/.wave/ledger.jsonl" ;;
+  esac
+  run_cli scripts/wave-scorecard.sh
+  [ "$CLI_EXIT" = "0" ] || fail "done rows, $kind ledger: exit: want 0, got $CLI_EXIT (stderr: $CLI_STDERR)"
+  case "$CLI_STDOUT" in
+    *"nothing has been dispatched"*) fail "done rows, $kind ledger: the message says nothing was dispatched: '$CLI_STDOUT'" ;;
+  esac
+  case "$CLI_STDOUT" in
+    *"no ledger at "*"/.wave/ledger.jsonl"*"no spend is recorded"*) : ;;
+    *) fail "done rows, $kind ledger: the message does not name the ledger and say that no spend is recorded: '$CLI_STDOUT'" ;;
+  esac
+done
+
 exit $rc

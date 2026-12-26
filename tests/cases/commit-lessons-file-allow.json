@@ -1,0 +1,24 @@
+{
+  "script": "pre-commit-guard.sh",
+  "note": "the project lessons file docs/wave-lessons.md belongs in the repository, so a commit that stages it is allowed (negative control for W-COMMIT-DOC; the refused side is commit-294-analysis-deny)",
+  "seed": {
+    "state": "state/full-fresh.json",
+    "files": {
+      "docs/wave-lessons.md": "# Project lessons\nNext id: P-0001\n"
+    },
+    "staged": [
+      "docs/wave-lessons.md"
+    ]
+  },
+  "stdin": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git commit -m wip"
+    }
+  },
+  "expect": {
+    "decision": "allow",
+    "negative_control_for": "W-COMMIT-DOC"
+  }
+}

@@ -100,7 +100,7 @@ PreToolUse.tool_use_id → PostToolUse.tool_response.agentId → SubagentStop.ag
 ```
 
 The requested tier is checked before dispatch. At launch, a lower resolved tier
-warns. At stop, the modal tier of model-reply turns with output tokens is compared
+warns. At stop, the modal tier of the model's replies with output tokens is compared
 with the requirement; a downgrade records taint and warns, including on dependent
 dispatches, but does not block them. Unknown models warn and allow.
 
@@ -117,7 +117,8 @@ must produce a positive run marker; an absent count is never proof of success.
 State updates lock the dedicated, never-replaced `.wave/lock` with `flock -w 10`,
 through the entire read-modify-rename. Ledger appends use the same lock and one
 write. A timed-out append is spooled to `.wave/ledger.pending/<agent_id>.json`
-and drained once on the next successful acquisition.
+and drained once on the next successful acquisition. A wave start moves the lines
+still waiting to the earlier wave's archived ledger instead.
 
 ## 11.3 What is enforced and how blocking works
 
@@ -251,7 +252,7 @@ all 38 rules of `hooks/reasons.tsv`, in that precedence order.
 | `W-BF-APPROVAL` | Bug-fix strategy is unapproved; record the decision in `approvals/bf-<X>.md`. |
 | `W-ROUND` | Two phase/role rounds completed; obtain `approvals/rerun-<PHASE>-<role>.md`. |
 | `W-PASTE` | Prompt copies ≥4,000 characters from a `.wave/` file; pass its path instead. |
-| `W-BUDGET` | Phase output exceeds its budget; reduce rework or obtain `approvals/budget-<PHASE>.md`. |
+| `W-BUDGET` | Phase output exceeds its budget; above 2× record the user's approval in `approvals/budget-<PHASE>.md`, which with present models is the usual case, not an exception. |
 | `W-EDIT` | Main session edits protected tracked source; delegate the edit to a subagent. |
 | `W-READ` | Main session reads project source outside `.wave/`; locate, then delegate the read. |
 | `W-BASH` | Main session runs a recognised build/test command; delegate that run. |
@@ -272,8 +273,12 @@ all 38 rules of `hooks/reasons.tsv`, in that precedence order.
 | `W-SCORECARD` | The wave closed (solo: has a ledger) and its spend summary is available; run the named scorecard command. |
 | `W-UNDELIVERED` | The wave closed `undelivered` or `unverified`; read `## Delivery` in the scorecard and decide what the next wave owes. |
 
+`W-PASTE` does not search `.wave/lesson-catalogue/`, nor a temporary folder `.wave/.lesson-catalogue.*` that a stopped wave start left.
+
 Every `approvals/` path in the table is relative to `.wave/`. Rerun approvals
 are phase **and role** scoped: `rerun-<PHASE>.md` alone does not count.
+An approval and the token ledger belong to the wave they were made in: `wave-init.sh` moves the approval files, the ledger and the state of the earlier wave to `.wave/archive/` when a new wave starts, and refuses the start if it cannot.
+From the moment it holds the wave lock to its end `wave-init.sh` ignores TERM, INT and HUP, so such a signal does not stop a start part way; these signals do not end a start that hangs there; KILL does.
 
 ## 11.5 Ledger, checkpoints and commit guard
 
@@ -293,7 +298,10 @@ phases bypass these gates.
 
 `scripts/wave-scorecard.sh` writes `.wave/scorecard.md` with phase, role, model,
 output, budget ratio and rework, plus GREEN output per changed line since
-`base_sha` and the passing-test count in `green.md`. When the closed wave
+`base_sha`, the passing-test count in `green.md` and a `## Lessons` section:
+which done rows with a lessons topic and a file hold a lessons block of this
+wave, the misses recorded, and the checker's result for the project lessons
+file. When the closed wave
 recorded a delivery verdict, a `## Delivery` section is printed directly under
 the title — including on a wave with an empty ledger. For `undelivered` it
 quotes the reasons from `.wave/ben-close.md`; for `unverified` it says the
@@ -309,7 +317,11 @@ agent. An unwritable directory warns and allows compaction. The platform ignores
 PreCompact output, so the hook cannot prevent compaction. On `SessionStart`
 with source `compact`, the latest checkpoint is named with a fresh-terminal
 advisory. `/wave-orchestrator:wave-checkpoint` is the manual form; CCP separately requires a
-`*-ccp.md` file.
+`*-ccp.md` file. `scripts/wave-checkpoint.sh` writes the manual form, with or
+without a wave, while the command text is rendered: a new file with what the wave
+folder and the repository can tell. The session then replaces each line
+`(not filled in by the session: <part>)` with what only it knows; a line that
+still stands there was not filled in.
 
 Invariant 6 uses `scripts/hooks/pre-commit-guard.sh` on `Bash`. It recognises git
 commit command shapes, checks staged paths against `hooks/planning-paths.tsv`
